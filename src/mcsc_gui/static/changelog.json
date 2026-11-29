@@ -2,6 +2,34 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.5.1",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Navigation, skins and config editor fixes",
+        "it": "Correzioni su navigazione, skin ed editor configurazioni"
+      },
+      "highlights": {
+        "en": [
+          "Pages always open at the top: changing section no longer jumps you to the bottom of Mods, Plugins or Installed",
+          "Player and whitelist faces now load even when a name has no local UUID: Crafty resolves it with Mojang and caches it for Crafatar",
+          "The guided config editor is much faster: groups open on click, rows are built only when needed and searching no longer lags",
+          "Options already edited in Server Settings, the MOTD card or by Crafty itself no longer appear a second time in the guided editor",
+          "Boolean switches refresh correctly in both editors, including nested options; the window is slightly narrower and 100 px taller",
+          "Installed mods and plugins are hidden while browsing popular results, but an explicit search still finds them and marks them as installed",
+          "The Crafty wordmark in the top-left is drawn as crisp text next to the icon instead of a stretched image"
+        ],
+        "it": [
+          "Le pagine si aprono sempre dall'alto: cambiare sezione non porta più in fondo a Mod, Plugin o Installati",
+          "Le facce in Giocatori e Whitelist si caricano anche senza UUID locale: Crafty lo risolve con Mojang e lo memorizza per Crafatar",
+          "L'editor configurazioni guidato è molto più veloce: i gruppi si aprono al clic, le righe si creano solo quando servono e la ricerca non scatta più",
+          "Le opzioni già modificabili in Impostazioni server, nella scheda MOTD o gestite da Crafty non compaiono una second volta nell'editor guidato",
+          "Gli interruttori booleani si aggiornano correttamente in entrambi gli editor, anche nelle opzioni annidate; la finestra è un po' più stretta e 100 px più alta",
+          "Mod e plugin già installati non compaiono durante la navigazione dei risultati popolari, ma una ricerca esplicita li trova e li segna come installati",
+          "Il nome Crafty in alto a sinistra è ora testo nitido accanto all'icona invece di un'immagine allungata"
+        ]
+      }
+    },
+    {
       "version": "3.5.0",
       "date": "2026-11-29",
       "title": {

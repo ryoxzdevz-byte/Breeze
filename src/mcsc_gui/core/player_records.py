@@ -162,9 +162,14 @@ def _dashed_uuid(uuid: str) -> str:
     return raw
 
 
-def _avatar(uuid: str) -> str | None:
+def avatar_url(uuid: str) -> str | None:
+    """Crafatar face URL for a Mojang UUID (compact or dashed)."""
     dashed = _dashed_uuid(uuid)
     return AVATAR_TEMPLATE.format(uuid=dashed) if dashed else None
+
+
+def _avatar(uuid: str) -> str | None:
+    return avatar_url(uuid)
 
 
 def _uuid_for(server: Any, name: str) -> str:

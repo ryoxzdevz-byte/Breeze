@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
+from urllib.parse import quote
 
 from PySide6.QtCore import QByteArray, Qt, QUrl
 from PySide6.QtGui import QImage, QPixmap
@@ -45,6 +47,12 @@ def clear_layout(layout) -> None:
         if child is not None:
             clear_layout(child)
             child.deleteLater()
+
+
+# Crafatar accepts UUIDs only. Resolve names that are not in any local JSON
+# (a player who joined but has no usercache entry) through Mojang's public API.
+UUID_LOOKUP = "https://api.minecraftservices.com/minecraft/profile/lookup/name/{name}"
+_UUID_CACHE: dict[str, str] = {}
 
 
 def short_uuid(uuid: str) -> str:
@@ -95,21 +103,55 @@ class PlayerAvatar(QLabel):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setPixmap(icon("player").pixmap(self.SIZE, self.SIZE))
         self._manager: QNetworkAccessManager | None = None
-        self._reply: QNetworkReply | None = None
-        if not record.avatar_url:
-            return
-        request = QNetworkRequest(QUrl(record.avatar_url))
+        self._lookup_reply: QNetworkReply | None = None
+        self._avatar_reply: QNetworkReply | None = None
+        self._replies: list[QNetworkReply] = []
+        if record.avatar_url:
+            self._request_avatar(record.avatar_url)
+        elif record.name:
+            cached = _UUID_CACHE.get(record.name.casefold())
+            if cached:
+                self._request_avatar(player_records.avatar_url(cached) or "")
+            else:
+                self._lookup(record.name)
+
+    def _get(self, url: str) -> QNetworkReply | None:
+        if not url:
+            return None
+        if self._manager is None:
+            self._manager = QNetworkAccessManager(self)
+            self._manager.finished.connect(self._loaded)
+        request = QNetworkRequest(QUrl(url))
         request.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader,
                           QByteArray(b"Crafty"))
-        self._manager = QNetworkAccessManager(self)
-        self._manager.finished.connect(self._loaded)
-        self._reply = self._manager.get(request)  # kept alive until finished
+        reply = self._manager.get(request)
+        self._replies.append(reply)
+        return reply
+
+    def _lookup(self, name: str) -> None:
+        self._lookup_reply = self._get(UUID_LOOKUP.format(name=quote(name, safe="")))
+
+    def _request_avatar(self, url: str) -> None:
+        self._avatar_reply = self._get(url)
 
     def _loaded(self, reply: QNetworkReply | None) -> None:
-        if reply is None or reply is not self._reply:
+        if reply is None or reply not in self._replies:
             return
-        self._reply = None
         try:
+            if reply is self._lookup_reply:
+                self._lookup_reply = None
+                if reply.error() == QNetworkReply.NetworkError.NoError:
+                    payload = json.loads(bytes(reply.readAll()).decode("utf-8"))
+                    uuid = str(payload.get("id") or "")
+                    name = str(payload.get("name") or "").casefold()
+                    if uuid:
+                        if name:
+                            _UUID_CACHE[name] = uuid
+                        self._request_avatar(player_records.avatar_url(uuid) or "")
+                return
+            if reply is not self._avatar_reply:
+                return
+            self._avatar_reply = None
             if reply.error() != QNetworkReply.NetworkError.NoError:
                 return
             image = QImage.fromData(reply.readAll())
@@ -118,8 +160,8 @@ class PlayerAvatar(QLabel):
             self.setPixmap(QPixmap.fromImage(image).scaled(
                 self.SIZE, self.SIZE, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation))
-        except (RuntimeError, AttributeError, TypeError):
-            return  # the reply/page was destroyed while the request was in flight
+        except (RuntimeError, AttributeError, TypeError, ValueError, UnicodeDecodeError):
+            return  # the reply/page was destroyed, or the payload was not JSON
         finally:
             try:
                 reply.deleteLater()
@@ -127,15 +169,18 @@ class PlayerAvatar(QLabel):
                 pass
 
     def cancel(self) -> None:
-        """Disconnect and abort the reply before the widget is destroyed."""
-        manager, reply = self._manager, self._reply
-        self._manager, self._reply = None, None
+        """Disconnect and abort every in-flight request before the widget dies."""
+        manager, replies = self._manager, self._replies
+        self._manager = None
+        self._replies = []
+        self._lookup_reply = None
+        self._avatar_reply = None
         if manager is not None:
             try:
                 manager.finished.disconnect(self._loaded)
             except (RuntimeError, TypeError):
                 pass
-        if reply is not None:
+        for reply in replies:
             try:
                 reply.abort()
                 reply.deleteLater()
@@ -191,9 +236,9 @@ class PlayerCard(Card):
         self.op_button = button(_("Grant OP"), "add_circle")
         self.ban_button = button(_("Ban"), "warning")
         self.ban_ip_button = button(_("Ban IP"), "warning")
-        self.ban_ip_button.setEnabled(bool(record.uuid))
-        if not record.uuid:
-            self.ban_ip_button.setToolTip(_("Ban IP needs a known UUID"))
+        self.ban_ip_button.setToolTip(_(
+            "While the server is online, ban-ip uses the player's current IP. "
+            "When it is offline, type the IP in the field above."))
         buttons.addWidget(self.op_button)
         buttons.addWidget(self.ban_button)
         buttons.addWidget(self.ban_ip_button)

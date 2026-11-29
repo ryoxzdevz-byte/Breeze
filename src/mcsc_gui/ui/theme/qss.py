@@ -65,6 +65,13 @@ def build_stylesheet(t: Tokens = TOKENS) -> str:
 QWidget#Root, QWidget#Page, QStackedWidget#Pages {{
     background: {p.background};
 }}
+QLabel#SidebarBrandIcon {{ min-width: 30px; min-height: 30px; }}
+QLabel#SidebarBrandText {{
+    color: {p.text};
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}}
 QToolTip {{
     background: {p.surface_raised};
     color: {p.text};
@@ -161,8 +168,27 @@ QFrame#GuidedSection {{
     border-bottom: {b.card_bevel}px solid {p.surface_sunken};
     border-radius: {r.card}px;
 }}
+QFrame#GuidedSectionHeader {{
+    background: transparent;
+    border: none;
+    border-radius: {r.control}px;
+    padding: {s.xs}px;
+}}
+QFrame#GuidedSectionHeader:hover {{ background: {p.surface_hover}; }}
+QFrame#GuidedSectionHeader[expanded="true"] QLabel[role="title"] {{ color: {p.text}; }}
+QWidget#GuidedSectionBody {{ background: transparent; }}
+QLabel#GuidedCount {{
+    color: {p.text_muted};
+    background: {p.surface_sunken};
+    border-radius: {r.control}px;
+    padding: 1px {s.sm}px;
+}}
+QLabel#GuidedChevron {{ min-width: 16px; }}
 QWidget#GuidedOptionRow {{ background: transparent; }}
 QWidget#GuidedOptionRow:hover {{ background: {p.surface_hover}; }}
+QLabel#GuidedKey {{ color: {p.text}; font-weight: 600; }}
+QLabel#GuidedSource {{ color: {p.accent_hover}; }}
+QLabel#GuidedHelp {{ color: {p.text_muted}; }}
 QWidget#GuidedControl {{ min-width: 150px; }}
 QLabel#MotdPreview {{
     background: {p.surface_sunken};
@@ -199,6 +225,12 @@ QLabel#PlayerAvatar {{
 QPushButton#PreviousPageButton, QPushButton#NextPageButton {{ min-width: 88px; }}
 QLabel#PageLabel {{ min-width: 96px; qproperty-alignment: AlignCenter; }}
 QFrame#KindMismatchCard {{ border-color: {p.warning_shadow}; }}
+QLabel#InstalledBadge {{
+    color: {p.accent_hover};
+    border: {bw}px solid {p.accent_shadow};
+    border-radius: {r.control}px;
+    padding: 1px {s.sm}px;
+}}
 
 /* ------------------------------------------------------------- buttons */
 QPushButton {{

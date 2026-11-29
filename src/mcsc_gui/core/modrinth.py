@@ -29,7 +29,7 @@ from mcsc.download import download_file
 from mcsc.exceptions import DownloadError
 
 API_BASE = "https://api.modrinth.com/v2"
-USER_AGENT = "ryoxzdevz-byte/crafty/3.5.0 (CraftIP fusion)"
+USER_AGENT = "ryoxzdevz-byte/crafty/3.5.1 (CraftIP fusion)"
 
 # Sidecars written next to an addon. A removal leaves the jar alone until the
 # server restarts; an install is downloaded and verified up front, then applied

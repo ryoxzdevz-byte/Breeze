@@ -62,14 +62,13 @@ class AppSettingsDialog(OverlayDialog):
         about = QHBoxLayout()
         about.setSpacing(TOKENS.spacing.md)
         logo = QLabel()
-        pixmap = QPixmap(str(get_static_path("logo.png")))
+        pixmap = QPixmap(str(get_static_path("logo-512.png")))
         if not pixmap.isNull():
-            logo.setPixmap(pixmap.scaledToHeight(56, Qt.TransformationMode.SmoothTransformation))
+            logo.setPixmap(pixmap.scaledToHeight(52, Qt.TransformationMode.SmoothTransformation))
         about.addWidget(logo)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        # Wrap so the name is never clipped next to the (wide) logo
-        texts.addWidget(label("Crafty", "title", wrap=True))
+        texts.addWidget(label("Crafty", "title"))
         texts.addWidget(label(_("Version: {version}", version=get_current_version()), "muted"))
         about.addLayout(texts, 1)
         self.body.addLayout(about)

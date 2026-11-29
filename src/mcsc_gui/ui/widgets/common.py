@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -88,8 +88,10 @@ class ToggleSwitch(QAbstractButton):
         super().__init__(parent)
         self.setObjectName("ToggleSwitch")
         self.setCheckable(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(44, 24)
+        self.toggled.connect(self.update)
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
         return self.size()
@@ -100,12 +102,15 @@ class ToggleSwitch(QAbstractButton):
         palette = TOKENS.palette
         checked = self.isChecked()
         track = self.rect().adjusted(1, 1, -1, -1)
-        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setPen(QColor(palette.accent_hover) if self.hasFocus()
+                       else Qt.PenStyle.NoPen)
         painter.setBrush(QColor(palette.accent if checked else palette.text_disabled))
         painter.drawRoundedRect(track, track.height() / 2, track.height() / 2)
-        diameter = self.height() - 8
-        x = self.width() - diameter - 4 if checked else 4
-        knob = self.rect().adjusted(x, 4, -(self.width() - x - diameter), -4)
+        diameter = min(self.height() - 8, self.width() // 2)
+        inset = (self.height() - diameter) / 2
+        left = self.width() - diameter - inset if checked else inset
+        knob = QRectF(left, inset, diameter, diameter).adjusted(1, 1, -1, -1)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(palette.text_on_accent if checked else palette.surface_raised))
         painter.drawEllipse(knob)
 

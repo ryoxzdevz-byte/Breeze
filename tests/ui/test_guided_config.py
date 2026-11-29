@@ -3,8 +3,10 @@
 from PySide6.QtWidgets import QComboBox, QLabel
 
 from mcsc_gui.ui import config_sections as cs
-from mcsc_gui.ui.pages.guided_config import ServerGuidedConfigPage
+from mcsc_gui.ui.pages.guided_config import SectionHeader, ServerGuidedConfigPage
 from mcsc_gui.ui.server_events import ServerEvents
+from mcsc_gui.ui.server_setting_specs import GROUPS as SETTINGS_GROUPS
+from mcsc_gui.ui.widgets.common import ToggleSwitch
 
 
 def test_classification_and_flatten_are_path_aware():
@@ -37,7 +39,12 @@ def test_guided_editor_saves_every_file_and_emits_config_changed(
         assert set(page.section_cards) >= {"RCON", "REDSTONE", "RENDER", "GENERAL"}
         assert any("Plugin and mod configs" in item.text()
                    for item in page.findChildren(QLabel))
+        # Groups start closed; controls only exist once their group is opened.
+        assert page.expanded == set()
+        assert page.controls == {}
 
+        page._toggle_section("RCON")
+        page._toggle_section("REDSTONE")
         rcon = page.controls[("server.properties", ("enable-rcon",))]
         assert not rcon.isChecked()
         rcon.setChecked(True)
@@ -58,6 +65,119 @@ def test_guided_editor_saves_every_file_and_emits_config_changed(
         assert "redstone-implementation: VANILLA" in world_file.read_text(encoding="utf-8")
         assert changes == [server.id]
         assert page.can_leave() is True
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_guided_options_are_not_duplicated_from_other_sections(make_server):
+    """Server Settings, MOTD and Crafty-managed keys appear only in their own UI."""
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        "\n".join(f"{key}=value" for key in sorted(cs.MANAGED_KEYS)) +
+        "\nlevel-type=FLAT\nenable-rcon=false\n",
+        encoding="utf-8")
+    expected = {spec.key for group in SETTINGS_GROUPS for spec in group.specs}
+
+    options, raw = cs.collect(server)
+    offered = {option.dotted for option in options}
+    assert expected <= cs.MANAGED_KEYS
+    assert not offered & cs.MANAGED_KEYS
+    assert "level-type" in offered and "enable-rcon" in offered
+    # The raw data is untouched: saving another option must not drop these keys.
+    for key in expected | {"enable-query", "query.port"}:
+        assert key in raw["server.properties"]
+
+
+def test_guided_groups_start_closed_and_build_rows_once(qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        "level-type=FLAT\nview-distance=10\nenable-rcon=false\n", encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerGuidedConfigPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        qtbot.waitUntil(lambda: page._loaded, timeout=5000)
+        assert all(body.isHidden() for body in page.section_bodies.values())
+        assert all(isinstance(header, SectionHeader)
+                   for header in page.section_headers.values())
+        assert not page.section_rows and not page.controls
+        assert "Click a group to open its options." in [
+            item.text() for item in page.findChildren(QLabel)]
+
+        page._toggle_section("GENERAL")
+        body = page.section_bodies["GENERAL"]
+        assert not body.isHidden()
+        assert page.expanded == {"GENERAL"}
+        rows = page.section_rows["GENERAL"]
+        assert rows and all(not row.isHidden() for _option, row in rows)
+        assert len(page.controls) == len(page.section_options["GENERAL"])
+
+        page._toggle_section("GENERAL")
+        assert body.isHidden() and page.expanded == set()
+        assert len(page.controls) == len(rows)  # collapsed, not discarded
+        page._toggle_section("GENERAL")
+        assert len(page.section_rows["GENERAL"]) == len(rows)  # built only once
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_guided_search_opens_matches_and_filters_without_rebuilding(
+        qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        "enable-rcon=false\nrcon.password=secret\nview-distance=10\n"
+        "level-type=FLAT\n", encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerGuidedConfigPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        qtbot.waitUntil(lambda: page._loaded, timeout=5000)
+        page.search.setText("rcon")
+        qtbot.waitUntil(lambda: "RCON" in page.expanded, timeout=5000)
+        assert not page.section_bodies["RCON"].isHidden()
+        assert page.section_headers["GENERAL"].isHidden()
+        rcon_rows = [row for _option, row in page.section_rows["RCON"]]
+        assert rcon_rows and all(not row.isHidden() for row in rcon_rows)
+
+        page.search.clear()
+        qtbot.waitUntil(lambda: not page.section_headers["GENERAL"].isHidden(), timeout=5000)
+        assert all(not row.isHidden()
+                   for _option, row in page.section_rows["RCON"])
+        built = {key: len(rows) for key, rows in page.section_rows.items()}
+        page.search.setText("rcon")
+        qtbot.waitUntil(lambda: page.section_headers["GENERAL"].isHidden(), timeout=5000)
+        assert {key: len(rows) for key, rows in page.section_rows.items()} == built
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_guided_switch_toggles_and_marks_page_dirty(qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        "enable-rcon=false\n", encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerGuidedConfigPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        qtbot.waitUntil(lambda: bool(page._loaded and page._initial_motd), timeout=5000)
+        page._toggle_section("RCON")
+        control = page.controls[("server.properties", ("enable-rcon",))]
+        assert isinstance(control, ToggleSwitch)
+        assert not control.isChecked()
+        assert page.can_leave() is True
+
+        control.click()
+        assert control.isChecked()
+        assert page.can_leave() is False
+        changes = page._changes()
+        assert changes["server.properties"]["enable-rcon"] == "true"
+
+        control.click()
+        assert not control.isChecked()
+        assert page._changes() == {}
     finally:
         page.dispose()
         events.close()

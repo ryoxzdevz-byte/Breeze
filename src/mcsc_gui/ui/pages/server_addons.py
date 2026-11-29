@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, Qt, QUrl, Signal
@@ -51,6 +52,25 @@ def _clear_layout(layout) -> None:
         if child is not None:
             _clear_layout(child)
             child.deleteLater()
+
+
+def _normal_name(text: str) -> str:
+    """Comparison form for a project title/id and an installed file name."""
+    return re.sub(r"[^a-z0-9]+", "", str(text).casefold())
+
+
+def _installed_ids(server: MinecraftServer, kind: str,
+                   results: list[modrinth.AddonResult]) -> set[str]:
+    """Results already present on disk (matched by project name or Modrinth id)."""
+    files = [_normal_name(addon.file_name)
+             for addon in modrinth.installed(server, kind)]
+    found: set[str] = set()
+    for result in results:
+        names = {_normal_name(result.id), _normal_name(result.title)}
+        if any(name and any(name in installed for installed in files)
+               for name in names):
+            found.add(result.id)
+    return found
 
 
 def _format_size(size: int) -> str:
@@ -147,18 +167,29 @@ class AddonCard(Card):
 
     add_requested = Signal(object)
 
-    def __init__(self, result: modrinth.AddonResult,
+    def __init__(self, result: modrinth.AddonResult, *, installed: bool = False,
                  parent: QWidget | None = None) -> None:
         super().__init__(parent, padding=TOKENS.spacing.lg)
         self.setObjectName("AddonCard")
         self.setMinimumWidth(240)
         self.setMinimumHeight(260)
         self.result = result
+        self.installed = installed
         self.layout_.setSpacing(TOKENS.spacing.sm)
         self.layout_.addWidget(AddonIcon(result), 0, Qt.AlignmentFlag.AlignHCenter)
-        self.layout_.addWidget(label(result.title, "title", wrap=True))
+        title_row = QHBoxLayout()
+        title_row.setSpacing(TOKENS.spacing.sm)
+        title_row.addWidget(label(result.title, "title", wrap=True), 1)
+        if installed:
+            badge = label(_("Installed"), "overline")
+            badge.setObjectName("InstalledBadge")
+            title_row.addWidget(badge, 0, Qt.AlignmentFlag.AlignTop)
+        self.layout_.addLayout(title_row)
         self.layout_.addWidget(label(result.description, "muted", wrap=True), 1)
-        self.add_button = button(_("Add"), "add", variant="primary")
+        self.add_button = button(_("Installed") if installed else _("Add"),
+                                 "check" if installed else "add",
+                                 variant="primary")
+        self.add_button.setEnabled(not installed)
         self.add_button.clicked.connect(lambda: self.add_requested.emit(result))
         self.layout_.addWidget(self.add_button)
 
@@ -376,7 +407,12 @@ class ServerBrowseAddonsPage(ServerPage):
         self.mismatch_button = None
         self._has_next = len(results) >= PAGE_SIZE
         self._set_pager()
-        if not results:
+        installed = _installed_ids(self.server, self.kind, results)
+        # Popular browsing only suggests new projects. A specific search still
+        # finds what is already installed, marked as such instead of addable.
+        visible = [result for result in results
+                   if self._query or result.id not in installed]
+        if not visible:
             target = self._kind_mismatch()
             if target is None:
                 self.status.setText(_("No compatible {kind} found for this server.",
@@ -384,13 +420,21 @@ class ServerBrowseAddonsPage(ServerPage):
                 self._show_empty_state()
             else:
                 self._show_kind_mismatch(target)
+            self.scroll.verticalScrollBar().setValue(0)
             return
-        self.status.setText(_("Showing popular {kind}", kind=self._kind_label()))
-        for index, result in enumerate(results[:PAGE_SIZE]):
-            card = AddonCard(result)
+        if self._query:
+            self.status.setText(_("Search results for {query}", query=self._query))
+        elif installed:
+            self.status.setText(_("Showing popular {kind} · installed add-ons hidden",
+                                  kind=self._kind_label()))
+        else:
+            self.status.setText(_("Showing popular {kind}", kind=self._kind_label()))
+        for index, result in enumerate(visible[:PAGE_SIZE]):
+            card = AddonCard(result, installed=result.id in installed)
             card.add_requested.connect(self._add)
             self.rows[result.id] = card
             self.results_layout.addWidget(card, index // 2, index % 2)
+        self.scroll.verticalScrollBar().setValue(0)
 
     # ------------------------------------------------------------- installing
 
@@ -547,6 +591,7 @@ class ServerInstalledPage(ServerPage):
             row.uninstall_requested.connect(self._uninstall)
             self.rows_layout.addWidget(row)
         self.rows_layout.addStretch(1)
+        self.scroll.verticalScrollBar().setValue(0)
 
     def _uninstall(self, addon: modrinth.InstalledAddon) -> None:
         modrinth.queue_uninstall(self.server, addon)

@@ -1,5 +1,7 @@
 """Mods/plugins browse pages, large cards, icon requests and deferred uninstalls."""
 
+from pathlib import Path
+
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, QSize, QTimer, Signal
 from PySide6.QtGui import QImage
 from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
@@ -210,6 +212,40 @@ def test_browse_pager_uses_offset_eight_and_resets_on_search(
         page.next_button.click()
         assert calls[-1] == ("search", {"kind": "mod", "limit": 8, "offset": 8})
         assert page.page_label.text() == "Page 2"
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_installed_addons_are_hidden_until_searched(qtbot, make_server, monkeypatch):
+    """Browsing suggests only new projects; an explicit search finds installed ones."""
+    _direct_run_blocking(monkeypatch)
+    installed = modrinth.AddonResult("ess", "EssentialsX", "Core plugin", kind="plugin")
+    fresh = modrinth.AddonResult("vault", "Vault", "Permissions", kind="plugin")
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [installed, fresh])
+    monkeypatch.setattr(modrinth, "search", lambda *a, **kw: [installed])
+    monkeypatch.setattr(modrinth, "installed", lambda *a, **kw: [
+        modrinth.InstalledAddon("EssentialsX.jar", 100,
+                                Path("plugins/EssentialsX.jar"))])
+
+    server = make_server()
+    events = ServerEvents(track_registry=False)
+    page = ServerPluginsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        assert list(page.rows) == ["vault"]
+        assert "installed add-ons hidden" in page.status.text()
+        assert "Installed on this server" not in [
+            item.text() for item in page.findChildren(QLabel)]
+
+        page.search.setText("Essentials")
+        page.search_button.click()
+        assert list(page.rows) == ["ess"]
+        card = page.rows["ess"]
+        assert card.installed is True
+        assert card.add_button.text() == "Installed"
+        assert not card.add_button.isEnabled()
+        assert page.status.text() == "Search results for Essentials"
     finally:
         page.dispose()
         events.close()

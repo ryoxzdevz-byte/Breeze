@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEasingCurve, QObject, QPropertyAnimation, Signal
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QStackedWidget, QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QScrollArea, QStackedWidget, QWidget
 from shiboken6 import isValid
 
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -175,10 +175,20 @@ class Navigator(QObject):
         if new_page is not self._dashboard:
             self._stack.addWidget(new_page)
         self._stack.setCurrentWidget(new_page)
+        self._reset_scroll(new_page)
         if old_page is not self._dashboard and old_page is not new_page:
             self._destroy(old_page)
         self._fade_in(new_page)
         self.page_changed.emit(route.kind)
+
+    @staticmethod
+    def _reset_scroll(page: QWidget | None) -> None:
+        """Every opened page starts at the top, never at the previous page's offset."""
+        if page is None:
+            return
+        for area in page.findChildren(QScrollArea):
+            area.verticalScrollBar().setValue(0)
+            area.horizontalScrollBar().setValue(0)
 
     def _destroy(self, page: QWidget) -> None:
         if not isValid(page):

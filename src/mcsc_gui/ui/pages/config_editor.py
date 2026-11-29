@@ -199,12 +199,19 @@ class ConfigEditorPage(QWidget):
         self.help_label.setText(config_help.description(
             self.filename, path, self.server.config.server_type))
 
+    def _value_indexes(self, parent: QModelIndex | None = None):
+        """Yield value-column indexes, including children of nested config groups."""
+        root = parent if parent is not None else QModelIndex()
+        for row in range(self.proxy.rowCount(root)):
+            index = self.proxy.index(row, 1, root)
+            yield index
+            yield from self._value_indexes(self.proxy.index(row, 0, root))
+
     def _install_value_widgets(self) -> None:
-        """Put one real control in each boolean/enum value cell."""
+        """Put one real control in every boolean/enum cell, nested ones included."""
         if self.view is None:
             return
-        for row in range(self.proxy.rowCount()):
-            proxy_index = self.proxy.index(row, 1)
+        for proxy_index in self._value_indexes():
             source_index = self.proxy.mapToSource(proxy_index)
             value_item = self.model.itemFromIndex(source_index)
             if value_item is None:
@@ -241,8 +248,7 @@ class ConfigEditorPage(QWidget):
         """Reflect model edits (also made directly in tests) in the embedded controls."""
         if self.view is None:
             return
-        for row in range(self.proxy.rowCount()):
-            proxy_index = self.proxy.index(row, 1)
+        for proxy_index in self._value_indexes():
             control = self.view.indexWidget(proxy_index)
             if control is None:
                 continue

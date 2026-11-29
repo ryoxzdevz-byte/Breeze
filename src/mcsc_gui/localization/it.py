@@ -778,4 +778,16 @@ translations = {
         "Questo server carica mod, non plugin. Usa la sezione Mod.",
     # v3.5.0: navigation labels
     "Config editor": "Editor configurazione",
+    # v3.5.1 hotfixes: collapsible groups, avatars and addon visibility
+    "Click a group to open its options.": "Clicca un gruppo per aprire le sue opzioni.",
+    "Click to show or hide these options":
+        "Clicca per mostrare o nascondere queste opzioni",
+    "{count} matches": "{count} risultati",
+    "Showing popular {kind} · installed add-ons hidden":
+        "Mostro i {kind} più popolari · addon già installati nascosti",
+    "Search results for {query}": "Risultati di ricerca per {query}",
+    "While the server is online, ban-ip uses the player's current IP. "
+    "When it is offline, type the IP in the field above.":
+        "Mentre il server è online, ban-ip usa l'IP attuale del giocatore. "
+        "Quando è spento, inserisci l'IP nel campo qui sopra.",
 }

@@ -3,16 +3,18 @@
 Values are grouped by what they do (Redstone, RCON, Render, anti-cheat...)
 instead of by file or nested tree. Plugin/mod configs are never included: the
 source list is pymcsc's ``CONFIG_FILES`` whitelist.
+
+Groups start closed and their rows are built only when opened. With more than
+1,800 options this keeps the first paint and every search keystroke cheap.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from copy import deepcopy
-from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -37,7 +39,7 @@ from mcsc_gui.ui.tasks import run_blocking
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
-from mcsc_gui.ui.widgets.common import ToggleSwitch, button, label, set_prop
+from mcsc_gui.ui.widgets.common import ToggleSwitch, button, label
 from mcsc_gui.ui.widgets.motd_editor import MotdEditor
 from mcsc_gui.ui.widgets.overlay_dialog import MessageDialog
 
@@ -56,6 +58,55 @@ def _clear_layout(layout) -> None:
             child.deleteLater()
 
 
+class SectionHeader(QFrame):
+    """Clickable title of a config group; shows a chevron for its state."""
+
+    clicked = Signal()
+
+    def __init__(self, title: str, icon_name: str, count: int,
+                 parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("GuidedSectionHeader")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setToolTip(_("Click to show or hide these options"))
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(TOKENS.spacing.sm)
+
+        section_icon = QLabel()
+        section_icon.setPixmap(icon(icon_name, TOKENS.palette.accent).pixmap(18, 18))
+        layout.addWidget(section_icon)
+        layout.addWidget(label(_(title), "title"))
+        self.count_label = label(_("{count} options", count=count), "caption")
+        self.count_label.setObjectName("GuidedCount")
+        layout.addWidget(self.count_label)
+        layout.addStretch(1)
+        self.chevron = QLabel()
+        self.chevron.setObjectName("GuidedChevron")
+        layout.addWidget(self.chevron)
+        self.set_expanded(False)
+
+    def set_expanded(self, expanded: bool) -> None:
+        """Reflect the open state in the chevron and the stylesheet."""
+        self.setProperty("expanded", "true" if expanded else "false")
+        self.chevron.setPixmap(icon(
+            "chevron-down" if expanded else "chevron-right",
+            TOKENS.palette.text_muted).pixmap(16, 16))
+        self.style().polish(self)
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(event)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if event.key() in (Qt.Key.Key_Enter, Qt.Key.Key_Return, Qt.Key.Key_Space):
+            self.clicked.emit()
+            return
+        super().keyPressEvent(event)
+
+
 class ServerGuidedConfigPage(ServerPage):
     """Guided, section-based editor for all editable server config files."""
 
@@ -68,13 +119,20 @@ class ServerGuidedConfigPage(ServerPage):
         self.body.addWidget(label(
             _("All editable server settings, grouped by what they change. Plugin and mod configs "
               "are not listed here."), "muted", wrap=True))
+        self.body.addWidget(label(_("Click a group to open its options."), "caption", wrap=True))
 
         toolbar = QHBoxLayout()
         toolbar.setSpacing(s.sm)
         self.search = QLineEdit()
         self.search.setPlaceholderText(_("Find a setting"))
         self.search.setClearButtonEnabled(True)
-        self.search.textChanged.connect(self._filter)
+        # Debounce: typing a long query otherwise filters thousands of rows on
+        # every single keystroke and makes the page feel stuck.
+        self._filter_timer = QTimer(self)
+        self._filter_timer.setSingleShot(True)
+        self._filter_timer.setInterval(140)
+        self._filter_timer.timeout.connect(self._filter)
+        self.search.textChanged.connect(self._filter_timer.start)
         toolbar.addWidget(self.search, 1)
         self.save_button = button(_("Apply changes"), "save", variant="primary")
         self.save_button.setEnabled(False)
@@ -111,7 +169,15 @@ class ServerGuidedConfigPage(ServerPage):
         self.options: list[cs.GuidedOption] = []
         self.raw: dict[str, Any] = {}
         self.controls: dict[tuple[str, tuple[str, ...]], QWidget] = {}
+        self.section_options: dict[str, list[cs.GuidedOption]] = {}
         self.section_cards: dict[str, Card] = {}
+        self.section_bodies: dict[str, QWidget] = {}
+        self.section_layouts: dict[str, QVBoxLayout] = {}
+        self.section_headers: dict[str, SectionHeader] = {}
+        self.section_rows: dict[str, list[tuple[cs.GuidedOption, QWidget]]] = {}
+        self.expanded: set[str] = set()
+        self._row_search: dict[QWidget, str] = {}
+        self._help_cache: dict[tuple[str, tuple[str, ...]], str] = {}
         self._dirty = False
         self._initial_motd = ""
         self._loaded = False
@@ -142,38 +208,99 @@ class ServerGuidedConfigPage(ServerPage):
         self.options, self.raw = loaded
         self.controls.clear()
         self.section_cards.clear()
+        self.section_bodies.clear()
+        self.section_layouts.clear()
+        self.section_headers.clear()
+        self.section_options.clear()
+        self.section_rows.clear()
+        self.expanded.clear()
+        self._row_search.clear()
+        self._help_cache.clear()
         _clear_layout(self.sections_layout)
+
+        grouped: dict[str, list[cs.GuidedOption]] = {}
+        for option in self.options:
+            grouped.setdefault(option.section, []).append(option)
+
         for section_id, title, icon_name in cs.SECTIONS:
-            options = [option for option in self.options if option.section == section_id]
+            options = grouped.get(section_id, [])
             if not options:
                 continue
+            self.section_options[section_id] = options
             card = Card(padding=TOKENS.spacing.md)
             card.setObjectName("GuidedSection")
-            card.layout_.setSpacing(TOKENS.spacing.sm)
-            head = QHBoxLayout()
-            head.setSpacing(TOKENS.spacing.sm)
-            section_icon = QLabel()
-            section_icon.setPixmap(icon(icon_name, TOKENS.palette.accent).pixmap(18, 18))
-            head.addWidget(section_icon)
-            head.addWidget(label(_(title), "title"))
-            head.addWidget(label(_("{count} options", count=len(options)), "caption"))
-            head.addStretch(1)
-            card.layout_.addLayout(head)
+            card.layout_.setSpacing(0)
+            header = SectionHeader(title, icon_name, len(options))
+            header.clicked.connect(
+                lambda _checked=False, sid=section_id: self._toggle_section(sid))
+            card.layout_.addWidget(header)
+            body = QWidget()
+            body.setObjectName("GuidedSectionBody")
+            body_layout = QVBoxLayout(body)
+            body_layout.setContentsMargins(0, TOKENS.spacing.sm, 0, 0)
+            body_layout.setSpacing(TOKENS.spacing.sm)
             if section_id == "RCON":
-                card.layout_.addWidget(label(
+                body_layout.addWidget(label(
                     _("RCON lets control panels run server commands. Keep it off unless you need "
                       "it, and use a strong password."), "muted", wrap=True))
             if section_id == "REDSTONE":
-                card.layout_.addWidget(label(
+                body_layout.addWidget(label(
                     _("VANILLA makes Paper/Purpur redstone behave like vanilla. The other modes "
                       "are faster but can change circuits."), "muted", wrap=True))
-            for option in options:
-                card.layout_.addWidget(self._option_row(option))
+            body.setVisible(False)
+            card.layout_.addWidget(body)
             self.sections_layout.insertWidget(self.sections_layout.count() - 1, card)
             self.section_cards[section_id] = card
+            self.section_headers[section_id] = header
+            self.section_bodies[section_id] = body
+            self.section_layouts[section_id] = body_layout
         self._loaded = True
         self.status.setText(_("{count} settings loaded", count=len(self.options)))
         self._filter()
+
+    # ------------------------------------------------------------- groups
+
+    def _toggle_section(self, section_id: str) -> None:
+        """Open or close a group; rows are created the first time it opens."""
+        body = self.section_bodies.get(section_id)
+        header = self.section_headers.get(section_id)
+        if body is None or header is None:
+            return
+        if section_id in self.expanded:
+            self.expanded.discard(section_id)
+            body.setVisible(False)
+            header.set_expanded(False)
+            return
+        self.expanded.add(section_id)
+        self._build_section(section_id)
+        body.setVisible(True)
+        header.set_expanded(True)
+        self._filter()
+
+    def _build_section(self, section_id: str) -> None:
+        if section_id in self.section_rows:
+            return  # already built: never pay the cost twice
+        body_layout = self.section_layouts[section_id]
+        rows: list[tuple[cs.GuidedOption, QWidget]] = []
+        for option in self.section_options.get(section_id, ()):
+            row = self._option_row(option)
+            body_layout.addWidget(row)
+            rows.append((option, row))
+            self._row_search[row] = self._search_text(option)
+        self.section_rows[section_id] = rows
+
+    def _help(self, option: cs.GuidedOption) -> str:
+        key = (option.filename, option.path)
+        text = self._help_cache.get(key)
+        if text is None:
+            server_type = getattr(getattr(self.server, "config", None), "server_type", None)
+            text = option.help_text(server_type)
+            self._help_cache[key] = text
+        return text
+
+    def _search_text(self, option: cs.GuidedOption) -> str:
+        return " ".join((option.dotted, option.source, option.kind,
+                         self._help(option))).casefold()
 
     def _option_row(self, option: cs.GuidedOption) -> QWidget:
         row = QWidget()
@@ -183,9 +310,16 @@ class ServerGuidedConfigPage(ServerPage):
         layout.setSpacing(TOKENS.spacing.md)
         texts = QVBoxLayout()
         texts.setSpacing(1)
-        texts.addWidget(label(option.dotted.replace(".", " › "), "title", wrap=True))
-        texts.addWidget(label(f"{option.source} · {option.kind}", "caption"))
-        texts.addWidget(label(option.help_text(), "muted", wrap=True), 1)
+        key = label(option.dotted.replace(".", " › "), "caption")
+        key.setObjectName("GuidedKey")
+        texts.addWidget(key)
+        source = label(option.source, "overline")
+        source.setObjectName("GuidedSource")
+        texts.addWidget(source)
+        help_text = self._help(option)
+        description = label(help_text, "muted", wrap=True)
+        description.setObjectName("GuidedHelp")
+        texts.addWidget(description, 1)
         layout.addLayout(texts, 1)
 
         control: QWidget
@@ -210,7 +344,7 @@ class ServerGuidedConfigPage(ServerPage):
                 if option.key.lower() == "rcon.password":
                     control.setEchoMode(QLineEdit.EchoMode.Password)
         control.setObjectName("GuidedControl")
-        control.setToolTip(option.help_text())
+        control.setToolTip(help_text)
         if isinstance(control, ToggleSwitch):
             control.toggled.connect(lambda: self._set_dirty(True))
         elif isinstance(control, QComboBox):
@@ -230,19 +364,31 @@ class ServerGuidedConfigPage(ServerPage):
     # -------------------------------------------------------------- filtering
 
     def _filter(self) -> None:
+        """Show only groups/rows matching the query; no widget rebuilding here."""
+        if not self._loaded:
+            return
         query = self.search.text().strip().casefold()
-        for section_id, card in self.section_cards.items():
-            visible = 0
-            for index in range(card.layout_.count()):
-                item = card.layout_.itemAt(index)
-                widget = item.widget()
-                if widget is None or widget.objectName() != "GuidedOptionRow":
-                    continue
-                matches = not query or query in widget.findChild(QLabel).text().casefold()
-                widget.setVisible(matches)
-                visible += int(matches)
-            card.setVisible(visible > 0)
-            set_prop(card, "match-count", str(visible))
+        for section_id, options in self.section_options.items():
+            matches = sum(1 for option in options
+                          if not query or query in self._search_text(option))
+            header = self.section_headers[section_id]
+            header.setVisible(matches > 0)
+            header.count_label.setText(_(
+                "{count} matches", count=matches) if query else _(
+                "{count} options", count=len(options)))
+            if matches == 0:
+                if section_id in self.expanded:
+                    self.expanded.discard(section_id)
+                    self.section_bodies[section_id].setVisible(False)
+                    header.set_expanded(False)
+                continue
+            if query and section_id not in self.expanded:
+                self.expanded.add(section_id)
+                self._build_section(section_id)
+                self.section_bodies[section_id].setVisible(True)
+                header.set_expanded(True)
+            for _option, row in self.section_rows.get(section_id, ()):
+                row.setVisible(not query or query in self._row_search.get(row, ""))
 
     # ----------------------------------------------------------------- saving
 

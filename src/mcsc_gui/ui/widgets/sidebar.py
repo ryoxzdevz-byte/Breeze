@@ -7,7 +7,7 @@ pages it shows that server (name, state) and its sections.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QMouseEvent, QPixmap
+from PySide6.QtGui import QFont, QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -60,19 +60,30 @@ class _Logo(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(TOKENS.spacing.sm, TOKENS.spacing.md, 0, TOKENS.spacing.md)
         layout.setSpacing(TOKENS.spacing.sm)
-        logo = QLabel(self)
-        logo.setToolTip("Crafty")
-        logo.setAccessibleName("Crafty")
-        pixmap = QPixmap(str(get_static_path("logo.png")))
+        # Draw the wordmark as real text: scaling the wide raster lockup into
+        # the narrow sidebar made the "Crafty" letters blurry/cropped.
+        mark = QLabel(self)
+        mark.setObjectName("SidebarBrandIcon")
+        mark.setToolTip("Crafty")
+        mark.setAccessibleName("Crafty")
+        pixmap = QPixmap(str(get_static_path("logo-512.png")))
         if not pixmap.isNull():
             dpr = self.devicePixelRatioF()
-            width = TOKENS.sidebar_width - 2 * TOKENS.spacing.md - TOKENS.spacing.lg
-            scaled = pixmap.scaledToWidth(int(width * dpr), Qt.TransformationMode.SmoothTransformation)
+            size = 30
+            scaled = pixmap.scaled(size * dpr, size * dpr,
+                                   Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
             scaled.setDevicePixelRatio(dpr)
-            logo.setPixmap(scaled)
-        else:
-            logo.setText("Crafty")
-        layout.addWidget(logo)
+            mark.setPixmap(scaled)
+        wordmark = label("Crafty", "display")
+        wordmark.setObjectName("SidebarBrandText")
+        wordmark.setToolTip("Crafty")
+        font = QFont(TOKENS.typography.display_family)
+        font.setPixelSize(TOKENS.typography.display - 8)
+        font.setBold(True)
+        wordmark.setFont(font)
+        layout.addWidget(mark)
+        layout.addWidget(wordmark)
         layout.addStretch(1)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API

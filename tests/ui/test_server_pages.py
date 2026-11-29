@@ -5,7 +5,7 @@ from unittest import mock
 
 import pytest
 from PySide6.QtCore import QSize, SIGNAL, Qt
-from PySide6.QtWidgets import QStackedWidget, QWidget
+from PySide6.QtWidgets import QLabel, QScrollArea, QStackedWidget, QVBoxLayout, QWidget
 
 from mcsc import Backup, BackupKind, ResourceUsage, ServerState, ServerType
 
@@ -127,6 +127,37 @@ def test_logs_route_is_not_a_server_section(qtbot):
     assert navigator.current_route == Route(LOGS)
     navigator.back()
     assert navigator.current_route == Route(DASHBOARD)
+
+
+def test_opening_a_page_always_resets_scroll_to_top(qtbot):
+    """The dashboard and cached pages are reused, so their offset must be reset."""
+    def build(_route):
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        inner = QVBoxLayout(content)
+        for _ in range(60):
+            inner.addWidget(QLabel("row"))
+        scroll.setWidget(content)
+        page_layout.addWidget(scroll)
+        return page
+
+    stack = QStackedWidget()
+    qtbot.addWidget(stack)
+    dashboard = build(Route(DASHBOARD))
+    navigator = Navigator(stack, dashboard, build, animate=False)
+    navigator.to_dashboard()
+    area = dashboard.findChild(QScrollArea)
+    area.verticalScrollBar().setRange(0, 1000)
+    area.verticalScrollBar().setValue(640)
+    assert area.verticalScrollBar().value() == 640
+
+    navigator.to_section("s", PLUGINS)
+    navigator.to_dashboard()
+    assert stack.currentWidget() is dashboard
+    assert dashboard.findChild(QScrollArea).verticalScrollBar().value() == 0
 
 
 def receivers(events: ServerEvents) -> int:
@@ -720,7 +751,7 @@ def test_main_window_switches_title_bar_without_restart(qtbot, bridge, tmp_path,
         window.show()
         try:
             assert not window.title_bar.close_button.isVisibleTo(window)
-            assert window.minimumSize() == window.maximumSize() == QSize(1300, 800)
+            assert window.minimumSize() == window.maximumSize() == QSize(1240, 900)
             assert not window.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint
             assert window.title_bar.maximize_button.isHidden()
             window.toggle_maximized()
@@ -731,6 +762,6 @@ def test_main_window_switches_title_bar_without_restart(qtbot, bridge, tmp_path,
             assert not window.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint
             assert window.title_bar.maximize_button.isHidden()
             assert window.title_bar.close_button.isVisibleTo(window)
-            assert window.size() == QSize(1300, 800)
+            assert window.size() == QSize(1240, 900)
         finally:
             events.close()

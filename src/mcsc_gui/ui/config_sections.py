@@ -19,6 +19,7 @@ from mcsc_gui.ui.config_files import config_file_title
 from mcsc_gui.ui.config_help import description
 from mcsc_gui.ui.config_model import BOOL, infer_property, type_of
 from mcsc_gui.core.server_manager import config_file_exists
+from mcsc_gui.ui.server_setting_specs import GROUPS as SETTINGS_GROUPS
 
 # One guided page, many sections. Order is also the order shown in the UI.
 SECTIONS: tuple[tuple[str, str, str], ...] = (
@@ -50,6 +51,14 @@ SEED_KEYS: tuple[tuple[str, tuple[str, ...], Any], ...] = (
     (RCON_FILE, ("whitelist",), False),
     (RCON_FILE, ("view-distance",), "10"),
     (RCON_FILE, ("simulation-distance",), "10"),
+)
+
+# These keys are already edited somewhere else: Server Settings (GROUPS), the
+# MOTD card with its live preview, or Crafty's own player-tracking integration.
+# Showing them here too was confusing and made two controls fight over one file.
+MANAGED_KEYS: frozenset[str] = frozenset(
+    {spec.key for group in SETTINGS_GROUPS for spec in group.specs}
+    | {"motd", "enable-query", "query.port"}
 )
 
 
@@ -96,7 +105,7 @@ def _seed_options(server: MinecraftServer) -> list[GuidedOption]:
         seeds.append((redstone, ("misc", "redstone-implementation"), "VANILLA"))
     options: list[GuidedOption] = []
     for filename, path, default in seeds:
-        if filename not in server.CONFIG_FILES:
+        if filename not in server.CONFIG_FILES or path[-1] in MANAGED_KEYS:
             continue
         options.append(GuidedOption(
             filename=filename, path=path, value=default,
@@ -168,8 +177,9 @@ def collect(server: MinecraftServer) -> tuple[list[GuidedOption], dict[str, Any]
     found: dict[tuple[str, tuple[str, ...]], GuidedOption] = {}
     for filename, data in raw.items():
         for path, value in flatten(data, properties=filename.endswith(".properties")):
-            if filename == "server.properties" and path == ("motd",):
-                continue  # edited in the dedicated MOTD card with live preview
+            if path[-1] in MANAGED_KEYS:
+                # Server Settings / MOTD card / Crafty integration own these.
+                continue
             option = GuidedOption(
                 filename=filename, path=path, value=value,
                 section=classify(filename, path), kind=type_of(value))

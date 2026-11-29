@@ -4,7 +4,8 @@ import asyncio
 import json
 
 import pytest
-from PySide6.QtCore import QByteArray, QObject, Signal
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QObject, Signal
+from PySide6.QtGui import QImage
 from PySide6.QtNetwork import QNetworkReply
 
 from mcsc_gui.core import player_records, players
@@ -25,7 +26,8 @@ def events():
 class FakeReply:
     """Network reply that never emits, so tests never touch the internet."""
 
-    def __init__(self):
+    def __init__(self, payload: bytes = b""):
+        self.payload = QByteArray(payload)
         self.aborted = False
         self.deleted = False
 
@@ -33,7 +35,7 @@ class FakeReply:
         return QNetworkReply.NetworkError.NoError
 
     def readAll(self):  # noqa: N802 - Qt API
-        return QByteArray(b"")
+        return QByteArray(self.payload)
 
     def abort(self):
         self.aborted = True
@@ -153,6 +155,40 @@ def test_players_page_builds_cards_and_presence(qtbot, make_server, events, ui_h
         page.dispose()
 
 
+def test_avatar_resolves_missing_uuid_by_name_and_loads_the_face(qtbot, ui_harness):
+    """A player with no local UUID still gets their skin on Players/Whitelist."""
+    server_players._UUID_CACHE.clear()
+
+    record = player_records.PlayerRecord("Alex", None, False, False, True, False, None)
+    avatar = server_players.PlayerAvatar(record)
+    qtbot.addWidget(avatar)
+    manager = FakeManager.instances[-1]
+    assert len(manager.requests) == 1
+    assert manager.requests[0].url().toString() == (
+        "https://api.minecraftservices.com/minecraft/profile/lookup/name/Alex")
+    fallback = avatar.pixmap().cacheKey()
+
+    uuid = "8667ba71b85a4004af54457a9734eed7"
+    manager.replies[0].payload = QByteArray(
+        f'{{"id":"{uuid}","name":"Alex"}}'.encode())
+    manager.finished.emit(manager.replies[0])
+    assert len(manager.requests) == 2
+    assert manager.requests[1].url().toString() == (
+        "https://crafatar.com/avatars/8667ba71-b85a-4004-af54-457a9734eed7"
+        "?size=64&overlay")
+    assert server_players._UUID_CACHE["alex"] == uuid
+
+    image = QImage(8, 8, QImage.Format.Format_ARGB32)
+    image.fill(0xFF0078C8)
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert image.save(buffer, "PNG")
+    manager.replies[1].payload = QByteArray(bytes(buffer.data()))
+    manager.finished.emit(manager.replies[1])
+    assert avatar.pixmap().cacheKey() != fallback
+    avatar.cancel()
+
+
 def test_players_page_add_whitelist_and_quick_actions(qtbot, make_server, events,
                                                       ui_harness):
     server = make_server()
@@ -177,7 +213,7 @@ def test_players_page_add_whitelist_and_quick_actions(qtbot, make_server, events
         assert page.reason_edit.text() == ""
 
         page.ip_edit.setText("10.0.0.1")
-        page.cards["Alex"].ban_ip_button.click()  # enabled: UUID is known
+        page.cards["Alex"].ban_ip_button.click()  # ban-ip resolves the name while online
         assert ui_harness[-1] == ("ban_ip", "10.0.0.1", "")
         assert page.ip_edit.text() == ""
         assert page.status.text() == "Banned the IP of Alex"
