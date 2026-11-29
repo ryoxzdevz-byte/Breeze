@@ -5,6 +5,9 @@ Italian translations
 translations = {
     "Create Server": "Crea Server",
     "Start": "Avvia",
+    "Restart": "Riavvia",
+    "Add": "Aggiungi",
+    "Uninstall": "Disinstalla",
     "Settings": "Impostazioni",
     "Console": "Terminale",
     "Logs": "Log",
@@ -13,6 +16,9 @@ translations = {
     "Refresh": "Aggiorna",
     "No logs available.": "Nessun log disponibile.",
     "Start a server to create a Minecraft log.": "Avvia un server per creare un log di Minecraft.",
+    "Server not online. Start it before connecting.": "Server offline. Avvialo prima di connetterti.",
+    "Keep online mode on when the server is running for CraftIP.":
+        "Con il server avviato, mantieni attiva la modalità online per CraftIP.",
     "Select a log to read it.": "Seleziona un log per leggerlo.",
     "Can't read this log: {error}": "Impossibile leggere questo log: {error}",
     "{count} files": "{count} file",
@@ -353,8 +359,10 @@ translations = {
         "Accetta i tunnel CraftIP su questo computer. Disattiva se usi un relay pubblico.",
     "CraftIP relay host": "Host del relay CraftIP",
     "CraftIP relay port": "Porta del relay CraftIP",
-    "A public .t.craftip.net address needs an external relay with wildcard DNS.":
-        "Un indirizzo pubblico .t.craftip.net richiede un relay esterno con DNS wildcard.",
+    "CraftIP addresses use .t.crafty.net.":
+        "Gli indirizzi CraftIP usano .t.crafty.net.",
+    "A public .t.crafty.net address needs an external relay with wildcard DNS.":
+        "Un indirizzo pubblico .t.crafty.net richiede un relay esterno con DNS wildcard.",
     "The address is generated immediately and stays the same until the key is reset.":
         "L'indirizzo viene generato subito e resta invariato finché la chiave non viene reimpostata.",
     "CRAFTIP": "CRAFTIP",
@@ -555,6 +563,33 @@ translations = {
         "Non è possibile installare addon su questo tipo di server.",
     "This server type cannot load plugins or mods.":
         "Questo tipo di server non può caricare plugin o mod.",
+    # Separate Mods / Plugins / Installed sections and deferred removal
+    "Search mods": "Cerca mod",
+    "Search plugins": "Cerca plugin",
+    "Find mods for this server.": "Trova mod per questo server.",
+    "Find plugins for this server.": "Trova plugin per questo server.",
+    "Showing popular {kind}": "Mostro i {kind} più popolari",
+    "Loading versions...": "Caricamento versioni...",
+    "Added to the server": "Aggiunto al server",
+    "Installed files": "File installati",
+    "No files installed.": "Nessun file installato.",
+    "Queued for removal: {name}": "In attesa di rimozione: {name}",
+    "Removed when the server restarts or stops.":
+        "Rimosso quando il server si riavvia o si ferma.",
+    # Play Hosting-style grouped server settings
+    "MOB": "MOB",
+    "TICK": "TICK",
+    "REDSTONE": "REDSTONE",
+    "WORLD": "MONDO",
+    "SERVER": "SERVER",
+    "BACKUPS & STARTUP": "BACKUP E AVVIO",
+    "CRAFTY INTEGRATION": "INTEGRAZIONE CRAFTY",
+    "SERVER SETTINGS": "IMPOSTAZIONI SERVER",
+    "These settings edit server.properties. Open Configuration for every fork file.":
+        "Queste impostazioni modificano server.properties. Apri Configurazione per tutti i file del fork.",
+    "Changes apply at the next start.": "Le modifiche si applicano al prossimo avvio.",
+    "Managed by Crafty while player tracking is on.":
+        "Gestito da Crafty quando il tracciamento giocatori è attivo.",
     # Change the server version while it is stopped
     "Change server version?": "Cambiare la versione del server?",
     "Change version": "Cambia versione",

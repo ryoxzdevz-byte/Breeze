@@ -1,5 +1,5 @@
-"""Server overview: resources, players, read-only logs, connection, latest backups,
-config files."""
+"""Server overview: resources, players, logs with a command input, connection,
+latest backups, config files."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from mcsc_gui.ui.dialogs.stats_history import StatsHistoryDialog
 from mcsc_gui.ui.navigator import BACKUPS, CONFIGURATION, SERVER
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.server_events import ServerEvents
-from mcsc_gui.ui.tasks import toasts
+from mcsc_gui.ui.tasks import run_task, toasts
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.usage import UsageHistory, usage_history
 from mcsc_gui.ui.widgets.backup_list import RecentBackups
@@ -53,7 +53,7 @@ def _card_title(text: str, action: QWidget | None = None) -> QHBoxLayout:
 
 
 class ServerOverviewPage(ServerPage):
-    """Landing page of a server. The logs are read-only: commands go in the console."""
+    """Landing page of a server. Commands can be typed in the log's input row."""
 
     section = SERVER
 
@@ -97,10 +97,11 @@ class ServerOverviewPage(ServerPage):
         content = QHBoxLayout()
         content.setSpacing(s.lg)
 
-        # ------------------------------------------------ logs (the console is in the sidebar)
+        # -------------------------------------------------------------- logs
         logs = QVBoxLayout()
         logs.setSpacing(s.sm)
-        self.logs = ConsoleView(mcssettings.MAX_LOG_LINES, read_only=True)
+        self.logs = ConsoleView(mcssettings.MAX_LOG_LINES)
+        self.logs.command_submitted.connect(self._send_command)
         logs.addWidget(self.logs, 1)
         content.addLayout(logs, 1)
 
@@ -140,6 +141,10 @@ class ServerOverviewPage(ServerPage):
         connection.layout_.addLayout(craftip_address_row)
         self.craftip_status_label = label("", "muted", wrap=True)
         connection.layout_.addWidget(self.craftip_status_label)
+        self.craftip_online_mode_label = label(
+            _("Keep online mode on when the server is running for CraftIP."),
+            "muted", wrap=True)
+        connection.layout_.addWidget(self.craftip_online_mode_label)
         side.addWidget(connection)
 
         players_card = Card(padding=s.md)
@@ -209,6 +214,7 @@ class ServerOverviewPage(ServerPage):
 
     def refresh(self) -> None:
         super().refresh()
+        self.logs.set_input_enabled(self.server.is_active)
         self.address_label.setText(sm.connection_address(self.server))
         self._refresh_craftip()
         reason = backup_actions.backup_block_reason(self.server)
@@ -221,9 +227,14 @@ class ServerOverviewPage(ServerPage):
 
     def _refresh_craftip(self) -> None:
         details = craftip.info(self.server)
+        # The configured address stays visible even while the server is off;
+        # only copying it (i.e. inviting players) requires a running server.
         self.craftip_address_label.setText(details["address"] or _("Not generated yet"))
-        self.craftip_copy_button.setEnabled(bool(details["address"]))
-        if not details["enabled"]:
+        self.craftip_copy_button.setEnabled(
+            bool(details["address"]) and details["server_online"])
+        if not details["server_online"]:
+            text = _("Server not online. Start it before connecting.")
+        elif not details["enabled"]:
             text = _("CraftIP tunnel disabled")
         elif details["state"] == "connected":
             clients = details["clients"]
@@ -289,6 +300,10 @@ class ServerOverviewPage(ServerPage):
         manager = toasts()
         if manager is not None:
             manager.success(_("CraftIP address copied"))
+
+    def _send_command(self, command: str) -> None:
+        # "stop" is routed to stop_server (graceful, with SERVER_STOP_TIMEOUT)
+        run_task(sm.send_command(self.server, command))
 
     # ----------------------------------------------------------------- hooks
 

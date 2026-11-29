@@ -24,7 +24,8 @@ from mcsc import MinecraftServer
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
-    ADDONS, BACKUPS, CONFIGURATION, CONSOLE, LOGS, SERVER, SERVER_SETTINGS,
+    BACKUPS, CONFIGURATION, CONSOLE, INSTALLED, LOGS, MODS, PLUGINS, SERVER,
+    SERVER_SETTINGS,
 )
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -39,7 +40,9 @@ SERVER_NAV: tuple[tuple[str, str, str], ...] = (
     (SERVER, "Overview", "view-dashboard-outline"),
     (CONSOLE, "Console", "terminal"),
     (CONFIGURATION, "Configuration", "file-cog-outline"),
-    (ADDONS, "Addons", "puzzle-outline"),
+    (MODS, "Mods", "mod"),
+    (PLUGINS, "Plugins", "plugin"),
+    (INSTALLED, "Installed", "check-circle-outline"),
     (BACKUPS, "Backups", "archive-outline"),
     (SERVER_SETTINGS, "Settings", "tune"),
 )

@@ -295,6 +295,11 @@ def can_stop(server: MinecraftServer) -> bool:
     return server.state in (ServerState.STARTING, ServerState.RUNNING)
 
 
+def can_restart(server: MinecraftServer) -> bool:
+    """True when the restart button should be enabled (never during an operation)."""
+    return not is_busy(server) and (can_stop(server) or can_start(server))
+
+
 def can_backup(server: MinecraftServer) -> bool:
     """True when backup, export and restore are possible (stopped and idle server)."""
     return server.state is ServerState.STOPPED and not is_busy(server)
@@ -369,6 +374,26 @@ def _craftip():
 # --------------------------------------------------------------- lifecycle
 
 
+def _on_state_change_deferred(server: MinecraftServer, old: ServerState,
+                              new: ServerState) -> None:
+    """Apply queued addon removals when a server stops or starts.
+
+    Synchronous on purpose: it is registered before the async state listener so
+    the files are gone before the server runs again. It must never break the
+    state change (the addon module is imported lazily to avoid a cycle).
+    """
+    stopped = new is ServerState.STOPPED and old is not ServerState.STOPPED
+    starting = new is ServerState.STARTING and old is ServerState.STOPPED
+    if not (stopped or starting):
+        return
+    try:
+        from mcsc_gui.core import modrinth  # pylint: disable=import-outside-toplevel
+
+        modrinth.flush_uninstalls(server)
+    except Exception:  # pylint: disable=broad-exception-caught
+        logger.exception("Can't apply queued addon removals of server %s", server.id)
+
+
 async def _on_state_change(server: MinecraftServer, old: ServerState, new: ServerState) -> None:
     """Server state listener: players and stats tracking, start/stop telemetry and the
     "on stop" automatic backup."""
@@ -399,6 +424,7 @@ def _on_output(server: MinecraftServer, line: str) -> None:
 def _attach(server: MinecraftServer) -> MinecraftServer:
     """Register the app listeners on a server (once)."""
     if server.id not in _attached:
+        server.add_state_listener(_on_state_change_deferred)
         server.add_state_listener(_on_state_change)
         server.add_output_listener(_on_output)
         _attached.add(server.id)
@@ -407,8 +433,10 @@ def _attach(server: MinecraftServer) -> MinecraftServer:
 
 def _detach(server: MinecraftServer) -> None:
     _attached.discard(server.id)
-    for remove, listener in ((server.remove_state_listener, _on_state_change),
-                             (server.remove_output_listener, _on_output)):
+    for remove, listener in (
+            (server.remove_state_listener, _on_state_change_deferred),
+            (server.remove_state_listener, _on_state_change),
+            (server.remove_output_listener, _on_output)):
         try:
             remove(listener)
         except ValueError:
@@ -684,6 +712,26 @@ async def stop_server(server: MinecraftServer) -> None:
     except MCSCError as e:
         logger.error(f"Can't stop server {server.id}: {e}")
         notify_error(e)
+
+
+async def restart_server(server: MinecraftServer) -> None:
+    """Stop a server and start it again.
+
+    The stop is awaited before starting: if it fails the server is left as it
+    is, rather than trying to start a still-active server. :func:`stop_server`
+    and :func:`start_server` stop and restart the CraftIP tunnel with it.
+    """
+    operation = server_operation(server)
+    if operation is not None:
+        notify_error(ServerBusyError(f"Server {server.name!r} is busy ({operation} in progress)"))
+        return
+    if not can_restart(server):
+        return
+    await stop_server(server)
+    if server.is_active:
+        logger.warning("Can't restart server %s: still %s", server.id, server.state)
+        return
+    await start_server(server)
 
 
 async def send_command(server: MinecraftServer, command: str) -> None:

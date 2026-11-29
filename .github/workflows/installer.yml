@@ -60,7 +60,7 @@ jobs:
         id: upload-unsigned
         uses: actions/upload-artifact@v4
         with:
-          name: mcsc-setup-unsigned
+          name: crafty-setup-unsigned
           path: dist/installer/*.exe
           if-no-files-found: error
 
@@ -121,7 +121,7 @@ jobs:
         if: steps.policy.outputs.slug != ''
         uses: actions/upload-artifact@v4
         with:
-          name: mcsc-setup
+          name: crafty-setup
           path: signed/*.exe
           if-no-files-found: error
 

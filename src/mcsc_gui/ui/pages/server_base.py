@@ -16,7 +16,9 @@ from mcsc import MinecraftServer
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
-from mcsc_gui.ui.navigator import ADDONS, BACKUPS, CONFIGURATION, CONSOLE, SERVER, SERVER_SETTINGS
+from mcsc_gui.ui.navigator import (
+    BACKUPS, CONFIGURATION, CONSOLE, INSTALLED, MODS, PLUGINS, SERVER, SERVER_SETTINGS,
+)
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.tasks import run_task
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -27,7 +29,9 @@ SECTION_TITLES: dict[str, str] = {
     SERVER: "Overview",
     CONSOLE: "Console",
     CONFIGURATION: "Configuration",
-    ADDONS: "Addons",
+    MODS: "Mods",
+    PLUGINS: "Plugins",
+    INSTALLED: "Installed",
     BACKUPS: "Backups",
     SERVER_SETTINGS: "Settings",
 }
@@ -59,10 +63,13 @@ class ServerHeader(QWidget):
         self.folder_button.clicked.connect(lambda: open_file_explorer(self.server.path))
         row.addWidget(self.folder_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.start_button = button(_("Start"), "play_arrow", variant="primary")
+        self.restart_button = button(_("Restart"), "restart")
         self.stop_button = button(_("Stop"), "stop")
         self.start_button.clicked.connect(self.start)
+        self.restart_button.clicked.connect(self.restart)
         self.stop_button.clicked.connect(self.stop)
         row.addWidget(self.start_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.restart_button, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.stop_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.refresh()
 
@@ -73,10 +80,15 @@ class ServerHeader(QWidget):
         self.badge.set_state(server.state)
         self.badge.set_activity(sm.activity_label(server))
         self.start_button.setEnabled(sm.can_start(server))
+        self.restart_button.setEnabled(sm.can_restart(server))
         self.stop_button.setEnabled(sm.can_stop(server))
 
     def start(self) -> None:
         run_task(sm.start_server(self.server), disable=[self.start_button],
+                 on_success=lambda _r: self.refresh())
+
+    def restart(self) -> None:
+        run_task(sm.restart_server(self.server), disable=[self.restart_button],
                  on_success=lambda _r: self.refresh())
 
     def stop(self) -> None:

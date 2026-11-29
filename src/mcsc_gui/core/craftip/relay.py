@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only (interoperable reimplementation).
 The relay accepts CraftIP tunnels on one side and Minecraft clients on the
 other. Each tunnel registers a hostname; Minecraft handshakes are routed by
 the requested host name. This is the same protocol used by public
-``*.t.craftip.net`` relays, so a self-hosted relay needs only DNS pointing to
+``*.t.crafty.net`` relays, so a self-hosted relay needs only DNS pointing to
 this process.
 """
 
@@ -137,7 +137,7 @@ class RelayServer:
 
         public = PublicKey(hello.public_key)
         dot = hello.hostname.find(".")
-        suffix = hello.hostname[dot:] if dot >= 0 else ".t.craftip.net"
+        suffix = hello.hostname[dot:] if dot >= 0 else ".t.crafty.net"
         if public.hostname(suffix) != hello.hostname:
             await write_packet(writer, ProxyError("Could not authenticate"))
             raise RelayError("Hostname doesn't match the public key")

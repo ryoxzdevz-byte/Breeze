@@ -80,6 +80,8 @@ class TitleBar(QFrame):
         self.back_button.setVisible(visible)
 
     def set_maximized(self, maximized: bool) -> None:
+        if not self._maximizable:
+            return  # a hidden maximize button must never change icon or state
         self.maximize_button.setIcon(icon("restore" if maximized else "maximize"))
         self.maximize_button.setToolTip(_("Restore") if maximized else _("Maximize"))
 

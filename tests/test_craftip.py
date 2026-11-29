@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 from unittest import mock
 
-from mcsc import ServerType
+from mcsc import ServerState, ServerType
 from mcsc.servers import SERVER_CLASSES
 from mcsc import versions
 
@@ -37,7 +37,9 @@ VECTOR_KEY = bytes([
 def test_identity_vector_and_challenge_signature():
     key = PrivateKey(VECTOR_KEY)
     assert len(str(key)) == 166
-    assert key.hostname() == "3grfiewn7rkrpizi11dm.t.craftip.net"
+    assert key.hostname() == "3grfiewn7rkrpizi11dm.t.crafty.net"
+    assert key.public_key.hostname() == "3grfiewn7rkrpizi11dm.t.crafty.net"
+    assert key.hostname(".t.craftip.net").endswith(".t.craftip.net")  # legacy still works
 
     key = PrivateKey.generate()
     challenge = create_challenge()
@@ -48,7 +50,7 @@ def test_identity_vector_and_challenge_signature():
 
 
 def test_control_and_data_framing_roundtrip():
-    hello = ProxyHello(hostname="abc.t.craftip.net", public_key=b"\x01" * 32)
+    hello = ProxyHello(hostname="abc.t.crafty.net", public_key=b"\x01" * 32)
     decoded = decode_packet(bytearray(encode_packet(hello)))
     assert decoded == hello
 
@@ -81,6 +83,40 @@ def test_server_config_address_and_key_are_immediate(app, monkeypatch, tmp_path)
     assert len(host.split(".")[0]) == 20
     assert (server.server_dir / craftip.manager.KEY_FILENAME).is_file()
     assert sm.prefs.get(server.id, craftip.manager.PREF_BANDWIDTH) == 128
+
+
+def test_suffix_default_is_crafty_net_and_legacy_default_is_migrated(  # noqa: F811
+        app, monkeypatch, tmp_path):
+    _isolated_settings(monkeypatch, tmp_path)
+    assert user_settings.CRAFTIP_DEFAULT_SUFFIX == ".t.crafty.net"
+    assert craftip.global_config().suffix == ".t.crafty.net"
+
+    # Old installs saved the old default explicitly: migrate it to crafty.net.
+    settings = user_settings.UserSettings()
+    settings.update_settings(craftip_suffix=".t.craftip.net")
+    assert craftip.global_config().suffix == ".t.crafty.net"
+
+    server = make_registered(app)
+    craftip.configure_server(server, suffix=".t.craftip.net")
+    assert craftip.server_config(server).suffix == ".t.crafty.net"
+    # A genuinely custom suffix is still preserved.
+    craftip.configure_server(server, suffix=".example.test")
+    assert craftip.server_config(server).suffix == ".example.test"
+
+
+def test_info_reports_whether_the_server_is_online(app, monkeypatch, tmp_path):  # noqa: F811
+    _isolated_settings(monkeypatch, tmp_path)
+    server = make_registered(app)
+    craftip.configure_server(server, enabled=True)
+    craftip.ensure_address(server)
+
+    assert craftip.info(server)["address"].endswith(".t.crafty.net")
+    assert craftip.info(server)["server_online"] is False
+    for state in (ServerState.STARTING, ServerState.RUNNING, ServerState.STOPPING):
+        server._state = state  # pylint: disable=protected-access
+        assert craftip.info(server)["server_online"] is True
+    server._state = ServerState.STOPPED  # pylint: disable=protected-access
+    assert craftip.info(server)["server_online"] is False
 
 
 async def test_create_server_applies_port_and_craftip_options(app, monkeypatch, tmp_path):  # noqa: F811

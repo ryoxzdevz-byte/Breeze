@@ -22,6 +22,7 @@ def test_cards_follow_server_state(qtbot, make_server):
         card = page.cards["srv"]
         assert card.badge.state is ServerState.STOPPED
         assert card.start_button.isEnabled() and not card.stop_button.isEnabled()
+        assert card.restart_button.isEnabled()
 
         with qtbot.waitSignal(events.state_changed, timeout=1000):
             server._set_state(ServerState.STARTING)  # pylint: disable=protected-access
@@ -99,7 +100,7 @@ def test_card_menu_has_edit_clone_delete(qtbot, make_server):
         card = page.cards["srv"]
         menu = card.build_menu()
         assert [a.text() for a in menu.actions()] == [
-            "Edit", "Clone", "Start when the app opens", "", "Delete"]
+            "Edit", "Restart", "Clone", "Start when the app opens", "", "Delete"]
         actions = menu_actions(menu)
         assert menu.danger_item(actions["Delete"]) is not None  # drawn in red
         assert menu.danger_item(actions["Edit"]) is None
@@ -187,7 +188,7 @@ def test_card_menu_delete_works_with_mouse_and_keyboard(qtbot, make_server):
 
         menu = card.show_menu()
         with qtbot.waitSignal(page.delete_server, timeout=1000):
-            for _ in range(4):
+            for _ in range(5):
                 qtbot.keyClick(menu, Qt.Key.Key_Down)
             qtbot.keyClick(menu, Qt.Key.Key_Return)
     finally:

@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from PySide6.QtCore import SIGNAL, Qt
+from PySide6.QtCore import QSize, SIGNAL, Qt
 from PySide6.QtWidgets import QStackedWidget, QWidget
 
 from mcsc import Backup, BackupKind, ResourceUsage, ServerState, ServerType
@@ -14,13 +14,15 @@ from mcsc_gui.core.server_prefs import ServerPrefs
 from mcsc_gui.ui.dialogs.change_server_version import ChangeServerVersionDialog
 from mcsc_gui.ui.dialogs.restore_backup import RestoreBackupDialog
 from mcsc_gui.ui.navigator import (
-    ADDONS,
     BACKUPS,
     CONFIGURATION,
     CONSOLE,
     DASHBOARD,
     EDITOR,
+    INSTALLED,
     LOGS,
+    MODS,
+    PLUGINS,
     SERVER,
     SERVER_SETTINGS,
     Navigator,
@@ -28,7 +30,11 @@ from mcsc_gui.ui.navigator import (
     section_of,
 )
 from mcsc_gui.ui.pages.logs_page import LogsPage
-from mcsc_gui.ui.pages.server_addons import ServerAddonsPage
+from mcsc_gui.ui.pages.server_addons import (
+    ServerInstalledPage,
+    ServerModsPage,
+    ServerPluginsPage,
+)
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
 from mcsc_gui.ui.pages.server_console import ServerConsolePage
@@ -97,8 +103,11 @@ def test_sections_are_siblings_and_the_editor_is_pushed(qtbot):
 def test_section_of():
     assert section_of(Route(SERVER, ("s",))) == SERVER
     assert section_of(Route(EDITOR, ("s", "x"))) == CONFIGURATION
+    for section in (MODS, PLUGINS, INSTALLED):
+        assert section_of(Route(section, ("s",))) == section
     assert section_of(Route(DASHBOARD)) is None
     assert section_of(Route(LOGS)) is None
+    assert section_of(Route("addons", ("s",))) is None
 
 
 def test_logs_route_is_not_a_server_section(qtbot):
@@ -150,8 +159,9 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
     assert sidebar.server_name.text() == "Test"
     assert sidebar.section_buttons[BACKUPS].isChecked()
     assert not sidebar.section_buttons[SERVER].isChecked()
-    assert list(sidebar.section_buttons) == [SERVER, CONSOLE, CONFIGURATION, ADDONS,
-                                             BACKUPS, SERVER_SETTINGS]
+    assert list(sidebar.section_buttons) == [
+        SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_SETTINGS,
+    ]
 
     with qtbot.waitSignal(sidebar.section_clicked) as blocker:
         sidebar.section_buttons[CONSOLE].click()
@@ -173,14 +183,15 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
 # ----------------------------------------------------------------- overview
 
 
-def test_overview_shows_read_only_logs_resources_and_backups(qtbot, server, events):
+def test_overview_shows_command_logs_resources_and_backups(qtbot, server, events):
     server.output.extend(["old 1", "old 2"])
     backups = [make_backup(server, day=d) for d in (20, 19, 18, 17)]
     page = open_page(qtbot, ServerOverviewPage(server, events, history=UsageHistory(),
                                                backups=lambda _s: backups))
     try:
         assert page.logs.line_count() == 2
-        assert page.logs.input.isHidden()  # no commands from the overview
+        assert not page.logs.input.isHidden()  # commands can be typed in the overview
+        assert not page.logs.input.isEnabled()  # disabled while the server is stopped
         assert len(page.recent_backups.lines) == 3
         assert page.all_backups_button.text() == "All backups (4)"
         assert page.address_label.text().endswith(":25565")
@@ -483,10 +494,18 @@ def test_main_window_sidebar_follows_server_pages(qtbot, bridge, tmp_path, make_
             assert window.sidebar.section_buttons[BACKUPS].isChecked()
             assert window.title_bar.title_label.text() == "Test · Backups"
 
-            window.sidebar.section_buttons[ADDONS].click()
-            assert isinstance(window.navigator.current_page, ServerAddonsPage)
-            assert window.sidebar.section_buttons[ADDONS].isChecked()
-            assert window.title_bar.title_label.text() == "Test · Addons"
+            for section, page_class, title in (
+                (MODS, ServerModsPage, "Test · Mods"),
+                (PLUGINS, ServerPluginsPage, "Test · Plugins"),
+                (INSTALLED, ServerInstalledPage, "Test · Installed"),
+            ):
+                with mock.patch(
+                    "mcsc_gui.ui.pages.server_addons.modrinth.popular", return_value=[]
+                ):
+                    window.sidebar.section_buttons[section].click()
+                assert isinstance(window.navigator.current_page, page_class)
+                assert window.sidebar.section_buttons[section].isChecked()
+                assert window.title_bar.title_label.text() == title
 
             window.navigator.to_editor(server.id, "server.properties")
             assert window.sidebar.section_buttons[CONFIGURATION].isChecked()
@@ -636,9 +655,17 @@ def test_main_window_switches_title_bar_without_restart(qtbot, bridge, tmp_path,
         window.show()
         try:
             assert not window.title_bar.close_button.isVisibleTo(window)
+            assert window.minimumSize() == window.maximumSize() == QSize(1300, 800)
+            assert not window.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint
+            assert window.title_bar.maximize_button.isHidden()
+            window.toggle_maximized()
+            assert not window.isMaximized()
             window.apply_settings({"native_title_bar": False})
             assert window.isVisible()
             assert window.windowFlags() & Qt.WindowType.FramelessWindowHint
+            assert not window.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint
+            assert window.title_bar.maximize_button.isHidden()
             assert window.title_bar.close_button.isVisibleTo(window)
+            assert window.size() == QSize(1300, 800)
         finally:
             events.close()

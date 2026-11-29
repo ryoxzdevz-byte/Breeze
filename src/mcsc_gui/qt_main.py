@@ -55,12 +55,25 @@ from mcsc_gui.ui.server_events import ServerEvents  # noqa: E402
 from mcsc_gui.ui.session_end import SessionEndHandler  # noqa: E402
 from mcsc_gui.ui.single_instance import SingleInstance  # noqa: E402
 from mcsc_gui.ui.tray import TrayIcon, TrayNotifier, window_visible  # noqa: E402
+from mcsc_gui.ui.wheel_guard import WheelGuard  # noqa: E402
 from mcsc_gui.ui.theme.fonts import load_fonts  # noqa: E402
 from mcsc_gui.ui.theme.qss import build_stylesheet  # noqa: E402
 from mcsc_gui.update import auto_update_at_startup, get_current_version  # noqa: E402
 from mcsc_gui.utils import get_static_path  # noqa: E402
 
 logger = logging.getLogger("mcsc_gui.qt")
+
+# Strong reference: the application-wide wheel filter must outlive every window.
+_wheel_guard: WheelGuard | None = None
+
+
+def install_wheel_guard(app: QApplication) -> WheelGuard:
+    """Install the app-wide wheel guard once and return the live filter."""
+    global _wheel_guard  # pylint: disable=global-statement
+    if _wheel_guard is None:
+        _wheel_guard = WheelGuard(app)
+    _wheel_guard.install(app)
+    return _wheel_guard
 
 
 def _send_app_start(previous_unclean: bool = False) -> None:
@@ -139,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationVersion(get_current_version())
     app.setDesktopFileName("mcsc")  # Linux: match the mcsc.desktop shortcut
     app.setWindowIcon(QIcon(str(get_static_path("logo.ico"))))
+    install_wheel_guard(app)  # wheel must never change a combo/spin/slider by accident
 
     instance = SingleInstance()
     if not instance.acquire():

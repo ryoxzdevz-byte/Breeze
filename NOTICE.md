@@ -2,8 +2,8 @@
 
 **Crafty** is the fusion of **Minecraft Server Creator** by ddavidel and
 **CraftIP**: the original Qt interface and its server tools are combined here
-with CraftIP tunnels, additional server forks, a guided config editor and a
-split Mods/Plugins addons page.
+with CraftIP tunnels, additional server forks, a guided config editor and
+separate Mods, Plugins and Installed pages.
 
 ## Minecraft Server Creator
 
@@ -14,7 +14,7 @@ split Mods/Plugins addons page.
 
 The original interface, structure, translations and behavior remain those of
 Minecraft Server Creator; the added forks, CraftIP options, config guidance and
-addons split are part of Crafty.
+the separate Mods, Plugins and Installed pages are part of Crafty.
 
 ## CraftIP
 
@@ -31,8 +31,10 @@ The CraftIP protocol modules are marked with
 
 ## Modrinth
 
-The Addons page searches the public Modrinth API and downloads projects chosen
-by the user. Each plugin or mod keeps its own license and attribution.
+The Mods and Plugins sections search the public Modrinth API and download
+projects chosen by the user. The Installed section lists local files and queues
+their removal until the server restarts or stops. Each plugin or mod keeps its
+own license and attribution.
 
 ## Third-party dependencies
 

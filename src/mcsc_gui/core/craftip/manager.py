@@ -14,7 +14,7 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from mcsc import MinecraftServer
+from mcsc import MinecraftServer, ServerState
 
 from mcsc_gui.core.craftip.identity import PrivateKey
 from mcsc_gui.core.craftip.relay import RelayServer
@@ -25,6 +25,7 @@ from mcsc_gui.core.user_settings import (
     CRAFTIP_DEFAULT_RELAY_HOST,
     CRAFTIP_DEFAULT_RELAY_PORT,
     CRAFTIP_DEFAULT_SUFFIX,
+    LEGACY_CRAFTIP_SUFFIX,
     UserSettings,
 )
 
@@ -72,6 +73,14 @@ def _global_settings() -> dict:
     return UserSettings().user_settings
 
 
+def _normalize_suffix(value: object) -> str:
+    """Migrate the old default domain; keep genuinely custom suffixes as-is."""
+    suffix = str(value or CRAFTIP_DEFAULT_SUFFIX)
+    if suffix == LEGACY_CRAFTIP_SUFFIX:
+        return CRAFTIP_DEFAULT_SUFFIX
+    return suffix
+
+
 def global_config() -> CraftIPConfig:
     """CraftIP defaults from the app settings dialog."""
     values = _global_settings()
@@ -86,7 +95,7 @@ def global_config() -> CraftIPConfig:
     return CraftIPConfig(
         relay_host=str(values.get("craftip_relay_host") or CRAFTIP_DEFAULT_RELAY_HOST),
         relay_port=port,
-        suffix=str(values.get("craftip_suffix") or CRAFTIP_DEFAULT_SUFFIX),
+        suffix=_normalize_suffix(values.get("craftip_suffix")),
         bandwidth_kbps=max(0, bandwidth),
     )
 
@@ -106,7 +115,8 @@ def server_config(server: MinecraftServer) -> CraftIPConfig:
         enabled=_server_prefs().get(server.id, PREF_ENABLED, False) is True,
         relay_host=str(_server_prefs().get(server.id, PREF_RELAY_HOST) or defaults.relay_host),
         relay_port=port,
-        suffix=str(_server_prefs().get(server.id, PREF_SUFFIX) or defaults.suffix),
+        suffix=_normalize_suffix(_server_prefs().get(server.id, PREF_SUFFIX)
+                                 or defaults.suffix),
         bandwidth_kbps=max(0, bandwidth),
     )
 
@@ -120,7 +130,7 @@ def configure_server(server: MinecraftServer, *, enabled: bool | None = None,
         PREF_ENABLED: enabled,
         PREF_RELAY_HOST: relay_host,
         PREF_RELAY_PORT: relay_port,
-        PREF_SUFFIX: suffix,
+        PREF_SUFFIX: _normalize_suffix(suffix) if suffix is not None else None,
         PREF_BANDWIDTH: bandwidth_kbps,
         PREF_KEY: key,
     }
@@ -214,12 +224,18 @@ def reset_identity(server: MinecraftServer) -> None:
 
 
 def info(server: MinecraftServer) -> dict:
-    """Snapshot shown by the overview page."""
+    """Snapshot shown by the overview page.
+
+    ``server_online`` tells the UI whether players can connect at all: the
+    tunnel is only useful while the Minecraft process is up. Both signals are
+    checked because a server can be starting/stopping without being RUNNING.
+    """
     config = server_config(server)
     host = address(server)
     status = tunnel_status(server.id)
     return {
         "enabled": config.enabled,
+        "server_online": bool(server.is_active) or server.state is ServerState.RUNNING,
         "address": host,
         "port": server.config.port,
         "relay_host": config.relay_host,

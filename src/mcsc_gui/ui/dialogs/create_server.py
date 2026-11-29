@@ -128,10 +128,6 @@ class CreateServerDialog(OverlayDialog):
 
         craftip_row = QHBoxLayout()
         craftip_row.setSpacing(s.md)
-        self.craftip_suffix = QLineEdit(defaults.suffix)
-        self.craftip_suffix.setPlaceholderText(defaults.suffix)
-        self.craftip_suffix_field = Field(_("CraftIP suffix"), self.craftip_suffix)
-        craftip_row.addWidget(self.craftip_suffix_field, 1)
         self.craftip_bandwidth = QSpinBox()
         self.craftip_bandwidth.setRange(0, 100_000_000)
         self.craftip_bandwidth.setValue(defaults.bandwidth_kbps)
@@ -139,7 +135,10 @@ class CreateServerDialog(OverlayDialog):
         self.craftip_bandwidth.lineEdit().setTextMargins(s.md, 0, 0, 0)
         self.craftip_bandwidth_field = Field(_("Bandwidth limit (KB/s)"), self.craftip_bandwidth)
         craftip_row.addWidget(self.craftip_bandwidth_field, 1)
+        craftip_row.addStretch(1)
         self.body.addLayout(craftip_row)
+        self.body.addWidget(label(
+            _("CraftIP addresses use .t.crafty.net."), "muted", wrap=True))
         self.body.addWidget(label(
             _("The CraftIP address is generated as soon as the server is created."),
             "muted", wrap=True))
@@ -152,8 +151,7 @@ class CreateServerDialog(OverlayDialog):
         self._form_widgets = [
             self.name.widget, self.eula, self.ram, self.type_combo, self.version_combo,
             self.port, self.craftip_enabled, self.craftip_relay_host,
-            self.craftip_relay_port, self.craftip_suffix, self.craftip_bandwidth,
-            self.cancel_button,
+            self.craftip_relay_port, self.craftip_bandwidth, self.cancel_button,
         ]
 
         self.type_combo.currentIndexChanged.connect(self.reload_versions)
@@ -227,16 +225,11 @@ class CreateServerDialog(OverlayDialog):
             version_error = _("Select a version from the list")
         self.version_field.set_error(version_error)
 
-        host_error = suffix_error = None
-        if self.craftip_enabled.isChecked():
-            if not self.craftip_relay_host.text().strip():
-                host_error = _("Relay host can't be empty")
-            if not self.craftip_suffix.text().strip():
-                suffix_error = _("CraftIP suffix can't be empty")
+        host_error = None
+        if self.craftip_enabled.isChecked() and not self.craftip_relay_host.text().strip():
+            host_error = _("Relay host can't be empty")
         self.craftip_relay_host_field.set_error(host_error)
-        self.craftip_suffix_field.set_error(suffix_error)
-        return (name_error is None and version_error is None
-                and host_error is None and suffix_error is None)
+        return name_error is None and version_error is None and host_error is None
 
     def _create_options(self) -> dict:
         """Non-default create options, so the plain create call stays unchanged."""
@@ -249,7 +242,6 @@ class CreateServerDialog(OverlayDialog):
                 craftip_enabled=True,
                 craftip_relay_host=self.craftip_relay_host.text().strip(),
                 craftip_relay_port=self.craftip_relay_port.value(),
-                craftip_suffix=self.craftip_suffix.text().strip(),
                 craftip_bandwidth_kbps=self.craftip_bandwidth.value(),
             )
         return options

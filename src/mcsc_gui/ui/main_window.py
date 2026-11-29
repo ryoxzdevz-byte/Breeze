@@ -16,13 +16,12 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QMainWindow,
-    QSizeGrip,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -54,13 +53,15 @@ from mcsc_gui.ui.dialogs.update_app import (
 )
 from mcsc_gui.ui.dialogs.whats_new import WhatsNewDialog, mark_seen, startup_notes
 from mcsc_gui.ui.navigator import (
-    ADDONS,
     BACKUPS,
     CONFIGURATION,
     CONSOLE,
     DASHBOARD,
     EDITOR,
+    INSTALLED,
     LOGS,
+    MODS,
+    PLUGINS,
     SERVER,
     SERVER_SETTINGS,
     Navigator,
@@ -70,7 +71,11 @@ from mcsc_gui.ui.navigator import (
 from mcsc_gui.ui.pages.config_editor import ConfigEditorPage
 from mcsc_gui.ui.pages.dashboard import DashboardPage
 from mcsc_gui.ui.pages.logs_page import LogsPage
-from mcsc_gui.ui.pages.server_addons import ServerAddonsPage
+from mcsc_gui.ui.pages.server_addons import (
+    ServerInstalledPage,
+    ServerModsPage,
+    ServerPluginsPage,
+)
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
@@ -93,12 +98,13 @@ SERVER_PAGES: dict[str, type[ServerPage]] = {
     SERVER: ServerOverviewPage,
     CONSOLE: ServerConsolePage,
     CONFIGURATION: ServerConfigurationPage,
-    ADDONS: ServerAddonsPage,
+    MODS: ServerModsPage,
+    PLUGINS: ServerPluginsPage,
+    INSTALLED: ServerInstalledPage,
     BACKUPS: ServerBackupsPage,
     SERVER_SETTINGS: ServerSettingsPage,
 }
-DEFAULT_SIZE = (1300, 800)
-MINIMUM_SIZE = (1000, 640)
+WINDOW_SIZE = (1300, 800)
 TELEMETRY_CLOSE_TIMEOUT = 6  # seconds
 BACKUP_CLOSE_TIMEOUT = 600  # extra seconds to quit when servers are backed up on stop
 STARTUP_PROMPTS_DELAY_MS = 800
@@ -146,10 +152,8 @@ class MainWindow(QMainWindow):
         self._rebuild_pending = False  # the current page has unsaved changes
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(QIcon(str(get_static_path("logo.ico"))))
-        self.resize(*DEFAULT_SIZE)
-        self.setMinimumSize(*MINIMUM_SIZE)
-        if not native_title_bar:
-            self.setWindowFlags(self._window_flags())
+        self.setFixedSize(*WINDOW_SIZE)  # a fixed layout avoids overlapping widgets
+        self.setWindowFlags(self._window_flags())  # no maximize button in either title bar mode
 
         # The root hosts the shell, the toasts and the dialogs: only the shell is rebuilt
         root = QWidget(self)
@@ -158,10 +162,6 @@ class MainWindow(QMainWindow):
         self._root_layout = QHBoxLayout(root)
         self._root_layout.setContentsMargins(0, 0, 0, 0)
         self._root_layout.setSpacing(0)
-
-        self.size_grip = QSizeGrip(root)
-        self.size_grip.setFixedSize(16, 16)
-        self.size_grip.setVisible(not native_title_bar)
 
         self.toasts = ToastManager(root)
         self._shell: QWidget | None = None
@@ -178,10 +178,11 @@ class MainWindow(QMainWindow):
                   activated=lambda: self.navigator.back())
 
     def _window_flags(self) -> Qt.WindowType:
+        base = (Qt.WindowType.Window | Qt.WindowType.WindowMinimizeButtonHint
+                | Qt.WindowType.WindowCloseButtonHint)
         if self.native_title_bar:
-            return Qt.WindowType.Window
-        return (Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint
-                | Qt.WindowType.WindowMinMaxButtonsHint)
+            return base
+        return base | Qt.WindowType.FramelessWindowHint
 
     # ------------------------------------------------------------- shell
 
@@ -200,7 +201,8 @@ class MainWindow(QMainWindow):
         content = QVBoxLayout()
         content.setContentsMargins(0, 0, 0, 0)
         content.setSpacing(0)
-        self.title_bar = TitleBar(shell, window_buttons=not self.native_title_bar)
+        self.title_bar = TitleBar(shell, window_buttons=not self.native_title_bar,
+                                  maximizable=False)
         content.addWidget(self.title_bar)
         self.stack = QStackedWidget(shell)
         self.stack.setObjectName("Pages")
@@ -226,14 +228,13 @@ class MainWindow(QMainWindow):
         self.sidebar.settings_clicked.connect(self.open_settings_dialog)
         self.title_bar.back_requested.connect(self.navigator.back)
         self.title_bar.minimize_requested.connect(self.showMinimized)
-        self.title_bar.maximize_requested.connect(self.toggle_maximized)
         self.title_bar.close_requested.connect(self.close_by_user)
         self.title_bar.set_maximized(self.isMaximized())
         if self._update_available:
             self.sidebar.set_update_available(True)
 
         self._root_layout.addWidget(shell)
-        shell.lower()  # under the toasts, the size grip and any open dialog
+        shell.lower()  # under the toasts and any open dialog
         shell.show()  # now, not at the next event loop pass (the window may be visible)
         self._shell = shell
         self._on_page_changed(DASHBOARD)
@@ -302,20 +303,16 @@ class MainWindow(QMainWindow):
 
     def _set_native_title_bar(self, native: bool) -> None:
         self.native_title_bar = native
-        visible, maximized = self.isVisible(), self.isMaximized()
+        visible = self.isVisible()
         geometry = self.geometry()  # the content area, without the frame
         self.setWindowFlags(self._window_flags())  # hides the window: show it again
-        self.size_grip.setVisible(not native and not maximized)
         if visible:
-            if maximized:
-                self.showMaximized()
-            else:
-                self.show()
-                # Windows keeps the outer size when the frame comes back: the content
-                # area shrinks while Qt still lays it out at the old size (cut off).
-                # Set the content area again so the frame is added around it.
-                self.setGeometry(geometry.adjusted(0, 0, 0, 1))
-                self.setGeometry(geometry)
+            self.show()
+            # Windows keeps the outer size when the frame comes back: the content
+            # area shrinks while Qt still lays it out at the old size (cut off).
+            # Set the content area again so the frame is added around it.
+            self.setGeometry(geometry.adjusted(0, 0, 0, 1))
+            self.setGeometry(geometry)
 
     # ------------------------------------------------------------- pages
 
@@ -585,10 +582,9 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ window
 
     def toggle_maximized(self) -> None:
+        """Kept for callers that still reference it: the window is fixed by design."""
         if self.isMaximized():
             self.showNormal()
-        else:
-            self.showMaximized()
 
     def bring_to_front(self) -> None:
         if self.isMinimized():
@@ -656,20 +652,6 @@ class MainWindow(QMainWindow):
             return
         self.bring_to_front()
         self.request_quit(confirm=True)
-
-    def changeEvent(self, event: QEvent) -> None:  # noqa: N802 - Qt API
-        if event.type() == QEvent.Type.WindowStateChange:
-            maximized = self.isMaximized()
-            self.title_bar.set_maximized(maximized)
-            self.size_grip.setVisible(not maximized and not self.native_title_bar)
-        super().changeEvent(event)
-
-    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
-        super().resizeEvent(event)
-        root = self.centralWidget()
-        self.size_grip.move(root.width() - self.size_grip.width(),
-                            root.height() - self.size_grip.height())
-        self.size_grip.raise_()
 
     # ---------------------------------------------------------- shutdown
 

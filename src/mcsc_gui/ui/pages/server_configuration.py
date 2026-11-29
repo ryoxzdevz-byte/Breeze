@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 from mcsc import MinecraftServer
 
@@ -30,10 +37,12 @@ class ConfigFileRow(Card):
         row.addWidget(icon_label, 0, Qt.AlignmentFlag.AlignVCenter)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        texts.addWidget(label(config_file_title(filename), "title"))
-        texts.addWidget(label(filename, "mono"))
+        self.title_label = label(config_file_title(filename), "title", wrap=True)
+        self.filename_label = label(filename, "mono", wrap=True)
         self.hint_label = label(
-            _("Created when the server starts for the first time"), "muted")
+            _("Created when the server starts for the first time"), "muted", wrap=True)
+        texts.addWidget(self.title_label)
+        texts.addWidget(self.filename_label)
         texts.addWidget(self.hint_label)
         row.addLayout(texts, 1)
         self.edit_button = button(_("Edit"), "edit_note", variant="primary")
@@ -54,12 +63,29 @@ class ServerConfigurationPage(ServerPage):
         self.body.addWidget(label(
             _("The files that configure the server. Changes apply at the next start."),
             "muted", wrap=True))
-        self._rows_layout = QVBoxLayout()
+        # Many config files (or a small window) must scroll, not overlap the
+        # header or squeeze the rows: same transparent scroll area as the other
+        # long pages.
+        self.scroll = QScrollArea()
+        self.scroll.setObjectName("ConfigurationScroll")
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet(
+            "QScrollArea#ConfigurationScroll, QScrollArea#ConfigurationScroll > QWidget > QWidget "
+            "{ background: transparent; }")
+        content = QWidget()
+        self._rows_layout = QVBoxLayout(content)
         self._rows_layout.setSpacing(TOKENS.spacing.md)
-        self.body.addLayout(self._rows_layout)
-        self.body.addStretch(1)
+        self._rows_layout.addStretch(1)  # always the last item; rows go before it
+        self.scroll.setWidget(content)
+        self.body.addWidget(self.scroll, 1)
         self.rows: dict[str, ConfigFileRow] = {}
         self.refresh()
+
+    def _add_row(self, row: ConfigFileRow) -> None:
+        """Insert a row above the trailing stretch, never after it."""
+        self._rows_layout.insertWidget(self._rows_layout.count() - 1, row)
 
     def refresh(self) -> None:
         super().refresh()
@@ -73,7 +99,7 @@ class ServerConfigurationPage(ServerPage):
                 row = ConfigFileRow(filename)
                 row.edit_button.clicked.connect(
                     lambda _c=False, f=filename: self.edit_file_requested.emit(self.server.id, f))
-                self._rows_layout.addWidget(row)
+                self._add_row(row)
                 self.rows[filename] = row
         for filename, enabled in files:
             self.rows[filename].set_available(enabled)

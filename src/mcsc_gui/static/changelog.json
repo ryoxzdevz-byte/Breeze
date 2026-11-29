@@ -2,6 +2,30 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.4.0",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Mods, Plugins and Installed get their own space",
+        "it": "Mod, Plugin e Installati hanno uno spazio tutto loro"
+      },
+      "highlights": {
+        "en": [
+          "Addons is gone: Mods and Plugins are separate sections with large cards, working images and a one-click Add button",
+          "Installed is its own section and Uninstall removes files only after the server restarts or stops",
+          "Restart buttons on the dashboard and on every server page; the overview console accepts commands too",
+          "Server settings are grouped like Play Hosting (Mob, Tick, Redstone, World, Players); the window is fixed and the mouse wheel no longer changes values",
+          "CraftIP addresses now use .t.crafty.net and the overview clearly says when the server is not online"
+        ],
+        "it": [
+          "Addons non esiste più: Mod e Plugin sono sezioni separate con schede grandi, immagini funzionanti e pulsante Add in un clic",
+          "Installati è una sezione a parte e Uninstall rimuove i file solo quando il server si riavvia o si ferma",
+          "Pulsante Riavvia nella home e in ogni pagina del server; nella panoramica si possono scrivere comandi",
+          "Le impostazioni del server sono raggruppate come in Play Hosting (Mob, Tick, Redstone, Mondo, Giocatori); la finestra è fissa e la rotella non cambia più i valori",
+          "Gli indirizzi CraftIP usano .t.crafty.net e la panoramica segnala quando il server non è online"
+        ]
+      }
+    },
+    {
       "version": "3.3.1",
       "date": "2026-11-29",
       "title": {

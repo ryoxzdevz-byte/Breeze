@@ -27,10 +27,14 @@ LOGS = "logs"  # app-wide log browser (not a server section)
 SERVER = "server"  # overview
 CONSOLE = "console"
 CONFIGURATION = "configuration"
-ADDONS = "addons"
+MODS = "mods"
+PLUGINS = "plugins"
+INSTALLED = "installed"
 BACKUPS = "backups"
 SERVER_SETTINGS = "server_settings"
-SERVER_SECTIONS = (SERVER, CONSOLE, CONFIGURATION, ADDONS, BACKUPS, SERVER_SETTINGS)
+SERVER_SECTIONS = (
+    SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_SETTINGS,
+)
 EDITOR = "editor"  # a config file, opened from the configuration section
 
 

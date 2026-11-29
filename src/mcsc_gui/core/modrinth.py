@@ -1,8 +1,8 @@
 """Modrinth browser for server plugins and mods.
 
 The app keeps its own UI: this module only provides the search, version and
-install operations used by the Addons page. Downloads are verified with the
-SHA-512 hash published by Modrinth before they are added to the server.
+install operations used by the Mods and Plugins pages. Downloads are verified
+with the SHA-512 hash published by Modrinth before they are added to the server.
 
 A project is returned only when it has a real file for the server's Minecraft
 version *and* loader. A Purpur server will therefore never offer a plugin that
@@ -26,7 +26,11 @@ from mcsc.download import download_file
 from mcsc.exceptions import DownloadError
 
 API_BASE = "https://api.modrinth.com/v2"
-USER_AGENT = "ryoxzdevz-byte/crafty/3.3.1 (CraftIP fusion)"
+USER_AGENT = "ryoxzdevz-byte/crafty/3.4.0 (CraftIP fusion)"
+
+# Sidecar marker written next to an addon when the user asks to uninstall it.
+# The jar/zip itself is left alone until the server next starts or stops.
+PENDING_SUFFIX = ".crafty-remove"
 
 MODDED_TYPES = frozenset({
     ServerType.FORGE,
@@ -90,6 +94,7 @@ class AddonResult:
     icon_url: str | None = None
     kind: str = ""
     compatible_versions: tuple[AddonVersion, ...] = ()
+    image_url: str | None = None  # featured gallery image, preferred over icon_url
 
 
 @dataclass(frozen=True)
@@ -120,7 +125,7 @@ def project_kind(server_type: int | ServerType | str) -> str:
 
 
 def available_kinds(server_type: int | ServerType | str) -> tuple[str, ...]:
-    """Kinds this fork can actually load, ordered for the Addons tabs."""
+    """Kinds this fork can actually load, in display order."""
     kind = _server_type(server_type)
     if kind in HYBRID_TYPES:
         return ("plugin", "mod")
@@ -150,7 +155,7 @@ def addon_dir(server_type: int | ServerType | str, server_dir: Path,
 
 
 def describe_kind(server_type: int | ServerType | str) -> str:
-    """Short label shown above the Addons page."""
+    """Short label for the fork and the kind it loads."""
     return f"{_server_type(server_type).label} · {project_kind(server_type)}"
 
 
@@ -170,6 +175,21 @@ def _get_json(endpoint: str, params: dict | None = None, *, timeout: float) -> o
 def _array(values: list[str]) -> str:
     """Modrinth expects JSON-encoded arrays in query parameters."""
     return json.dumps(values)
+
+
+def _gallery_image(hit: dict) -> str | None:
+    """First URL in a search hit's ``featured_gallery`` (string or object items)."""
+    gallery = hit.get("featured_gallery")
+    if not isinstance(gallery, list):
+        return None
+    for item in gallery:
+        if isinstance(item, str) and item:
+            return item
+        if isinstance(item, dict):
+            url = item.get("url") or item.get("image_url")
+            if isinstance(url, str) and url:
+                return url
+    return None
 
 
 def _facets(kind: str, version: str, loaders: tuple[str, ...]) -> str:
@@ -215,6 +235,7 @@ def search(query: str, server_type: int | ServerType | str, version: str, *,
             project_type=str(hit.get("project_type") or kind),
             icon_url=hit.get("icon_url") or None,
             kind=kind,
+            image_url=_gallery_image(hit),
         ))
 
     # Search facets are project-wide: check the actual version files before
@@ -314,11 +335,66 @@ def install(server: MinecraftServer, addon: AddonVersion, *, timeout: float = 30
         if addon.sha512 and not hmac.compare_digest(
                 addon.sha512.lower(), _sha512(tmp)):
             raise DownloadError(f"SHA-512 mismatch for {name}; the file was not installed")
+        # Re-installing cancels a previous deferred uninstall.
+        target.with_name(target.name + PENDING_SUFFIX).unlink(missing_ok=True)
         os.replace(tmp, target)
     except Exception:
         tmp.unlink(missing_ok=True)
         raise
     return target
+
+
+def _target_path(addon: Path | InstalledAddon) -> Path:
+    """Accept either an :class:`InstalledAddon` or its path in the queue helpers."""
+    return Path(addon.path if isinstance(addon, InstalledAddon) else addon)
+
+
+def _marker_for(path: Path) -> Path:
+    return path.with_name(path.name + PENDING_SUFFIX)
+
+
+def queue_uninstall(server: MinecraftServer, addon: Path | InstalledAddon) -> Path:
+    """Mark an installed file for removal without touching the jar/zip itself."""
+    target = _target_path(addon)
+    marker = _marker_for(target)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(target.name, encoding="utf-8")
+    return marker
+
+
+def is_pending(path: Path | str) -> bool:
+    """True when a deferred-uninstall marker sits next to ``path``."""
+    return _marker_for(Path(path)).exists()
+
+
+def flush_uninstalls(server: MinecraftServer) -> list[Path]:
+    """Delete all queued addons (and their markers) in ``plugins/`` and ``mods/``.
+
+    Missing files and filesystem errors are ignored so a server can always
+    start or stop; the processed target paths are returned.
+    """
+    removed: list[Path] = []
+    for kind in ("plugin", "mod"):
+        folder = addon_dir(server.config.server_type, server.server_dir, kind)
+        if not folder.is_dir():
+            continue
+        try:
+            markers = list(folder.glob(f"*{PENDING_SUFFIX}"))
+        except OSError:
+            continue
+        for marker in markers:
+            name = marker.name
+            if not name.endswith(PENDING_SUFFIX):
+                continue
+            target = marker.with_name(name[:-len(PENDING_SUFFIX)])
+            try:
+                if target.suffix.lower() in {".jar", ".zip"}:
+                    target.unlink(missing_ok=True)
+                marker.unlink(missing_ok=True)
+            except OSError:
+                continue
+            removed.append(target)
+    return removed
 
 
 def installed(server: MinecraftServer, kind: str | None = None) -> list[InstalledAddon]:
@@ -328,6 +404,6 @@ def installed(server: MinecraftServer, kind: str | None = None) -> list[Installe
         return []
     result = []
     for path in folder.iterdir():
-        if path.is_file() and path.suffix.lower() in {".jar", ".zip"}:
+        if path.is_file() and path.suffix.lower() in {".jar", ".zip"} and not is_pending(path):
             result.append(InstalledAddon(path.name, path.stat().st_size, path))
     return sorted(result, key=lambda addon: addon.file_name.lower())

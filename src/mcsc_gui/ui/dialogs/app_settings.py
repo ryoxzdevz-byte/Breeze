@@ -29,7 +29,6 @@ from mcsc_gui.core.user_settings import (
     CRAFTIP_DEFAULT_LOCAL_RELAY,
     CRAFTIP_DEFAULT_RELAY_HOST,
     CRAFTIP_DEFAULT_RELAY_PORT,
-    CRAFTIP_DEFAULT_SUFFIX,
     DEFAULT_CLOSE_TO_TRAY,
     DEFAULT_AUTO_BACKUP,
     DEFAULT_BACKUP_RETENTION,
@@ -161,8 +160,6 @@ class AppSettingsDialog(OverlayDialog):
 
         craftip_limits = QHBoxLayout()
         craftip_limits.setSpacing(TOKENS.spacing.md)
-        self.craftip_suffix = QLineEdit(str(current.get(
-            "craftip_suffix", CRAFTIP_DEFAULT_SUFFIX)))
         self.craftip_bandwidth = QSpinBox()
         self.craftip_bandwidth.setRange(0, 100_000_000)
         self.craftip_bandwidth.lineEdit().setTextMargins(TOKENS.spacing.md, 0, 0, 0)
@@ -173,11 +170,13 @@ class AppSettingsDialog(OverlayDialog):
         except (TypeError, ValueError):
             bandwidth = CRAFTIP_DEFAULT_BANDWIDTH_KBPS
         self.craftip_bandwidth.setValue(max(0, bandwidth))
-        craftip_limits.addWidget(Field(_("CraftIP suffix"), self.craftip_suffix), 1)
         craftip_limits.addWidget(Field(_("Bandwidth limit (KB/s)"), self.craftip_bandwidth), 1)
+        craftip_limits.addStretch(1)
         self.body.addLayout(craftip_limits)
         self.body.addWidget(label(
-            _("A public .t.craftip.net address needs an external relay with wildcard DNS."),
+            _("CraftIP addresses use .t.crafty.net."), "muted", wrap=True))
+        self.body.addWidget(label(
+            _("A public .t.crafty.net address needs an external relay with wildcard DNS."),
             "muted", wrap=True))
 
         self.shortcut_button = None
@@ -221,7 +220,6 @@ class AppSettingsDialog(OverlayDialog):
             "craftip_relay_host": self.craftip_relay_host.text().strip()
                                   or CRAFTIP_DEFAULT_RELAY_HOST,
             "craftip_relay_port": self.craftip_relay_port.value(),
-            "craftip_suffix": self.craftip_suffix.text().strip() or CRAFTIP_DEFAULT_SUFFIX,
             "craftip_bandwidth_kbps": self.craftip_bandwidth.value(),
             "craftip_local_relay": self.craftip_local_relay.isChecked(),
         }

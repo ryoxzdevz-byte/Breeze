@@ -4,23 +4,23 @@
 
 **Crafty è la fusione di [Minecraft Server Creator](https://github.com/ddavidel/minecraft-server-creator) (MCSC) e [CraftIP](https://craftip.net/):** l'interfaccia Qt di MCSC, tutti i suoi strumenti per i server Minecraft e il tunnel CraftIP integrato nella stessa applicazione.
 
-> **Nota**: l'app è in sviluppo; possono esserci ancora some imperfezioni.
+> **Nota**: l'app è in sviluppo; possono esserci ancora alcune imperfezioni.
 
 ## Funzionalità
 
-- **Più server**: crea, avvia, ferma e monitora più server Minecraft da un'unica interfaccia.
-- **Console in tempo reale**: leggi l'output e invia comandi al server.
+- **Più server**: crea, avvia, riavvia, ferma e monitora più server Minecraft da un'unica interfaccia, con un pulsante Restart sia nella home sia nella panoramica del server.
+- **Console in tempo reale**: leggi l'output e invia comandi dal terminale dedicato o direttamente dalla panoramica del server.
 - **Editor delle configurazioni**: modifica `server.properties` e i file specifici del fork (`purpur.yml`, configurazioni Folia/Forge/NeoForge/Magma/Fabric/Quilt, ...) con spiegazioni in linguaggio semplice, tooltip e interruttori per i valori booleani.
 - **Fork supportati**: Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist e Magma.
-- **CraftIP integrato**: assegna a ogni server un indirizzo CraftIP stabile, scegli la porta Minecraft e il limite di banda, e collega i giocatori tramite relay locale o esterno.
-- **Addons divisi**: la pagina Addons separa Plugin e Mod, mostra le icone e propone automaticamente i progetti più popolari. Vedi solo file realmente compatibili con la tua versione di Minecraft e il tuo fork: su Purpur non appare una build Folia-only. Gli install vengono verificati con SHA-512.
-- **Scheda Installed**: nella pagina Addons mostra tutti i plugin e i mod già installati, anche entrambi sui server ibridi.
+- **CraftIP integrato**: assegna a ogni server un indirizzo stabile `nome.t.crafty.net`, scegli la porta Minecraft e il limite di banda, e collega i giocatori tramite relay locale o esterno. La panoramica segnala quando il server è spento: CraftIP si collega solo a un server avviato e in modalità online.
+- **Mods e Plugins separati**: due sezioni distinte mostrano i progetti Modrinth come schede in due colonne, con immagine, titolo, descrizione e pulsante **Add**. L'app filtra internamente i file usando versione di Minecraft e fork del server: vedi solo ciò che è davvero installabile, senza testi tecnici nelle schede. Gli install vengono verificati con SHA-512.
+- **Installed**: una sezione a parte elenca tutti i plugin e i mod già presenti, anche entrambi sui server ibridi. Il pulsante **Uninstall** li segna per la rimozione, che avviene quando il server si riavvia o si ferma.
 - **Logs**: dal menu dell'app apri tutti i log di Crafty e dei server Minecraft, ordinati dal più recente; selezioni un file e leggi le ultime righe dal più nuovo al più vecchio, compresi i log `.gz` ruotati.
 - **Cambio versione**: con il server spento puoi cambiare versione di Minecraft da Impostazioni server. Mondi, addon e configurazioni vengono conservati e viene creato un backup "Prima dell'aggiornamento".
 - **Backup ed export**: backup manuali o automatici all'avvio/arresto, ripristino, export/import in un singolo `.zip`.
 - **Sempre attiva**: chiudendo la finestra l'app resta nell'area di notifica con i server accesi; può partire con Windows e avviare automaticamente i server scelti.
 - **Giocatori online e statistiche**: conteggio e nomi dei giocatori, storico di CPU, RAM e giocatori sotto forma di grafici.
-- **Interfaccia curata**: layout, sezioni e widget originali di MCSC, con pulsanti, tab e menu rifiniti.
+- **Impostazioni in stile Play Hosting**: raggruppate in sezioni Mob, Tick, Redstone, World e Players, oltre a backup, avvio e integrazione Crafty. La finestra ha dimensioni fisse e la rotella del mouse non cambia più valori in caselle menu o slider.
 
 ## Installazione su Windows
 

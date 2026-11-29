@@ -1,12 +1,21 @@
-"""Addons page: split mods/plugins, icons, popular defaults and install buttons."""
+"""Mods/plugins browse pages, large cards, icon requests and deferred uninstalls."""
 
-from PySide6.QtWidgets import QLabel, QPushButton
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, QSize, QTimer, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
+from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton
 
 from mcsc import MohistServer, ServerConfig, ServerType
 
 from mcsc_gui.core import modrinth
 from mcsc_gui.ui.pages import server_addons
-from mcsc_gui.ui.pages.server_addons import ServerAddonsPage
+from mcsc_gui.ui.pages.server_addons import (
+    AddonCard,
+    AddonIcon,
+    ServerInstalledPage,
+    ServerModsPage,
+    ServerPluginsPage,
+)
 from mcsc_gui.ui.server_events import ServerEvents
 
 
@@ -26,137 +35,222 @@ def _direct_run_blocking(monkeypatch):
     monkeypatch.setattr(server_addons, "run_blocking", fake)
 
 
-def test_addons_page_shows_popular_plugins_and_installs_a_compatible_version(
-        qtbot, make_server, monkeypatch, tmp_path):
+def _png_bytes() -> bytes:
+    image = QImage(8, 8, QImage.Format.Format_ARGB32)
+    image.fill(0xFF0078C8)
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert image.save(buffer, "PNG")
+    return bytes(buffer.data())
+
+
+class FakeReply(QObject):
+    """Minimal QNetworkReply stand-in used by the icon test."""
+
+    def __init__(self, payload: bytes) -> None:
+        super().__init__()
+        self._payload = QByteArray(payload)
+        self.deleted = False
+
+    def error(self) -> int:
+        return QNetworkReply.NetworkError.NoError
+
+    def readAll(self) -> QByteArray:
+        return QByteArray(self._payload)
+
+    def deleteLater(self) -> None:  # noqa: N802 - Qt API
+        self.deleted = True
+
+
+class FakeManager(QObject):
+    """Records requests and finishes them on the next event-loop turn."""
+
+    finished = Signal(object)
+    instances: list["FakeManager"] = []
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.requests: list[QNetworkRequest] = []
+        self.replies: list[FakeReply] = []
+        self.instances.append(self)
+
+    def get(self, request: QNetworkRequest) -> FakeReply:
+        self.requests.append(request)
+        reply = FakeReply(_png_bytes())
+        self.replies.append(reply)
+        timer = QTimer(self)  # owned by the manager: no callback after disposal
+        timer.setSingleShot(True)
+        timer.timeout.connect(lambda: self.finished.emit(reply))
+        timer.start(0)
+        return reply
+
+
+def test_mods_page_shows_popular_two_column_cards_and_adds_immediately(
+        qtbot, make_server, monkeypatch):
     _direct_run_blocking(monkeypatch)
-    result = modrinth.AddonResult(
-        "essential", "Essentials", "Core plugin", downloads=42, project_type="mod",
-        kind="plugin", icon_url="https://cdn.test/icon.png")
+    FakeManager.instances.clear()
+    monkeypatch.setattr(server_addons, "QNetworkAccessManager", FakeManager)
     version = modrinth.AddonVersion(
-        "v1", "Essentials 2.21.0", "2.21.0", "1.21.4", "paper",
-        "EssentialsX-2.21.0.jar", "https://cdn.test/essentials.jar", None)
-    installed_addon = modrinth.InstalledAddon("EssentialsX-2.21.0.jar", 1024,
-                                              tmp_path / "EssentialsX-2.21.0.jar")
-    popular_calls = []
-    search_calls = []
+        "v1", "Mod 1.0", "1.0", "1.21.4", "forge", "mod.jar", "https://cdn.test/mod.jar")
+    first = modrinth.AddonResult(
+        "first", "First mod", "A short description", downloads=42, project_type="mod",
+        icon_url="https://cdn.test/icon.png", image_url="https://cdn.test/featured.png",
+        kind="mod", compatible_versions=(version,))
+    second = modrinth.AddonResult(
+        "second", "Second mod", "Another description", downloads=12, kind="mod")
 
-    def fake_popular(*args, **kwargs):
-        popular_calls.append((args, kwargs))
-        return [result]
-
-    def fake_search(*args, **kwargs):
-        search_calls.append((args, kwargs))
-        return [result]
-
-    monkeypatch.setattr(modrinth, "popular", fake_popular)
-    monkeypatch.setattr(modrinth, "search", fake_search)
-    monkeypatch.setattr(modrinth, "versions", lambda *a, **kw: [version])
-    monkeypatch.setattr(modrinth, "install", lambda *a, **kw: installed_addon.path)
-    monkeypatch.setattr(modrinth, "installed", lambda server, kind=None: [installed_addon])
+    popular_calls, search_calls, versions_calls, install_calls = [], [], [], []
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: popular_calls.append((a, kw)) or [first, second])
+    monkeypatch.setattr(modrinth, "search", lambda *a, **kw: search_calls.append((a, kw)) or [first, second])
+    monkeypatch.setattr(modrinth, "versions", lambda *a, **kw: versions_calls.append((a, kw)) or [version])
+    monkeypatch.setattr(modrinth, "install", lambda *a, **kw: install_calls.append((a, kw)) or a[1])
 
     server = make_server()
     events = ServerEvents(track_registry=False)
-    page = ServerAddonsPage(server, events)
+    page = ServerModsPage(server, events)
     qtbot.addWidget(page)
     try:
-        assert page.kind == "plugin"
-        assert "PLUGINS" in [tab.text().upper() for tab in page.tabs.values()]
-        assert "MOD" not in [tab.text().upper() for tab in page.tabs.values()]
-        assert "Minecraft 1.21.4" in page.compatibility_label.text()
-        assert "Search plugins and mods" == page.search.placeholderText()
-
-        # No query: the most popular compatible plugins are shown automatically.
-        assert len(popular_calls) == 1
-        assert popular_calls[0][1]["kind"] == "plugin"
-        assert list(page.rows) == ["essential"]
-        assert any(installed_addon.file_name in item.text()
-                   for item in page.findChildren(QLabel))
-        assert page.rows["essential"].result.icon_url == "https://cdn.test/icon.png"
-
-        page.search.setText("essentials")
-        page.search_button.click()
-        assert search_calls[0][0][0] == "essentials"
-        assert list(page.rows) == ["essential"]
-
-        row = page.rows["essential"]
-        row.install_button.click()
-        version_buttons = [b for b in row.findChildren(QPushButton)
-                           if "2.21.0" in b.text()]
-        assert len(version_buttons) == 1
-        version_buttons[0].click()
-        assert any(installed_addon.file_name in item.text()
-                   for item in page.findChildren(QLabel))
-    finally:
-        page.dispose()
-        events.close()
-
-
-def test_addons_page_splits_mods_and_plugins_on_hybrid_servers(
-        qtbot, monkeypatch, tmp_path):
-    _direct_run_blocking(monkeypatch)
-    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
-    kinds_seen = []
-
-    def fake_installed(_server, kind=None):
-        kinds_seen.append(kind)
-        return []
-
-    monkeypatch.setattr(modrinth, "installed", fake_installed)
-    path = tmp_path / "mohist"
-    path.mkdir()
-    server = MohistServer(ServerConfig("Hybrid", "1.21.4", ServerType.MOHIST,
-                                       id="hybrid", path=path))
-    events = ServerEvents(track_registry=False)
-    page = ServerAddonsPage(server, events)
-    qtbot.addWidget(page)
-    try:
-        assert {tab.text() for tab in page.tabs.values()} == {"Plugins", "Mods", "Installed"}
-        assert page.kind == "plugin"
-        page.tabs["mod"].click()
+        assert page.section == "mods"
         assert page.kind == "mod"
-        assert kinds_seen[-1] == "mod"
-        assert "mods" in page.compatibility_label.text()
+        assert not hasattr(page, "tabs")
+        assert not hasattr(page, "compatibility_label")
+        assert not hasattr(server_addons, "INSTALLED_TAB")
+        assert page.search.placeholderText() == "Search mods"
+
+        assert len(popular_calls) == 1
+        assert popular_calls[0][0] == (ServerType.PAPER, "1.21.4")
+        assert popular_calls[0][1] == {"kind": "mod", "limit": 12}
+        assert list(page.rows) == ["first", "second"]
+        assert isinstance(page.results_layout, QGridLayout)
+        assert page.results_layout.columnCount() == 2
+        assert page.results_layout.itemAtPosition(0, 0).widget() is page.rows["first"]
+        assert page.results_layout.itemAtPosition(0, 1).widget() is page.rows["second"]
+        assert all(isinstance(card, AddonCard) for card in page.rows.values())
+
+        icon_label = page.rows["first"].findChild(AddonIcon)
+        assert icon_label is not None
+        assert icon_label.size() == QSize(96, 96)
+        assert [button.text() for button in page.findChildren(QPushButton)
+                if button.text() == "Add"] == ["Add", "Add"]
+        texts = [item.text() for item in page.findChildren(QLabel)]
+        assert "Showing popular mods" in texts
+        assert not any("1.21.4" in text or "Paper" in text or "paper" in text
+                       for text in texts)
+
+        # The icon actually issued a User-Agent-tagged network request.
+        manager = FakeManager.instances[0]
+        assert len(manager.requests) == 1
+        assert bytes(manager.requests[0].header(
+            QNetworkRequest.KnownHeaders.UserAgentHeader)) == modrinth.USER_AGENT.encode()
+        assert manager.requests[0].url().toString() == "https://cdn.test/featured.png"
+        fallback_pixmap = icon_label.pixmap().cacheKey()
+        qtbot.waitUntil(lambda: manager.replies[0].deleted)
+        assert icon_label.pixmap().cacheKey() != fallback_pixmap
+
+        page.rows["first"].add_button.click()
+        assert install_calls == [((server, version), {})]
+        assert versions_calls == []  # compatible_versions[0] was used directly
+
+        page.search.setText("shader")
+        page.search_button.click()
+        assert search_calls[0][0] == ("shader", ServerType.PAPER, "1.21.4")
+        assert search_calls[0][1] == {"kind": "mod", "limit": 20}
+        assert not any("1.21.4" in item.text() for item in page.findChildren(QLabel))
     finally:
         page.dispose()
         events.close()
 
 
-def test_installed_tab_lists_plugins_and_mods_together(qtbot, monkeypatch, tmp_path):
+def test_plugins_page_add_falls_back_to_versions(qtbot, make_server, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    result = modrinth.AddonResult("essentials", "Essentials", "Core plugin", kind="plugin")
+    version = modrinth.AddonVersion(
+        "v1", "Essentials 2.21.0", "2.21.0", "1.21.4", "paper",
+        "Essentials.jar", "https://cdn.test/essentials.jar")
+    version_calls, install_calls = [], []
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [result])
+    monkeypatch.setattr(modrinth, "versions",
+                        lambda *a, **kw: version_calls.append((a, kw)) or [version])
+    monkeypatch.setattr(modrinth, "install",
+                        lambda *a, **kw: install_calls.append((a, kw)) or a[1])
+
+    server = make_server()
+    events = ServerEvents(track_registry=False)
+    page = ServerPluginsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        assert page.section == "plugins"
+        assert page.kind == "plugin"
+        assert page.search.placeholderText() == "Search plugins"
+        assert not any("2.21.0" in button.text()
+                       for button in page.findChildren(QPushButton))
+
+        page.rows["essentials"].add_button.click()
+        assert version_calls == [
+            (("essentials", ServerType.PAPER, "1.21.4"), {"kind": "plugin"})]
+        assert install_calls == [((server, version), {})]
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_empty_browse_pages_use_kind_specific_messages(qtbot, make_server, monkeypatch):
     _direct_run_blocking(monkeypatch)
     monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
-    kinds_seen = []
+    server = make_server()
+    events = ServerEvents(track_registry=False)
+    for page_class, expected in (
+            (ServerModsPage, ("Search mods", "Find mods for this server.")),
+            (ServerPluginsPage, ("Search plugins", "Find plugins for this server."))):
+        page = page_class(server, events)
+        qtbot.addWidget(page)
+        try:
+            texts = [item.text() for item in page.findChildren(QLabel)]
+            assert all(text in texts for text in expected)
+            assert not any("1.21.4" in text or "Paper" in text for text in texts)
+        finally:
+            page.dispose()
+    events.close()
 
-    def fake_installed(_server, kind=None):
-        kinds_seen.append(kind)
-        name = f"{kind or 'single'}.jar"
-        return [modrinth.InstalledAddon(name, 512, tmp_path / name)]
 
-    monkeypatch.setattr(modrinth, "installed", fake_installed)
+def test_installed_page_lists_both_kinds_and_queues_uninstall(qtbot, monkeypatch, tmp_path):
     path = tmp_path / "mohist"
-    path.mkdir()
+    (path / "plugins").mkdir(parents=True)
+    (path / "mods").mkdir(parents=True)
+    plugin = path / "plugins" / "plugin.jar"
+    mod = path / "mods" / "mod.zip"
+    plugin.write_bytes(b"p" * 1024)
+    mod.write_bytes(b"m" * 12)
     server = MohistServer(ServerConfig("Hybrid", "1.21.4", ServerType.MOHIST,
                                        id="hybrid", path=path))
     events = ServerEvents(track_registry=False)
-    page = ServerAddonsPage(server, events)
+    page = ServerInstalledPage(server, events)
     qtbot.addWidget(page)
     try:
-        page.tabs[server_addons.INSTALLED_TAB].click()
-        assert kinds_seen[-2:] == ["plugin", "mod"]
-        assert page.active_tab == server_addons.INSTALLED_TAB
-        assert page.search.isHidden()
-        assert not page.search_button.isEnabled()
-        assert page.results_widget.isHidden()
-        assert not page.installed_widget.isHidden()
-        assert "Installed addons" in page.compatibility_label.text()
+        assert page.section == "installed"
         texts = [item.text() for item in page.findChildren(QLabel)]
+        assert "Installed files" in texts
         assert any("plugin.jar" in text for text in texts)
-        assert any("mod.jar" in text for text in texts)
+        assert any("mod.zip" in text for text in texts)
+        assert "PLUGIN" in texts and "MOD" in texts
+        assert sum(1 for button in page.findChildren(QPushButton)
+                   if button.text() == "Uninstall") == 2
 
-        page.tabs["mod"].click()
-        assert not page.search.isHidden()
-        assert not page.results_widget.isHidden()
-        assert page.installed_widget.isHidden()
-        assert kinds_seen[-1] == "mod"
+        plugin_row = next(row for row in page.findChildren(server_addons.InstalledRow)
+                          if row.addon.path == plugin)
+        plugin_row.uninstall_button.click()
+        marker = plugin.with_name(plugin.name + modrinth.PENDING_SUFFIX)
+        assert marker.exists() and plugin.exists()
+        assert modrinth.is_pending(plugin)
+        texts = [item.text() for item in page.findChildren(QLabel)]
+        assert "Queued for removal: plugin.jar" in texts
+        assert "Removed when the server restarts or stops." in texts
+        assert not any("plugin.jar" == text for text in texts)
+        assert any("mod.zip" in text for text in texts)
+
+        assert modrinth.flush_uninstalls(server) == [plugin]
+        assert not plugin.exists() and not marker.exists()
+        assert mod.exists()
     finally:
         page.dispose()
         events.close()

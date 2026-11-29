@@ -1,13 +1,13 @@
-"""Server settings: name, RAM, automatic backups, auto start and player tracking; export,
-clone and delete."""
+"""Server settings: grouped server.properties, name, RAM, backups and integrations."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QCompleter, QGridLayout, QHBoxLayout, \
-    QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QCheckBox, QComboBox, QCompleter, QFrame, QGridLayout, \
+    QHBoxLayout, QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
 from mcsc import MinecraftServer, ServerState, suggested_ram_gb, total_ram_gb
 
@@ -16,11 +16,13 @@ from mcsc_gui.core import players
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui import backup_actions
+from mcsc_gui.ui import config_help
 from mcsc_gui.ui.dialogs.change_server_version import ChangeServerVersionDialog
 from mcsc_gui.ui.dialogs.fields import Field, name_field, validate_name
 from mcsc_gui.ui.navigator import SERVER_SETTINGS
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.server_events import ServerEvents
+from mcsc_gui.ui.server_setting_specs import BOOL, CHOICE, INT, GROUPS, SettingSpec
 from mcsc_gui.ui.tasks import run_blocking, run_task
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
@@ -29,6 +31,107 @@ from mcsc_gui.ui.widgets.ram_slider import RamSlider
 from mcsc_gui.ui.widgets.spinner import Spinner
 
 ExportPicker = Callable[[QWidget, MinecraftServer], str | None]
+
+
+class SettingRow(QWidget):
+    """One editable ``server.properties`` key, with its original value kept."""
+
+    changed = Signal()
+
+    def __init__(self, spec: SettingSpec, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName(spec.key)
+        self.spec = spec
+        self.key = spec.key
+        self.original = spec.default
+        self._loading = False
+
+        tooltip = config_help.description("server.properties", spec.key)
+        self.setToolTip(tooltip)
+        self.setAccessibleDescription(tooltip)
+
+        if spec.kind == BOOL:
+            control = QCheckBox()
+            control.setChecked(bool(spec.default))
+            control.toggled.connect(self._on_edited)
+        elif spec.kind == INT:
+            control = QSpinBox()
+            control.setRange(spec.minimum if spec.minimum is not None else 0,
+                             spec.maximum if spec.maximum is not None else 2_000_000_000)
+            control.setValue(int(spec.default))
+            control.valueChanged.connect(self._on_edited)
+        elif spec.kind == CHOICE:
+            control = QComboBox()
+            for choice in spec.choices:
+                control.addItem(choice.capitalize(), choice)
+            control.setCurrentIndex(max(0, control.findData(spec.default)))
+            control.currentIndexChanged.connect(self._on_edited)
+        else:
+            control = QLineEdit(str(spec.default))
+            control.textChanged.connect(self._on_edited)
+
+        self.widget = control
+        self.control = control
+        control.setObjectName(f"{spec.key}_value")
+        control.setToolTip(tooltip)
+        control.setAccessibleName(spec.label)
+        control.setAccessibleDescription(tooltip)
+
+        caption = label(spec.label, "caption")
+        caption.setBuddy(control)
+        caption.setToolTip(tooltip)
+        s = TOKENS.spacing
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(s.md)
+        layout.addWidget(caption, 1)
+        layout.addWidget(control, 0 if spec.kind in (BOOL, INT) else 1)
+
+    def _on_edited(self, *_args) -> None:
+        if not self._loading:
+            self.changed.emit()
+
+    def value(self) -> Any:
+        """Current typed value of the control."""
+        if self.spec.kind == BOOL:
+            return self.widget.isChecked()
+        if self.spec.kind == INT:
+            return self.widget.value()
+        if self.spec.kind == CHOICE:
+            data = self.widget.currentData()
+            return data if data is not None else self.widget.currentText().strip()
+        return self.widget.text()
+
+    def set_value(self, raw: Any) -> None:
+        """Show a value from disk without marking the row as edited."""
+        self._loading = True
+        try:
+            value = self.spec.parse(raw)
+            if self.spec.kind == BOOL:
+                self.widget.setChecked(value)
+            elif self.spec.kind == INT:
+                self.widget.setValue(value)
+            elif self.spec.kind == CHOICE:
+                index = self.widget.findData(value)
+                if index < 0:
+                    self.widget.addItem(str(value), str(value))
+                    index = self.widget.findData(str(value))
+                self.widget.setCurrentIndex(max(0, index))
+            else:
+                self.widget.setText(value)
+        finally:
+            self._loading = False
+
+    def reset_original(self) -> None:
+        """Treat the value currently shown as the one on disk."""
+        self.original = self.value()
+
+    def is_changed(self) -> bool:
+        return self.value() != self.original
+
+    def property_value(self) -> str:
+        """Value formatted for ``server.properties``."""
+        return self.spec.as_property(self.value())
 
 
 class ServerSettingsPage(ServerPage):
@@ -45,28 +148,48 @@ class ServerSettingsPage(ServerPage):
         self._versions_available = False
         self._loading_versions = False
         self._versions_request = 0
+        self._properties: dict[str, str] = {}
+        self.setting_rows: dict[str, SettingRow] = {}
+        self.cards: dict[str, Card] = {}
+        self.group_cards = self.cards  # convenience alias for the grouped cards
+
+        scroll = QScrollArea()
+        scroll.setObjectName("SettingsScroll")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setStyleSheet(
+            "QScrollArea#SettingsScroll, QScrollArea#SettingsScroll > QWidget > QWidget "
+            "{ background: transparent; }")
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setSpacing(s.lg)
+        self.scroll = scroll
 
         grid = QGridLayout()
         grid.setSpacing(s.lg)
         grid.setColumnStretch(0, 3)
         grid.setColumnStretch(1, 2)
+        left = QVBoxLayout()
+        left.setSpacing(s.lg)
 
-        # --------------------------------------------------------- general
-        general = Card(padding=s.lg)
-        general.layout_.setSpacing(s.md)
-        general.layout_.addWidget(label(_("GENERAL"), "overline"))
+        # ------------------------------------------------------------- server
+        server_card = Card(padding=s.lg)
+        server_card.setObjectName(_("SERVER"))
+        server_card.layout_.setSpacing(s.md)
+        server_card.layout_.addWidget(label(_("SERVER"), "overline"))
         self.name = name_field(config.name)
-        general.layout_.addWidget(self.name)
+        server_card.layout_.addWidget(self.name)
         self.eula = QCheckBox(_("Accept EULA (Required)"))
         self.eula.setChecked(server.eula_accepted)
         self.eula.setEnabled(False)
-        general.layout_.addWidget(self.eula)
-        general.layout_.addWidget(separator())
+        server_card.layout_.addWidget(self.eula)
+        server_card.layout_.addWidget(separator())
         # The configured RAM may exceed this machine's: keep it reachable
         self.ram = RamSlider(max(total_ram_gb(), config.ram_gb), config.ram_gb,
                              suggested_ram_gb())
-        general.layout_.addWidget(self.ram)
-        general.layout_.addWidget(separator())
+        server_card.layout_.addWidget(self.ram)
+        server_card.layout_.addWidget(separator())
 
         row = QHBoxLayout()
         row.setSpacing(s.md)
@@ -103,12 +226,19 @@ class ServerSettingsPage(ServerPage):
         self.version_field.caption.setBuddy(self.version_combo)
         self.version_combo.setAccessibleName(_("Server Version"))
         row.addWidget(self.version_field, 1)
-        general.layout_.addLayout(row)
+        server_card.layout_.addLayout(row)
         self.version_note = label(_(
             "Stop the server to change its version. Its worlds and configs are kept."),
             "caption", wrap=True)
-        general.layout_.addWidget(self.version_note)
+        server_card.layout_.addWidget(self.version_note)
+        left.addWidget(server_card)
+        self.cards["SERVER"] = server_card
 
+        # ------------------------------------------------- backups and startup
+        backups_card = Card(padding=s.lg)
+        backups_card.setObjectName(_("BACKUPS & STARTUP"))
+        backups_card.layout_.setSpacing(s.md)
+        backups_card.layout_.addWidget(label(_("BACKUPS & STARTUP"), "overline"))
         self.auto_backup = QComboBox()
         app_policy = _(sm.BACKUP_POLICY_LABELS[sm.app_backup_policy()])
         for policy in sm.SERVER_BACKUP_POLICIES:
@@ -118,13 +248,20 @@ class ServerSettingsPage(ServerPage):
             self.auto_backup.addItem(text, policy)
         self._saved_policy = sm.server_backup_policy(server)
         self.auto_backup.setCurrentIndex(max(0, self.auto_backup.findData(self._saved_policy)))
-        general.layout_.addWidget(Field(_("Automatic backups"), self.auto_backup))
+        backups_card.layout_.addWidget(Field(_("Automatic backups"), self.auto_backup))
 
         self.auto_start = QCheckBox(_("Start automatically when the app opens"))
         self._saved_auto_start = sm.server_auto_start(server)
         self.auto_start.setChecked(self._saved_auto_start)
-        general.layout_.addWidget(self.auto_start)
+        backups_card.layout_.addWidget(self.auto_start)
+        left.addWidget(backups_card)
+        self.cards["BACKUPS & STARTUP"] = backups_card
 
+        # -------------------------------------------------- Crafty integration
+        crafty_card = Card(padding=s.lg)
+        crafty_card.setObjectName(_("CRAFTY INTEGRATION"))
+        crafty_card.layout_.setSpacing(s.md)
+        crafty_card.layout_.addWidget(label(_("CRAFTY INTEGRATION"), "overline"))
         self.player_tracking = QCheckBox(_("Track online players"))
         self._saved_player_tracking = sm.player_tracking_enabled(server)
         self.player_tracking.setChecked(self._saved_player_tracking)
@@ -135,29 +272,47 @@ class ServerSettingsPage(ServerPage):
             "not reachable from the internet unless you forward UDP too. When off, Crafty "
             "leaves server.properties alone and shows only the player count."))
         self.player_tracking.toggled.connect(self._update_tracking_note)
-        general.layout_.addWidget(self.player_tracking)
+        crafty_card.layout_.addWidget(self.player_tracking)
         self.tracking_note = label(_("The change applies at the next start."), "caption")
         self.tracking_note.hide()
-        general.layout_.addWidget(self.tracking_note)
+        crafty_card.layout_.addWidget(self.tracking_note)
+        self.managed_note = label(_("Managed by Crafty while player tracking is on."),
+                                  "caption", wrap=True)
+        crafty_card.layout_.addWidget(self.managed_note)
 
         self.craftip_enabled = QCheckBox(_("Enable CraftIP tunnel"))
         self._saved_craftip = craftip.server_config(server).enabled
         self.craftip_enabled.setChecked(self._saved_craftip)
         self.craftip_enabled.setToolTip(_(
             "Players connect with the CraftIP address shown on the server overview."))
-        general.layout_.addWidget(self.craftip_enabled)
+        crafty_card.layout_.addWidget(self.craftip_enabled)
         self.craftip_note = label(
             _("The address is generated immediately and stays the same until the key is reset."),
             "caption", wrap=True)
-        general.layout_.addWidget(self.craftip_note)
+        crafty_card.layout_.addWidget(self.craftip_note)
+        left.addWidget(crafty_card)
+        self.cards["CRAFTY INTEGRATION"] = crafty_card
 
-        save_row = QHBoxLayout()
-        save_row.addWidget(label(_("RAM changes apply at the next start."), "muted"), 1)
-        self.save_button = button(_("Save"), "save", variant="primary")
-        self.save_button.clicked.connect(self.save)
-        save_row.addWidget(self.save_button)
-        general.layout_.addLayout(save_row)
-        grid.addWidget(general, 0, 0, Qt.AlignmentFlag.AlignTop)
+        # -------------------------------------------------- server.properties
+        left.addWidget(label(_(
+            "These settings edit server.properties. Open Configuration for every fork file."),
+            "muted", wrap=True))
+        for group in GROUPS:
+            card = Card(padding=s.lg)
+            card.setObjectName(_(group.title))
+            card.layout_.setSpacing(s.sm)
+            card.layout_.addWidget(label(_(group.title), "overline"))
+            for spec in group.specs:
+                setting = SettingRow(spec)
+                card.layout_.addWidget(setting)
+                self.setting_rows[spec.key] = setting
+                setting.changed.connect(self._update_property_note)
+            left.addWidget(card)
+            self.cards[group.title] = card
+        self.properties_note = label(_("Changes apply at the next start."), "caption", wrap=True)
+        self.properties_note.setObjectName("PropertiesRestartNote")
+        self.properties_note.hide()
+        left.addWidget(self.properties_note)
 
         # ------------------------------------------------- export / delete
         side = QVBoxLayout()
@@ -197,12 +352,70 @@ class ServerSettingsPage(ServerPage):
         danger.layout_.addWidget(self.delete_button, 0, Qt.AlignmentFlag.AlignLeft)
         side.addWidget(danger)
         side.addStretch(1)
-        grid.addLayout(side, 0, 1)
 
-        self.body.addLayout(grid)
-        self.body.addStretch(1)
+        grid.addLayout(left, 0, 0, Qt.AlignmentFlag.AlignTop)
+        grid.addLayout(side, 0, 1, Qt.AlignmentFlag.AlignTop)
+        content_layout.addLayout(grid, 1)
+
+        # Footer stays reachable even when the grouped cards need scrolling
+        save_row = QHBoxLayout()
+        save_row.setSpacing(s.md)
+        save_row.addWidget(label(_("RAM changes apply at the next start."), "muted"), 1)
+        self.save_button = button(_("Save"), "save", variant="primary")
+        self.save_button.clicked.connect(self.save)
+        save_row.addWidget(self.save_button)
+        content_layout.addLayout(save_row)
+
+        scroll.setWidget(content)
+        self.body.addWidget(scroll, 1)
+
+        self._load_properties()
         self.refresh()
         self.reload_versions()
+
+    # ------------------------------------------------------ server.properties
+
+    def _load_properties(self) -> None:
+        """Read the (tiny) properties file so rows show disk values immediately."""
+        try:
+            data = self.server.read_properties()
+        except OSError:
+            data = {}
+        self._properties = dict(data) if isinstance(data, dict) else {}
+        for row in self.setting_rows.values():
+            raw = self._properties.get(row.key, row.spec.default)
+            row.set_value(raw)
+            row.reset_original()
+        self._update_property_note()
+
+    @property
+    def property_originals(self) -> dict[str, Any]:
+        """Typed values last read from disk (or vanilla defaults), by key."""
+        return {key: row.original for key, row in self.setting_rows.items()}
+
+    def _update_property_note(self, *_args) -> None:
+        self.properties_note.setVisible(
+            any(row.is_changed() for row in self.setting_rows.values()))
+
+    def _save_properties(self) -> None:
+        """Write back only edited keys, keeping every other line of the file."""
+        changed = {key: row.property_value()
+                   for key, row in self.setting_rows.items() if row.is_changed()}
+        if not changed or not self.server.has_server_properties:
+            return
+        try:
+            full = dict(self.server.read_properties())
+        except OSError:
+            return
+        full.update(changed)
+        try:
+            self.server.write_properties(full)
+        except OSError:
+            return
+        self._properties = full
+        for key in changed:
+            self.setting_rows[key].reset_original()
+        self._update_property_note()
 
     # ------------------------------------------------------------- versions
 
@@ -268,6 +481,7 @@ class ServerSettingsPage(ServerPage):
         self.export_button.setEnabled(reason is None)
         self.export_button.setToolTip(reason or "")
         self._update_tracking_note()
+        self.managed_note.setVisible(sm.manages_query_keys(self.server, "server.properties"))
         clone_reason = sm.clone_block_reason(self.server)
         self.clone_button.setEnabled(clone_reason is None)
         self.clone_button.setToolTip(clone_reason or "")
@@ -307,6 +521,7 @@ class ServerSettingsPage(ServerPage):
 
     def _apply(self, version: str | None) -> None:
         """Persist the settings, reinstalling the jar when ``version`` changed."""
+        self._save_properties()
         name = self.name.widget.text()
         policy = self.auto_backup.currentData()
         auto_start = self.auto_start.isChecked()

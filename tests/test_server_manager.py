@@ -300,5 +300,130 @@ class ChangeVersionTests(unittest.TestCase):
         self.assertEqual(self.server.config.version, "1.21.4")
 
 
+class RestartTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        config = ServerConfig("Test", "1.21.4", ServerType.PAPER, ram_gb=2, id="restart",
+                              path=Path(self.tmp.name))
+        self.server = PaperServer(config)
+
+    def tearDown(self):
+        sm._operations.clear()  # pylint: disable=protected-access
+        self.tmp.cleanup()
+
+    def test_can_restart_follows_state_and_busy(self):
+        self.assertTrue(sm.can_restart(self.server))  # stopped and idle
+        for state in (ServerState.STARTING, ServerState.RUNNING):
+            self.server._state = state  # pylint: disable=protected-access
+            self.assertTrue(sm.can_restart(self.server))
+        self.server._state = ServerState.STOPPING  # pylint: disable=protected-access
+        self.assertFalse(sm.can_restart(self.server))
+        self.server._state = ServerState.RUNNING  # pylint: disable=protected-access
+        sm._operations[self.server.id] = "backup"  # pylint: disable=protected-access
+        self.assertFalse(sm.can_restart(self.server))
+
+    def test_restart_stops_then_starts_the_server_and_tunnel(self):
+        calls = []
+
+        async def fake_stop(_timeout):
+            calls.append("stop")
+            self.server._state = ServerState.STOPPED  # pylint: disable=protected-access
+
+        async def fake_start():
+            calls.append("start")
+            self.server._state = ServerState.STARTING  # pylint: disable=protected-access
+
+        craftip = mock.Mock()
+        craftip.server_config.return_value = mock.Mock(enabled=True)
+        craftip.stop_tunnel = mock.AsyncMock(side_effect=lambda _s: calls.append("tunnel-stop"))
+        craftip.start_tunnel = mock.AsyncMock(side_effect=lambda _s: calls.append("tunnel-start"))
+        self.server._state = ServerState.RUNNING  # pylint: disable=protected-access
+
+        with mock.patch.object(sm, "_craftip", return_value=craftip), \
+                mock.patch.object(sm, "_settings", lambda: {}), \
+                mock.patch.object(sm, "player_tracking_enabled", lambda _s: False), \
+                mock.patch.object(self.server, "stop", fake_stop), \
+                mock.patch.object(self.server, "start", fake_start):
+            asyncio.run(sm.restart_server(self.server))
+
+        self.assertEqual(calls, ["tunnel-stop", "stop", "start", "tunnel-start"])
+
+    def test_restart_does_not_start_when_the_stop_failed(self):
+        started = []
+
+        async def fake_stop(_timeout):
+            pass  # still RUNNING: the graceful stop didn't work
+
+        async def fake_start():
+            started.append(True)
+
+        craftip = mock.Mock()
+        craftip.stop_tunnel = mock.AsyncMock()
+        self.server._state = ServerState.RUNNING  # pylint: disable=protected-access
+        with mock.patch.object(sm, "_craftip", return_value=craftip), \
+                mock.patch.object(self.server, "stop", fake_stop), \
+                mock.patch.object(self.server, "start", fake_start):
+            asyncio.run(sm.restart_server(self.server))
+
+        self.assertEqual(started, [])
+
+
+class DeferredUninstallTests(unittest.TestCase):
+    """Queued addon removals are applied on real state transitions, not on a timer."""
+
+    def setUp(self):
+        from mcsc_gui.core import modrinth  # pylint: disable=import-outside-toplevel
+
+        self.modrinth = modrinth
+        self.tmp = tempfile.TemporaryDirectory()
+        config = ServerConfig("Test", "1.21.4", ServerType.PAPER, ram_gb=2, id="uninstall",
+                              path=Path(self.tmp.name))
+        self.server = PaperServer(config)
+        sm._attach(self.server)  # pylint: disable=protected-access
+
+    def tearDown(self):
+        sm._detach(self.server)  # pylint: disable=protected-access
+        self.tmp.cleanup()
+
+    def _transitions(self):
+        self.server._set_state(ServerState.STARTING)  # pylint: disable=protected-access
+        self.server._set_state(ServerState.RUNNING)  # pylint: disable=protected-access
+        self.server._set_state(ServerState.STOPPING)  # pylint: disable=protected-access
+        self.server._set_state(ServerState.STOPPED)  # pylint: disable=protected-access
+        self.server._set_state(ServerState.STOPPED)  # pylint: disable=protected-access
+        self.server._set_state(ServerState.STARTING)  # pylint: disable=protected-access
+        self.server._set_state(ServerState.RUNNING)  # pylint: disable=protected-access
+
+    def test_flush_on_stop_and_start_transitions_only(self):
+        calls = []
+
+        async def scenario():
+            with mock.patch.object(self.modrinth, "flush_uninstalls", create=True,
+                                   side_effect=lambda s: calls.append(s.id)), \
+                    mock.patch.object(sm, "send_event_async", mock.AsyncMock()):
+                self._transitions()
+
+        asyncio.run(scenario())
+
+        # One flush for the first start, one for the stop, one for the restart:
+        # RUNNING, STOPPING and repeated states are not transitions we care about.
+        self.assertEqual(calls, ["uninstall"] * 3)
+        # The sync listener must run before the async telemetry/backup one.
+        self.assertIs(self.server._state_listeners[0],  # pylint: disable=protected-access
+                      sm._on_state_change_deferred)  # pylint: disable=protected-access
+        self.assertIs(self.server._state_listeners[1],  # pylint: disable=protected-access
+                      sm._on_state_change)  # pylint: disable=protected-access
+
+    def test_failing_flush_does_not_break_state_changes(self):
+        async def scenario():
+            with mock.patch.object(self.modrinth, "flush_uninstalls", create=True,
+                                   side_effect=RuntimeError("boom")), \
+                    mock.patch.object(sm, "send_event_async", mock.AsyncMock()):
+                self._transitions()
+
+        asyncio.run(scenario())
+        self.assertIs(self.server.state, ServerState.RUNNING)
+
+
 if __name__ == "__main__":
     unittest.main()

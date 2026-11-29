@@ -178,6 +178,7 @@ class DashboardPage(QWidget):
         card = ServerCard(server)
         card.open_requested.connect(self.open_server)
         card.start_requested.connect(self._start)
+        card.restart_requested.connect(self._restart)
         card.stop_requested.connect(self._stop)
         card.edit_requested.connect(self.edit_server)
         card.clone_requested.connect(self.clone_server)
@@ -226,6 +227,13 @@ class DashboardPage(QWidget):
         if card is None:
             return
         run_task(sm.start_server(card.server), disable=[card.start_button],
+                 on_success=lambda _r: card.refresh())
+
+    def _restart(self, server_id: str) -> None:
+        card = self._cards.get(server_id)
+        if card is None:
+            return
+        run_task(sm.restart_server(card.server), disable=[card.restart_button],
                  on_success=lambda _r: card.refresh())
 
     def _stop(self, server_id: str) -> None:

@@ -49,7 +49,8 @@ def test_search_uses_facets_and_filters_by_real_version_files(monkeypatch):
         if endpoint == "search":
             return {"hits": [
                 {"project_id": "essential", "title": "Essentials", "description": "Core plugin",
-                 "downloads": 1234, "project_type": "mod", "icon_url": "https://cdn.test/icon.png"},
+                 "downloads": 1234, "project_type": "mod", "icon_url": "https://cdn.test/icon.png",
+                 "featured_gallery": [{"url": "https://cdn.test/featured.png"}]},
                 {"project_id": "folia-only", "title": "Folia only", "description": "No Purpur build",
                  "downloads": 9999, "project_type": "mod"},
             ]}
@@ -61,6 +62,7 @@ def test_search_uses_facets_and_filters_by_real_version_files(monkeypatch):
 
     assert [result.title for result in results] == ["Essentials"]
     assert results[0].icon_url == "https://cdn.test/icon.png"
+    assert results[0].image_url == "https://cdn.test/featured.png"
     assert results[0].compatible_versions[0].sha512 == "abc"
 
     search_params = calls[0][1]
@@ -139,3 +141,85 @@ def test_install_verifies_hash_and_lists_files(monkeypatch, tmp_path):
                              server_dir=tmp_path)
     assert modrinth.addon_dir(modded.config.server_type, modded.server_dir) == tmp_path / "mods"
     assert modrinth.addon_dir(ServerType.MOHIST, tmp_path, "plugin") == tmp_path / "plugins"
+
+
+def test_gallery_strings_and_positional_addon_results_stay_compatible(monkeypatch):
+    """featured_gallery is parsed; adding image_url did not shift existing fields."""
+    def fake_get_json(endpoint, params=None, *, timeout):
+        if endpoint == "search":
+            return {"hits": [{
+                "project_id": "gallery-mod", "title": "Gallery", "description": "Mod",
+                "featured_gallery": ["https://cdn.test/shot.png", "https://cdn.test/second.png"],
+            }]}
+        return [{
+            "id": "v1", "name": "Version", "version_number": "1.0",
+            "game_versions": ["1.21.4"], "loaders": ["forge"],
+            "files": [{"filename": "gallery.jar", "url": "https://cdn.test/gallery.jar"}],
+        }]
+
+    monkeypatch.setattr(modrinth, "_get_json", fake_get_json)
+    [result] = modrinth.search("gallery", ServerType.FORGE, "1.21.4")
+    assert result.image_url == "https://cdn.test/shot.png"
+    assert result.icon_url is None
+
+    legacy = modrinth.AddonResult("id", "Title", "Desc", 7, "mod", "icon.png", "mod", ())
+    assert (legacy.downloads, legacy.project_type, legacy.icon_url, legacy.kind) == (
+        7, "mod", "icon.png", "mod")
+    assert legacy.image_url is None
+
+
+def test_uninstall_is_queued_with_a_marker_and_flushed_on_restart(tmp_path):
+    server = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.MOHIST),
+                             server_dir=tmp_path)
+    plugin = tmp_path / "plugins" / "a-plugin.jar"
+    mod = tmp_path / "mods" / "a-mod.zip"
+    ghost = tmp_path / "plugins" / "ghost.zip"
+    for path in (plugin, mod):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"jar")
+
+    plugin_marker = modrinth.queue_uninstall(server, modrinth.InstalledAddon(
+        plugin.name, 3, plugin))
+    mod_marker = modrinth.queue_uninstall(server, mod)
+    ghost_marker = modrinth.queue_uninstall(server, ghost)
+
+    assert plugin_marker == plugin.with_name(plugin.name + modrinth.PENDING_SUFFIX)
+    assert (plugin_marker.read_text(encoding="utf-8") == plugin.name)
+    assert modrinth.is_pending(plugin) and modrinth.is_pending(mod)
+    assert plugin.exists() and mod.exists()  # the jars are untouched until flush
+    assert [item.file_name for item in modrinth.installed(server, "plugin")] == []
+    assert [item.file_name for item in modrinth.installed(server, "mod")] == []
+
+    removed = modrinth.flush_uninstalls(server)
+    assert set(removed) == {plugin, mod, ghost}  # missing jars are tolerated
+    assert not any(marker.exists() for marker in (plugin_marker, mod_marker, ghost_marker))
+    assert not plugin.exists() and not mod.exists()
+    assert not modrinth.is_pending(plugin)
+    assert modrinth.flush_uninstalls(server) == []
+
+
+def test_reinstalling_cancels_a_queued_uninstall(monkeypatch, tmp_path):
+    server = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.PAPER),
+                             server_dir=tmp_path)
+    content = b"plugin jar"
+    addon = modrinth.AddonVersion(
+        id="v1", name="Addon", version_number="1.0", game_version="1.21.4",
+        loader="paper", file_name="addon.jar", download_url="https://cdn.test/addon.jar",
+        sha512=hashlib.sha512(content).hexdigest(),
+    )
+
+    def fake_download(url, destination, *, timeout):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+        return destination
+
+    monkeypatch.setattr(modrinth, "download_file", fake_download)
+    path = modrinth.install(server, addon)
+    marker = modrinth.queue_uninstall(server, path)
+    assert marker.exists() and modrinth.is_pending(path)
+
+    assert modrinth.install(server, addon) == path
+    assert not marker.exists() and not modrinth.is_pending(path)
+    assert path.read_bytes() == content
+    assert [item.file_name for item in modrinth.installed(server)] == ["addon.jar"]
+
