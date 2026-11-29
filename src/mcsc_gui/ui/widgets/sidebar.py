@@ -23,7 +23,9 @@ from mcsc import MinecraftServer
 
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
-from mcsc_gui.ui.navigator import ADDONS, BACKUPS, CONFIGURATION, CONSOLE, SERVER, SERVER_SETTINGS
+from mcsc_gui.ui.navigator import (
+    ADDONS, BACKUPS, CONFIGURATION, CONSOLE, LOGS, SERVER, SERVER_SETTINGS,
+)
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
@@ -75,6 +77,7 @@ class Sidebar(QFrame):
     section_clicked = Signal(str, str)  # server_id, section
     dashboard_clicked = Signal()
     new_server_clicked = Signal()
+    logs_clicked = Signal()
     updates_clicked = Signal()
     settings_clicked = Signal()
 
@@ -107,6 +110,10 @@ class Sidebar(QFrame):
         self.dashboard_button.setCheckable(True)
         self.dashboard_button.clicked.connect(self.dashboard_clicked)
         app_layout.addWidget(self.dashboard_button)
+        self.logs_button = self._nav(_("Logs"), "file-document-outline")
+        self.logs_button.setCheckable(True)
+        self.logs_button.clicked.connect(self.logs_clicked)
+        app_layout.addWidget(self.logs_button)
         app_layout.addStretch(1)
         self._modes.addWidget(app_menu)
 
@@ -164,10 +171,15 @@ class Sidebar(QFrame):
         return btn
 
     def set_active(self, entry: str | None) -> None:
-        """Highlight ``"dashboard"`` (or nothing for inner pages)."""
-        self.dashboard_button.setChecked(entry == "dashboard")
-        color = TOKENS.palette.accent if entry == "dashboard" else TOKENS.palette.text_muted
-        self.dashboard_button.setIcon(icon("space_dashboard", color))
+        """Highlight ``"dashboard"``/``"logs"`` (or nothing on server pages)."""
+        for name, btn, icon_name in (
+            ("dashboard", self.dashboard_button, "space_dashboard"),
+            (LOGS, self.logs_button, "file-document-outline"),
+        ):
+            active = entry == name
+            btn.setChecked(active)
+            btn.setIcon(icon(icon_name, TOKENS.palette.accent if active
+                             else TOKENS.palette.text_muted))
 
     # --------------------------------------------------------- server menu
 

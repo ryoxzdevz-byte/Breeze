@@ -31,6 +31,8 @@ from mcsc_gui.ui.widgets.card import Card
 from mcsc_gui.ui.widgets.common import button, label
 from mcsc_gui.ui.widgets.empty_state import EmptyState
 
+INSTALLED_TAB = "installed"  # pseudo-kind: installed files instead of Modrinth results
+
 
 def _clear_layout(layout) -> None:
     while layout.count():
@@ -140,7 +142,13 @@ class InstalledRow(Card):
         row.addWidget(icon_label)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        texts.addWidget(label(addon.file_name, "title"))
+        title_row = QHBoxLayout()
+        title_row.setSpacing(TOKENS.spacing.sm)
+        title_row.addWidget(label(addon.file_name, "title"))
+        if kind:
+            title_row.addWidget(label(_("MOD") if kind == "mod" else _("PLUGIN"), "overline"))
+        title_row.addStretch(1)
+        texts.addLayout(title_row)
         texts.addWidget(label(_format_size(addon.size), "caption"))
         row.addLayout(texts, 1)
         self.layout_.addLayout(row)
@@ -155,6 +163,7 @@ class ServerAddonsPage(ServerPage):
         s = TOKENS.spacing
         self.kinds = modrinth.available_kinds(server.config.server_type)
         self.kind = self.kinds[0] if self.kinds else ""
+        self.active_tab = self.kind or INSTALLED_TAB
 
         self.body.addWidget(label(
             _("Browse Modrinth for addons already compatible with this server."),
@@ -163,22 +172,29 @@ class ServerAddonsPage(ServerPage):
         self.body.addWidget(self.compatibility_label)
 
         self.tabs: dict[str, QWidget] = {}
-        if self.kinds:
-            tab_row = QHBoxLayout()
-            tab_row.setSpacing(s.xs)
-            group = QButtonGroup(self)
-            group.setExclusive(True)
-            for kind in self.kinds:
-                text = _("Mods") if kind == "mod" else _("Plugins")
-                tab = button(text, variant="tab")
-                tab.setCheckable(True)
-                tab.setChecked(kind == self.kind)
-                tab.clicked.connect(lambda _c=False, k=kind: self._on_kind_changed(k))
-                group.addButton(tab)
-                tab_row.addWidget(tab)
-                self.tabs[kind] = tab
-            tab_row.addStretch(1)
-            self.body.addLayout(tab_row)
+        tab_row = QHBoxLayout()
+        tab_row.setSpacing(s.xs)
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        for kind in self.kinds:
+            text = _("Mods") if kind == "mod" else _("Plugins")
+            tab = button(text, variant="tab")
+            tab.setCheckable(True)
+            tab.setChecked(kind == self.active_tab)
+            tab.clicked.connect(lambda _c=False, k=kind: self._on_tab_changed(k))
+            group.addButton(tab)
+            tab_row.addWidget(tab)
+            self.tabs[kind] = tab
+        installed_tab = button(_("Installed"), variant="tab")
+        installed_tab.setCheckable(True)
+        installed_tab.setChecked(self.active_tab == INSTALLED_TAB)
+        installed_tab.clicked.connect(
+            lambda _c=False: self._on_tab_changed(INSTALLED_TAB))
+        group.addButton(installed_tab)
+        tab_row.addWidget(installed_tab)
+        self.tabs[INSTALLED_TAB] = installed_tab
+        tab_row.addStretch(1)
+        self.body.addLayout(tab_row)
 
         toolbar = QHBoxLayout()
         toolbar.setSpacing(s.sm)
@@ -189,16 +205,14 @@ class ServerAddonsPage(ServerPage):
                               QLineEdit.ActionPosition.LeadingPosition)
         self.search.setAccessibleName(_("Search plugins and mods"))
         self.search.returnPressed.connect(self.search_addons)
-        self.search.setEnabled(bool(self.kinds))
+        self.search.setEnabled(self.active_tab != INSTALLED_TAB)
         toolbar.addWidget(self.search, 1)
         self.search_button = button(_("Search"), "search", variant="primary")
         self.search_button.clicked.connect(self.search_addons)
-        self.search_button.setEnabled(bool(self.kinds))
+        self.search_button.setEnabled(self.active_tab != INSTALLED_TAB)
         toolbar.addWidget(self.search_button)
         self.folder_button = button(_("Open folder"), "folder")
-        self.folder_button.clicked.connect(
-            lambda: open_file_explorer(modrinth.addon_dir(
-                server.config.server_type, server.server_dir, self.kind or None)))
+        self.folder_button.clicked.connect(self._open_folder)
         toolbar.addWidget(self.folder_button)
         self.body.addLayout(toolbar)
 
@@ -216,22 +230,27 @@ class ServerAddonsPage(ServerPage):
         content = QWidget()
         self.content_layout = QVBoxLayout(content)
         self.content_layout.setSpacing(s.md)
-        self.content_layout.addWidget(label(_("RESULTS"), "overline"))
-        self.results_layout = QVBoxLayout()
+        self.results_title = label(_("RESULTS"), "overline")
+        self.results_widget = QWidget()
+        self.results_layout = QVBoxLayout(self.results_widget)
         self.results_layout.setSpacing(s.sm)
-        self.content_layout.addLayout(self.results_layout)
-        self.content_layout.addWidget(label(_("INSTALLED"), "overline"))
-        self.installed_layout = QVBoxLayout()
+        self.installed_title = label(_("INSTALLED"), "overline")
+        self.installed_widget = QWidget()
+        self.installed_layout = QVBoxLayout(self.installed_widget)
         self.installed_layout.setSpacing(s.sm)
-        self.content_layout.addLayout(self.installed_layout)
+        self.content_layout.addWidget(self.results_title)
+        self.content_layout.addWidget(self.results_widget)
+        self.content_layout.addWidget(self.installed_title)
+        self.content_layout.addWidget(self.installed_widget)
         self.content_layout.addStretch(1)
         self.scroll.setWidget(content)
         self.body.addWidget(self.scroll, 1)
 
+        self._apply_tab_visibility()
         self.rows: dict[str, AddonRow] = {}
         self._show_empty_state()
         self.refresh()
-        if self.kinds:
+        if self.kinds and self.active_tab != INSTALLED_TAB:
             self._load(popular=True)
 
     # ------------------------------------------------------------- searching
@@ -239,7 +258,21 @@ class ServerAddonsPage(ServerPage):
     def _kind_label(self) -> str:
         return _("mods") if self.kind == "mod" else _("plugins")
 
+    def _apply_tab_visibility(self) -> None:
+        installed_active = self.active_tab == INSTALLED_TAB
+        self.search.setEnabled(not installed_active)
+        self.search_button.setEnabled(not installed_active)
+        self.search.setVisible(not installed_active)
+        self.search_button.setVisible(not installed_active)
+        self.results_title.setVisible(not installed_active)
+        self.results_widget.setVisible(not installed_active)
+        self.installed_title.setVisible(installed_active)
+        self.installed_widget.setVisible(installed_active)
+
     def _update_compatibility_label(self) -> None:
+        if self.active_tab == INSTALLED_TAB:
+            self.compatibility_label.setText(_("Installed addons on this server."))
+            return
         if not self.kinds:
             self.compatibility_label.setText(_(
                 "This server type cannot load plugins or mods."))
@@ -248,16 +281,30 @@ class ServerAddonsPage(ServerPage):
             "Showing only {kind} with a file for Minecraft {version} and this server type.",
             kind=self._kind_label(), version=self.server.version))
 
-    def _on_kind_changed(self, kind: str) -> None:
-        if kind == self.kind:
+    def _on_tab_changed(self, tab: str) -> None:
+        if tab == self.active_tab:
             return
-        self.kind = kind
+        self.active_tab = tab
+        if tab != INSTALLED_TAB:
+            self.kind = tab
+        self._apply_tab_visibility()
         self._update_compatibility_label()
+        if tab == INSTALLED_TAB:
+            self.status.setText("")
+        else:
+            self._load(popular=True)
         self._reload_installed()
-        self._load(popular=True)
+
+    def _open_folder(self) -> None:
+        if self.active_tab == INSTALLED_TAB:
+            folder = self.server.server_dir
+        else:
+            folder = modrinth.addon_dir(self.server.config.server_type,
+                                        self.server.server_dir, self.kind or None)
+        open_file_explorer(folder)
 
     def _load(self, *, popular: bool, query: str = "") -> None:
-        if not self.kinds:
+        if not self.kinds or self.active_tab == INSTALLED_TAB:
             return
         if popular:
             self.status.setText(_("Loading the most popular {kind}...",
@@ -293,6 +340,8 @@ class ServerAddonsPage(ServerPage):
             "puzzle-outline", message, _("Find plugins and mods for this server.")))
 
     def _show_results(self, results: list[modrinth.AddonResult]) -> None:
+        if self.active_tab == INSTALLED_TAB:  # a search arrived after the tab changed
+            return
         _clear_layout(self.results_layout)
         self.rows.clear()
         if not results:
@@ -353,9 +402,20 @@ class ServerAddonsPage(ServerPage):
 
     def _reload_installed(self) -> None:
         _clear_layout(self.installed_layout)
-        addons = modrinth.installed(self.server, self.kind or None)
-        if not addons:
+        items: list[tuple[str, modrinth.InstalledAddon]] = []
+        if self.active_tab == INSTALLED_TAB:
+            # A hybrid server can hold both plugins and mods: list them all.
+            for kind in self.kinds:
+                items += [(kind, addon)
+                          for addon in modrinth.installed(self.server, kind)]
+            if not self.kinds:
+                items = [("", addon)
+                         for addon in modrinth.installed(self.server, None)]
+        else:
+            items = [(self.kind, addon)
+                     for addon in modrinth.installed(self.server, self.kind)]
+        if not items:
             self.installed_layout.addWidget(label(_("No addons installed."), "muted"))
             return
-        for addon in addons:
-            self.installed_layout.addWidget(InstalledRow(addon, self.kind))
+        for kind, addon in items:
+            self.installed_layout.addWidget(InstalledRow(addon, kind))

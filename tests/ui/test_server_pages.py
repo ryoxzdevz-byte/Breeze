@@ -20,12 +20,14 @@ from mcsc_gui.ui.navigator import (
     CONSOLE,
     DASHBOARD,
     EDITOR,
+    LOGS,
     SERVER,
     SERVER_SETTINGS,
     Navigator,
     Route,
     section_of,
 )
+from mcsc_gui.ui.pages.logs_page import LogsPage
 from mcsc_gui.ui.pages.server_addons import ServerAddonsPage
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
@@ -96,6 +98,17 @@ def test_section_of():
     assert section_of(Route(SERVER, ("s",))) == SERVER
     assert section_of(Route(EDITOR, ("s", "x"))) == CONFIGURATION
     assert section_of(Route(DASHBOARD)) is None
+    assert section_of(Route(LOGS)) is None
+
+
+def test_logs_route_is_not_a_server_section(qtbot):
+    stack = QStackedWidget()
+    qtbot.addWidget(stack)
+    navigator = Navigator(stack, QWidget(), lambda route: QWidget(), animate=False)
+    navigator.to_logs()
+    assert navigator.current_route == Route(LOGS)
+    navigator.back()
+    assert navigator.current_route == Route(DASHBOARD)
 
 
 def receivers(events: ServerEvents) -> int:
@@ -153,6 +166,8 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
 
     sidebar.show_app_menu()
     assert not sidebar.showing_server and sidebar.server is None
+    with qtbot.waitSignal(sidebar.logs_clicked):
+        sidebar.logs_button.click()
 
 
 # ----------------------------------------------------------------- overview
@@ -479,6 +494,15 @@ def test_main_window_sidebar_follows_server_pages(qtbot, bridge, tmp_path, make_
             window.sidebar.back_button.click()
             assert window.navigator.current_route == Route(DASHBOARD)
             assert not window.sidebar.showing_server
+
+            with mock.patch("mcsc_gui.ui.pages.logs_page.logs.list_log_files",
+                            return_value=[]):
+                window.sidebar.logs_button.click()
+            assert isinstance(window.navigator.current_page, LogsPage)
+            assert window.sidebar.logs_button.isChecked()
+            assert window.title_bar.title_label.text() == "Logs"
+            window.navigator.back()
+            assert window.navigator.current_route == Route(DASHBOARD)
         finally:
             events.close()
 

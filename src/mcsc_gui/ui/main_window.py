@@ -60,6 +60,7 @@ from mcsc_gui.ui.navigator import (
     CONSOLE,
     DASHBOARD,
     EDITOR,
+    LOGS,
     SERVER,
     SERVER_SETTINGS,
     Navigator,
@@ -68,6 +69,7 @@ from mcsc_gui.ui.navigator import (
 )
 from mcsc_gui.ui.pages.config_editor import ConfigEditorPage
 from mcsc_gui.ui.pages.dashboard import DashboardPage
+from mcsc_gui.ui.pages.logs_page import LogsPage
 from mcsc_gui.ui.pages.server_addons import ServerAddonsPage
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_base import ServerPage
@@ -217,6 +219,7 @@ class MainWindow(QMainWindow):
         self.dashboard.clone_server.connect(self._clone_from_dashboard)
         self.dashboard.delete_server.connect(self._delete_from_dashboard)
         self.sidebar.dashboard_clicked.connect(self.navigator.to_dashboard)
+        self.sidebar.logs_clicked.connect(self.navigator.to_logs)
         self.sidebar.section_clicked.connect(self.navigator.to_section)
         self.sidebar.new_server_clicked.connect(self.open_create_dialog)
         self.sidebar.updates_clicked.connect(self.on_updates_clicked)
@@ -258,6 +261,9 @@ class MainWindow(QMainWindow):
         self.ui_rebuilt.emit()
 
     def _restore_route(self, route: Route) -> None:
+        if route.kind == LOGS:
+            self.navigator.to_logs()
+            return
         section = section_of(route)
         if section is None or not route.args or sm.find_server(route.args[0]) is None:
             return
@@ -314,6 +320,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------- pages
 
     def _create_page(self, route: Route) -> QWidget | None:
+        if route.kind == LOGS:
+            return LogsPage()
         server = sm.find_server(route.args[0]) if route.args else None
         if server is None:
             self.toasts.error(_("Invalid server"))
@@ -357,7 +365,7 @@ class MainWindow(QMainWindow):
             self.sidebar.show_server(server, section)
         else:
             self.sidebar.show_app_menu()
-            self.sidebar.set_active("dashboard" if kind == DASHBOARD else None)
+            self.sidebar.set_active(kind if kind in (DASHBOARD, LOGS) else None)
 
     def _rebuild_if_pending(self) -> None:
         if self._rebuild_pending:

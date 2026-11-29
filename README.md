@@ -14,6 +14,8 @@
 - **Fork supportati**: Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist e Magma.
 - **CraftIP integrato**: assegna a ogni server un indirizzo CraftIP stabile, scegli la porta Minecraft e il limite di banda, e collega i giocatori tramite relay locale o esterno.
 - **Addons divisi**: la pagina Addons separa Plugin e Mod, mostra le icone e propone automaticamente i progetti più popolari. Vedi solo file realmente compatibili con la tua versione di Minecraft e il tuo fork: su Purpur non appare una build Folia-only. Gli install vengono verificati con SHA-512.
+- **Scheda Installed**: nella pagina Addons mostra tutti i plugin e i mod già installati, anche entrambi sui server ibridi.
+- **Logs**: dal menu dell'app apri tutti i log di Crafty e dei server Minecraft, ordinati dal più recente; selezioni un file e leggi le ultime righe dal più nuovo al più vecchio, compresi i log `.gz` ruotati.
 - **Cambio versione**: con il server spento puoi cambiare versione di Minecraft da Impostazioni server. Mondi, addon e configurazioni vengono conservati e viene creato un backup "Prima dell'aggiornamento".
 - **Backup ed export**: backup manuali o automatici all'avvio/arresto, ripristino, export/import in un singolo `.zip`.
 - **Sempre attiva**: chiudendo la finestra l'app resta nell'area di notifica con i server accesi; può partire con Windows e avviare automaticamente i server scelti.

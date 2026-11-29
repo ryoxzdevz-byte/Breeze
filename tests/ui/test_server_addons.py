@@ -110,12 +110,53 @@ def test_addons_page_splits_mods_and_plugins_on_hybrid_servers(
     page = ServerAddonsPage(server, events)
     qtbot.addWidget(page)
     try:
-        assert {tab.text() for tab in page.tabs.values()} == {"Plugins", "Mods"}
+        assert {tab.text() for tab in page.tabs.values()} == {"Plugins", "Mods", "Installed"}
         assert page.kind == "plugin"
         page.tabs["mod"].click()
         assert page.kind == "mod"
         assert kinds_seen[-1] == "mod"
         assert "mods" in page.compatibility_label.text()
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_installed_tab_lists_plugins_and_mods_together(qtbot, monkeypatch, tmp_path):
+    _direct_run_blocking(monkeypatch)
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
+    kinds_seen = []
+
+    def fake_installed(_server, kind=None):
+        kinds_seen.append(kind)
+        name = f"{kind or 'single'}.jar"
+        return [modrinth.InstalledAddon(name, 512, tmp_path / name)]
+
+    monkeypatch.setattr(modrinth, "installed", fake_installed)
+    path = tmp_path / "mohist"
+    path.mkdir()
+    server = MohistServer(ServerConfig("Hybrid", "1.21.4", ServerType.MOHIST,
+                                       id="hybrid", path=path))
+    events = ServerEvents(track_registry=False)
+    page = ServerAddonsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        page.tabs[server_addons.INSTALLED_TAB].click()
+        assert kinds_seen[-2:] == ["plugin", "mod"]
+        assert page.active_tab == server_addons.INSTALLED_TAB
+        assert page.search.isHidden()
+        assert not page.search_button.isEnabled()
+        assert page.results_widget.isHidden()
+        assert not page.installed_widget.isHidden()
+        assert "Installed addons" in page.compatibility_label.text()
+        texts = [item.text() for item in page.findChildren(QLabel)]
+        assert any("plugin.jar" in text for text in texts)
+        assert any("mod.jar" in text for text in texts)
+
+        page.tabs["mod"].click()
+        assert not page.search.isHidden()
+        assert not page.results_widget.isHidden()
+        assert page.installed_widget.isHidden()
+        assert kinds_seen[-1] == "mod"
     finally:
         page.dispose()
         events.close()

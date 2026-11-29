@@ -26,7 +26,7 @@ from mcsc.download import download_file
 from mcsc.exceptions import DownloadError
 
 API_BASE = "https://api.modrinth.com/v2"
-USER_AGENT = "ryoxzdevz-byte/crafty/3.3.0 (CraftIP fusion)"
+USER_AGENT = "ryoxzdevz-byte/crafty/3.3.1 (CraftIP fusion)"
 
 MODDED_TYPES = frozenset({
     ServerType.FORGE,

@@ -22,6 +22,7 @@ from mcsc_gui.ui.theme.tokens import TOKENS
 logger = logging.getLogger(__name__)
 
 DASHBOARD = "dashboard"
+LOGS = "logs"  # app-wide log browser (not a server section)
 # Sections of a server page, in sidebar order (the sidebar becomes contextual on them)
 SERVER = "server"  # overview
 CONSOLE = "console"
@@ -89,6 +90,10 @@ class Navigator(QObject):
 
     def to_dashboard(self) -> None:
         self._go(Route(DASHBOARD), mode="reset")
+
+    def to_logs(self) -> None:
+        """Open the app-wide log browser."""
+        self._go(Route(LOGS), mode="push")
 
     def to_server(self, server_id: str) -> None:
         """Open a server's overview."""

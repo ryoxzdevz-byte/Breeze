@@ -1,0 +1,173 @@
+"""App-wide log browser: every Crafty and Minecraft log, newest first."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from mcsc_gui.config.settings import LOG_DIR_PATH
+from mcsc_gui.core import logs
+from mcsc_gui.core import server_manager as sm
+from mcsc_gui.core.os_utils import open_file_explorer
+from mcsc_gui.core.translations import translate as _
+from mcsc_gui.ui.theme.tokens import TOKENS
+from mcsc_gui.ui.widgets.common import button, label, set_prop
+from mcsc_gui.ui.widgets.console import ConsoleView
+from mcsc_gui.ui.widgets.empty_state import EmptyState
+
+
+def _clear_layout(layout) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        widget = item.widget()
+        if widget is not None:
+            widget.deleteLater()
+            continue
+        child = item.layout()
+        if child is not None:
+            _clear_layout(child)
+            child.deleteLater()
+
+
+def _format_size(size: int) -> str:
+    value = float(size)
+    for unit in ("B", "KB", "MB", "GB"):
+        if value < 1024 or unit == "GB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{value:.1f} GB"
+
+
+class LogsPage(QWidget):
+    """A list of log files (newest first) and a read-only, newest-first viewer."""
+
+    def __init__(self, parent: QWidget | None = None, *, servers=None,
+                 log_dir: str | Path | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("Page")
+        self._servers = servers
+        self._log_dir = log_dir
+        s = TOKENS.spacing
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(s.xxl, s.xl, s.xxl, s.xl)
+        root.setSpacing(s.lg)
+        root.addWidget(label(_("Logs"), "display"))
+        root.addWidget(label(_("All logs, newest first."), "muted", wrap=True))
+
+        toolbar = QHBoxLayout()
+        toolbar.setSpacing(s.sm)
+        self.refresh_button = button(_("Refresh"), "restart")
+        self.refresh_button.clicked.connect(self.refresh)
+        toolbar.addWidget(self.refresh_button)
+        self.folder_button = button(_("Open folder"), "folder")
+        self.folder_button.clicked.connect(self._open_folder)
+        toolbar.addWidget(self.folder_button)
+        toolbar.addStretch(1)
+        self.count_label = label("", "caption")
+        toolbar.addWidget(self.count_label)
+        root.addLayout(toolbar)
+
+        split = QHBoxLayout()
+        split.setSpacing(s.lg)
+
+        file_column = QVBoxLayout()
+        file_column.setSpacing(s.xs)
+        file_column.addWidget(label(_("FILES"), "overline"))
+        self.list_scroll = QScrollArea()
+        self.list_scroll.setObjectName("LogsListScroll")
+        self.list_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.list_scroll.setWidgetResizable(True)
+        self.list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list_scroll.setStyleSheet(
+            "QScrollArea#LogsListScroll, QScrollArea#LogsListScroll > QWidget > QWidget "
+            "{ background: transparent; }")
+        list_content = QWidget()
+        self.list_layout = QVBoxLayout(list_content)
+        self.list_layout.setSpacing(s.xs)
+        self.list_layout.addStretch(1)
+        self.list_scroll.setWidget(list_content)
+        file_column.addWidget(self.list_scroll, 1)
+        split.addLayout(file_column, 1)
+
+        viewer_column = QVBoxLayout()
+        viewer_column.setSpacing(s.xs)
+        self.selection_label = label("", "caption")
+        viewer_column.addWidget(self.selection_label)
+        self.viewer = ConsoleView(logs.LOG_VIEW_LINES, read_only=True)
+        viewer_column.addWidget(self.viewer, 1)
+        split.addLayout(viewer_column, 2)
+        root.addLayout(split, 1)
+
+        self.files: list[logs.LogFile] = []
+        self.rows: dict[Path, QWidget] = {}
+        self.selected: logs.LogFile | None = None
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        self.refresh()
+
+    def page_title(self) -> str:
+        return _("Logs")
+
+    # --------------------------------------------------------------- listing
+
+    def refresh(self) -> None:
+        servers = self._servers if self._servers is not None else sm.get_servers()
+        self.files = logs.list_log_files(servers, log_dir=self._log_dir)
+        for row in self.rows.values():
+            self._group.removeButton(row)  # type: ignore[arg-type]
+        _clear_layout(self.list_layout)
+        self.rows.clear()
+        self.selected = None
+
+        self.count_label.setText(_("{count} files", count=len(self.files)))
+        self.folder_button.setEnabled(bool(self.files))
+        if not self.files:
+            self.selection_label.setText("")
+            self.viewer.set_lines([_("No logs available.")])
+            self.list_layout.addWidget(EmptyState(
+                "receipt-outline", _("No logs available."),
+                _("Start a server to create a Minecraft log.")))
+            self.list_layout.addStretch(1)
+            return
+
+        for item in self.files:
+            row = button("", "text", variant="nav",
+                         icon_color=TOKENS.palette.text_muted,
+                         tooltip=str(item.path))
+            row.setText(f"{item.source} · {item.name}\n{item.when} · "
+                        f"{_format_size(item.size)}")
+            row.setCheckable(True)
+            row.clicked.connect(lambda _checked=False, target=item: self._select(target))
+            self._group.addButton(row)
+            self.list_layout.insertWidget(self.list_layout.count() - 1, row)
+            self.rows[item.path] = row
+        self._select(self.files[0])
+
+    def _select(self, item: logs.LogFile) -> None:
+        self.selected = item
+        for path, row in self.rows.items():
+            active = path == item.path
+            row.setChecked(active)
+            set_prop(row, "selected", "true" if active else "false")
+        self.selection_label.setText(f"{item.source} · {item.name}  ·  {item.when}")
+        try:
+            lines = item.read_lines()
+        except OSError as exc:
+            lines = [_("Can't read this log: {error}", error=exc)]
+        self.viewer.set_lines(lines)
+        # Lines are newest first, so the newest entry belongs at the top.
+        self.viewer.log.verticalScrollBar().setValue(0)
+
+    def _open_folder(self) -> None:
+        folder = self.selected.path.parent if self.selected else Path(self._log_dir or LOG_DIR_PATH)
+        open_file_explorer(folder)

@@ -2,6 +2,26 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.3.1",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Installed addons and the log browser",
+        "it": "Addon installati e il browser dei log"
+      },
+      "highlights": {
+        "en": [
+          "Addons has a new Installed tab: it lists the plugins and mods already on the server, including both kinds on hybrid servers",
+          "The new Logs option in the app menu collects Crafty logs and every server's Minecraft logs, newest first",
+          "Select a log to read its last lines from newest to oldest; rotated .gz logs are supported too"
+        ],
+        "it": [
+          "Negli Addon c'è una nuova scheda Installati: elenca i plugin e i mod già presenti sul server, anche entrambi i tipi sui server ibridi",
+          "La nuova opzione Log nel menu dell'app raccoglie i log di Crafty e quelli di Minecraft di ogni server, dal più recente",
+          "Seleziona un log per leggere le ultime righe dal più recente al più vecchio; supportati anche i log .gz ruotati"
+        ]
+      }
+    },
+    {
       "version": "3.3.0",
       "date": "2026-11-29",
       "title": {
