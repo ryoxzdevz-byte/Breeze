@@ -399,7 +399,9 @@ class DeferredUninstallTests(unittest.TestCase):
 
         async def scenario():
             with mock.patch.object(self.modrinth, "flush_uninstalls", create=True,
-                                   side_effect=lambda s: calls.append(s.id)), \
+                                   side_effect=lambda s: calls.append("uninstall")), \
+                    mock.patch.object(self.modrinth, "flush_installs", create=True,
+                                      side_effect=lambda s: calls.append("install")), \
                     mock.patch.object(sm, "send_event_async", mock.AsyncMock()):
                 self._transitions()
 
@@ -407,7 +409,7 @@ class DeferredUninstallTests(unittest.TestCase):
 
         # One flush for the first start, one for the stop, one for the restart:
         # RUNNING, STOPPING and repeated states are not transitions we care about.
-        self.assertEqual(calls, ["uninstall"] * 3)
+        self.assertEqual(calls, ["uninstall", "install"] * 3)
         # The sync listener must run before the async telemetry/backup one.
         self.assertIs(self.server._state_listeners[0],  # pylint: disable=protected-access
                       sm._on_state_change_deferred)  # pylint: disable=protected-access

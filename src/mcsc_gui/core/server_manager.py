@@ -160,7 +160,8 @@ class CloneNotSupportedError(InvalidServerFolderError):
 
 
 # Most specific first: the first matching type wins.
-ERROR_MESSAGES: tuple[tuple[type[MCSCError], str], ...] = (
+ERROR_MESSAGES: tuple[tuple[type[BaseException], str], ...] = (
+    (PermissionError, "Access denied. Stop the server and try again"),
     (ServerBusyError, "Wait until the current operation on this server is finished"),
     (EulaNotAcceptedError, "EULA not accepted"),
     (ServerRunningError, "Can't do this while the server is running"),
@@ -376,11 +377,12 @@ def _craftip():
 
 def _on_state_change_deferred(server: MinecraftServer, old: ServerState,
                               new: ServerState) -> None:
-    """Apply queued addon removals when a server stops or starts.
+    """Apply queued addon changes when a server stops or starts.
 
     Synchronous on purpose: it is registered before the async state listener so
-    the files are gone before the server runs again. It must never break the
-    state change (the addon module is imported lazily to avoid a cycle).
+    removals are gone and staged installs are in place before the next launch.
+    It must never break the state change (the addon module is imported lazily
+    to avoid a cycle).
     """
     stopped = new is ServerState.STOPPED and old is not ServerState.STOPPED
     starting = new is ServerState.STARTING and old is ServerState.STOPPED
@@ -390,8 +392,9 @@ def _on_state_change_deferred(server: MinecraftServer, old: ServerState,
         from mcsc_gui.core import modrinth  # pylint: disable=import-outside-toplevel
 
         modrinth.flush_uninstalls(server)
+        modrinth.flush_installs(server)
     except Exception:  # pylint: disable=broad-exception-caught
-        logger.exception("Can't apply queued addon removals of server %s", server.id)
+        logger.exception("Can't apply queued addon changes of server %s", server.id)
 
 
 async def _on_state_change(server: MinecraftServer, old: ServerState, new: ServerState) -> None:

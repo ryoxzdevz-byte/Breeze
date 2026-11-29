@@ -2,6 +2,30 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.4.1",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Connection, addons, settings and logs fixes",
+        "it": "Correzioni su connessione, addon, impostazioni e log"
+      },
+      "highlights": {
+        "en": [
+          "CraftIP addresses use .t.craftip.net again, with the public relay preconfigured; old local-only values are migrated automatically",
+          "Mods and Plugins now show the files already installed and explain when the server fork cannot load that kind of addon",
+          "Adds are downloaded and verified immediately, then applied on stop or restart when a jar is locked: no more WinError 5",
+          "The Configuration editor has one real switch for booleans, a dropdown for known enums and inline descriptions; Settings keeps only the six essentials",
+          "Each server has a Logs tab between Backups and Settings with only its own files; app logs are opened from App Settings"
+        ],
+        "it": [
+          "Gli indirizzi CraftIP tornano a usare .t.craftip.net con il relay pubblico già configurato; i vecchi valori locali vengono migrati automaticamente",
+          "Mod e Plugin mostrano i file già installati e spiegano quando il tipo di server non può caricare quel genere di addon",
+          "Gli addon vengono scaricati e verificati subito, poi applicati allo stop o al riavvio se il file è bloccato: niente più WinError 5",
+          "L'editor Configurazione ha un solo interruttore per i booleani, un menu per le enumerazioni note e descrizioni affiancate; Impostazioni conserva solo sei chiavi",
+          "Ogni server ha una scheda Log tra Backup e Impostazioni con i soli file del server; i log dell'app si aprono da Impostazioni app"
+        ]
+      }
+    },
+    {
       "version": "3.4.0",
       "date": "2026-11-29",
       "title": {

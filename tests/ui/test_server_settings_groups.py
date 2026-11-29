@@ -12,8 +12,7 @@ from mcsc_gui.ui.pages.server_settings import ServerSettingsPage
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.server_setting_specs import GROUPS
 
-GROUPS_NOTE = ("These settings edit server.properties. "
-               "Open Configuration for every fork file.")
+GROUPS_NOTE = "Only the essentials are here. Advanced keys stay in Configuration."
 RESTART_NOTE = "Changes apply at the next start."
 
 
@@ -49,7 +48,7 @@ def test_grouped_cards_are_scrollable_and_avoid_query_keys(qtbot, server, events
     try:
         titles = {item.text() for item in page.findChildren(QLabel)}
         for title in ("SERVER", "BACKUPS & STARTUP", "CRAFTY INTEGRATION",
-                      "MOB", "TICK", "REDSTONE", "WORLD", "PLAYERS"):
+                      "SERVER SETTINGS"):
             assert title in titles
             assert title in page.cards
         assert page.scroll.widgetResizable()
@@ -66,59 +65,29 @@ def test_grouped_cards_are_scrollable_and_avoid_query_keys(qtbot, server, events
 
 def test_rows_show_values_from_disk(qtbot, server, events):
     write_properties(server, {
-        "spawn-animals": "false",
-        "spawn-monsters": "true",
-        "spawn-npcs": "false",
-        "entity-broadcast-range-percentage": "75",
-        "max-tick-time": "120000",
-        "simulation-distance": "6",
+        "max-players": "12",
         "difficulty": "hard",
         "gamemode": "creative",
-        "level-seed": "seed-42",
-        "generate-structures": "false",
-        "allow-nether": "false",
-        "spawn-protection": "3",
-        "view-distance": "7",
-        "hardcore": "true",
         "enable-command-block": "true",
+        "hardcore": "true",
         "motd": "My server",
-        "max-players": "12",
+        # Advanced keys are left to the Configuration editor.
         "pvp": "false",
-        "online-mode": "false",
-        "allow-flight": "true",
-        "white-list": "true",
-        "enforce-whitelist": "true",
-        "resource-pack": "https://example.com/pack.zip",
-        "require-resource-pack": "true",
-        "network-compression-threshold": "-1",
+        "spawn-protection": "3",
     })
     page = open_page(qtbot, server, events)
     try:
         rows = page.setting_rows
-        assert rows["spawn-animals"].value() is False
-        assert rows["spawn-monsters"].widget.isChecked()
-        assert rows["entity-broadcast-range-percentage"].value() == 75
-        assert rows["max-tick-time"].value() == 120000
-        assert rows["simulation-distance"].value() == 6
+        assert list(rows) == [
+            "max-players", "difficulty", "gamemode", "enable-command-block",
+            "hardcore", "motd",
+        ]
+        assert rows["max-players"].value() == 12
         assert rows["difficulty"].value() == "hard"
         assert rows["gamemode"].widget.currentData() == "creative"
-        assert rows["level-seed"].value() == "seed-42"
-        assert rows["generate-structures"].value() is False
-        assert rows["allow-nether"].value() is False
-        assert rows["spawn-protection"].value() == 3
-        assert rows["view-distance"].value() == 7
-        assert rows["hardcore"].value() is True
         assert rows["enable-command-block"].value() is True
+        assert rows["hardcore"].value() is True
         assert rows["motd"].value() == "My server"
-        assert rows["max-players"].value() == 12
-        assert rows["pvp"].value() is False
-        assert rows["online-mode"].value() is False
-        assert rows["allow-flight"].value() is True
-        assert rows["white-list"].value() is True
-        assert rows["enforce-whitelist"].value() is True
-        assert rows["resource-pack"].value() == "https://example.com/pack.zip"
-        assert rows["require-resource-pack"].value() is True
-        assert rows["network-compression-threshold"].value() == -1
         assert rows["motd"].widget.toolTip() == config_help.description(
             "server.properties", "motd")
     finally:
@@ -127,13 +96,13 @@ def test_rows_show_values_from_disk(qtbot, server, events):
 
 def test_save_writes_only_changed_key_and_keeps_sm_signature(qtbot, bridge, server, events):
     write_properties(server, {
-        "spawn-monsters": "true",
+        "hardcore": "true",
         "motd": "Keep me",
         "custom.key": "untouched",
     })
     page = open_page(qtbot, server, events)
     try:
-        row = page.setting_rows["spawn-monsters"]
+        row = page.setting_rows["hardcore"]
         assert row.value() is True
         row.widget.setChecked(False)
         assert row.is_changed()
@@ -145,7 +114,7 @@ def test_save_writes_only_changed_key_and_keeps_sm_signature(qtbot, bridge, serv
         assert update.call_args.args == (server, "Test", 2, None, None, None, None)
 
         data = server.read_properties()
-        assert data["spawn-monsters"] == "false"
+        assert data["hardcore"] == "false"
         assert data["motd"] == "Keep me"
         assert data["custom.key"] == "untouched"
         assert not row.is_changed()
@@ -157,7 +126,7 @@ def test_save_writes_only_changed_key_and_keeps_sm_signature(qtbot, bridge, serv
 def test_save_skips_missing_properties_file(qtbot, bridge, server, events):
     page = open_page(qtbot, server, events)
     try:
-        page.setting_rows["pvp"].widget.setChecked(False)
+        page.setting_rows["hardcore"].widget.setChecked(False)
         with mock.patch.object(sm, "update_server") as update:
             page.save()
             qtbot.waitUntil(lambda: update.called, timeout=2000)

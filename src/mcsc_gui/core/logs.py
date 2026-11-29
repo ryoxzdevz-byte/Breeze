@@ -66,22 +66,36 @@ def _collect(folder: Path, source: str, patterns: Iterable[str]) -> list[LogFile
     return files
 
 
+def _sort_files(files: Iterable[LogFile]) -> list[LogFile]:
+    unique: dict[str, LogFile] = {}
+    for item in files:
+        unique[str(item.path).lower()] = item
+    return sorted(unique.values(), key=lambda f: (f.modified, str(f.path).lower()),
+                  reverse=True)
+
+
+def _server_files(server) -> list[LogFile]:
+    root = Path(server.server_dir)
+    source = server.config.name or root.name
+    files = _collect(root / "logs", source, ("*.log*",))
+    files += _collect(root / "crash-reports", source, ("*.txt", "*.log*"))
+    return files
+
+
+def list_server_log_files(server) -> list[LogFile]:
+    """Only one server's log files (``logs/`` and crash reports), newest first."""
+    return _sort_files(_server_files(server))
+
+
 def list_log_files(servers: Iterable | None = None, *,
                    log_dir: str | Path | None = None) -> list[LogFile]:
     """Every available log file, sorted with the most recent one first.
 
     ``servers`` is normally :func:`mcsc_gui.core.server_manager.get_servers`;
     it is a parameter so the page can be tested without the app manager.
+    Use :func:`list_server_log_files` when only one server's logs are wanted.
     """
     files = _collect(Path(log_dir or LOG_DIR_PATH), SOURCE_APP, ("*.log*",))
     for server in servers or ():
-        root = Path(server.server_dir)
-        source = server.config.name or root.name
-        files += _collect(root / "logs", source, ("*.log*",))
-        files += _collect(root / "crash-reports", source, ("*.txt", "*.log*"))
-
-    unique: dict[str, LogFile] = {}
-    for item in files:
-        unique[str(item.path).lower()] = item
-    return sorted(unique.values(), key=lambda f: (f.modified, str(f.path).lower()),
-                  reverse=True)
+        files += _server_files(server)
+    return _sort_files(files)

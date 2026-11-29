@@ -295,7 +295,7 @@ class ServerSettingsPage(ServerPage):
 
         # -------------------------------------------------- server.properties
         left.addWidget(label(_(
-            "These settings edit server.properties. Open Configuration for every fork file."),
+            "Only the essentials are here. Advanced keys stay in Configuration."),
             "muted", wrap=True))
         for group in GROUPS:
             card = Card(padding=s.lg)

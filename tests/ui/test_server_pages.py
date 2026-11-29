@@ -24,6 +24,7 @@ from mcsc_gui.ui.navigator import (
     MODS,
     PLUGINS,
     SERVER,
+    SERVER_LOGS,
     SERVER_SETTINGS,
     Navigator,
     Route,
@@ -38,6 +39,7 @@ from mcsc_gui.ui.pages.server_addons import (
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
 from mcsc_gui.ui.pages.server_console import ServerConsolePage
+from mcsc_gui.ui.pages.server_logs import ServerLogsPage
 from mcsc_gui.ui.pages.server_overview import ServerOverviewPage
 from mcsc_gui.ui.pages.server_settings import ServerSettingsPage
 from mcsc_gui.ui.server_events import ServerEvents
@@ -105,8 +107,9 @@ def test_section_of():
     assert section_of(Route(EDITOR, ("s", "x"))) == CONFIGURATION
     for section in (MODS, PLUGINS, INSTALLED):
         assert section_of(Route(section, ("s",))) == section
+    assert section_of(Route(SERVER_LOGS, ("s",))) == SERVER_LOGS
     assert section_of(Route(DASHBOARD)) is None
-    assert section_of(Route(LOGS)) is None
+    assert section_of(Route(LOGS)) is None  # app logs are not a server section
     assert section_of(Route("addons", ("s",))) is None
 
 
@@ -160,7 +163,8 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
     assert sidebar.section_buttons[BACKUPS].isChecked()
     assert not sidebar.section_buttons[SERVER].isChecked()
     assert list(sidebar.section_buttons) == [
-        SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_SETTINGS,
+        SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_LOGS,
+        SERVER_SETTINGS,
     ]
 
     with qtbot.waitSignal(sidebar.section_clicked) as blocker:
@@ -176,8 +180,8 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
 
     sidebar.show_app_menu()
     assert not sidebar.showing_server and sidebar.server is None
-    with qtbot.waitSignal(sidebar.logs_clicked):
-        sidebar.logs_button.click()
+    # App logs live in App Settings, not in the home menu.
+    assert not hasattr(sidebar, "logs_button")
 
 
 # ----------------------------------------------------------------- overview
@@ -510,15 +514,29 @@ def test_main_window_sidebar_follows_server_pages(qtbot, bridge, tmp_path, make_
             window.navigator.to_editor(server.id, "server.properties")
             assert window.sidebar.section_buttons[CONFIGURATION].isChecked()
 
+            # Server Logs is a server tab, between Backups and Settings, and
+            # shows only this server's files.
+            (server.server_dir / "logs").mkdir(parents=True, exist_ok=True)
+            (server.server_dir / "logs" / "latest.log").write_text("server line\n",
+                                                                   encoding="utf-8")
+            window.sidebar.section_buttons[SERVER_LOGS].click()
+            assert isinstance(window.navigator.current_page, ServerLogsPage)
+            assert window.sidebar.section_buttons[SERVER_LOGS].isChecked()
+            assert window.title_bar.title_label.text() == "Test · Logs"
+            assert [item.name for item in window.navigator.current_page.browser.files] == [
+                "latest.log"]
+
             window.sidebar.back_button.click()
             assert window.navigator.current_route == Route(DASHBOARD)
             assert not window.sidebar.showing_server
 
-            with mock.patch("mcsc_gui.ui.pages.logs_page.logs.list_log_files",
-                            return_value=[]):
-                window.sidebar.logs_button.click()
+            # App-wide Crafty logs are reached from App Settings instead.
+            from mcsc_gui.ui.dialogs.app_settings import AppSettingsDialog  # noqa: PLC0415
+            window.sidebar.settings_button.click()
+            [dialog] = [d for d in window.findChildren(AppSettingsDialog)]
+            with qtbot.waitSignal(dialog.app_logs_requested):
+                dialog.app_logs_button.click()
             assert isinstance(window.navigator.current_page, LogsPage)
-            assert window.sidebar.logs_button.isChecked()
             assert window.title_bar.title_label.text() == "Logs"
             window.navigator.back()
             assert window.navigator.current_route == Route(DASHBOARD)

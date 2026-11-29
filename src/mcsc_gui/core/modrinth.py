@@ -11,10 +11,13 @@ only publishes a Folia build, for example.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import hmac
 import json
 import os
+import stat
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -26,11 +29,15 @@ from mcsc.download import download_file
 from mcsc.exceptions import DownloadError
 
 API_BASE = "https://api.modrinth.com/v2"
-USER_AGENT = "ryoxzdevz-byte/crafty/3.4.0 (CraftIP fusion)"
+USER_AGENT = "ryoxzdevz-byte/crafty/3.4.1 (CraftIP fusion)"
 
-# Sidecar marker written next to an addon when the user asks to uninstall it.
-# The jar/zip itself is left alone until the server next starts or stops.
+# Sidecars written next to an addon. A removal leaves the jar alone until the
+# server restarts; an install is downloaded and verified up front, then applied
+# on the next start/stop because Windows locks jars used by a running server.
 PENDING_SUFFIX = ".crafty-remove"
+INSTALL_PENDING_SUFFIX = ".crafty-install"
+STAGE_SUFFIX = ".crafty-stage"
+_LOCK = threading.RLock()
 
 MODDED_TYPES = frozenset({
     ServerType.FORGE,
@@ -104,6 +111,14 @@ class InstalledAddon:
     file_name: str
     size: int
     path: Path
+
+
+@dataclass(frozen=True)
+class InstallOutcome:
+    """Result of :func:`install_addon`: the final path and whether it is queued."""
+
+    path: Path
+    deferred: bool = False
 
 
 def _server_type(server_type: int | ServerType | str) -> ServerType:
@@ -321,27 +336,85 @@ def _sha512(path: Path) -> str:
     return digest.hexdigest()
 
 
-def install(server: MinecraftServer, addon: AddonVersion, *, timeout: float = 30) -> Path:
-    """Download one addon into the server's plugins/mods folder, verifying its hash."""
+def _locked_file(error: OSError) -> bool:
+    """Whether ``error`` means another process is holding the target file."""
+    winerror = getattr(error, "winerror", None)
+    return (winerror in (5, 32)
+            or error.errno in (errno.EACCES, errno.EPERM, errno.EBUSY))
+
+
+def _replace_or_defer(stage: Path, target: Path) -> bool:
+    """Apply a staged file now, or return True when it must wait for a restart."""
+    try:
+        try:
+            os.replace(stage, target)
+        except OSError as error:
+            if not _locked_file(error):
+                raise
+            # Read-only attributes are another common Windows cause. Try once
+            # after clearing that bit, then defer if the file is still locked.
+            try:
+                if target.exists():
+                    os.chmod(target, stat.S_IWRITE)
+                os.replace(stage, target)
+            except OSError as retry_error:
+                if not _locked_file(retry_error):
+                    raise
+                return True
+    except Exception:
+        stage.unlink(missing_ok=True)
+        raise
+    return False
+
+
+def install_addon(server: MinecraftServer, addon: AddonVersion, *,
+                  timeout: float = 30) -> InstallOutcome:
+    """Download, verify and install one addon, deferring locked files safely.
+
+    A running Minecraft server keeps open handles on the jars it loaded. On
+    Windows that makes ``os.replace`` fail with WinError 5/32, so the verified
+    file is staged and applied by :func:`flush_installs` at the next start/stop.
+    """
     folder = addon_dir(server.config.server_type, server.server_dir, addon.kind or None)
     folder.mkdir(parents=True, exist_ok=True)
     name = _sanitize_file_name(addon.file_name)
     if not name.lower().endswith((".jar", ".zip")):
         name += ".jar"
     target = folder / name
-    tmp = target.with_name(target.name + ".modrinth.tmp")
-    try:
-        download_file(addon.download_url, tmp, timeout=timeout)
-        if addon.sha512 and not hmac.compare_digest(
-                addon.sha512.lower(), _sha512(tmp)):
-            raise DownloadError(f"SHA-512 mismatch for {name}; the file was not installed")
-        # Re-installing cancels a previous deferred uninstall.
-        target.with_name(target.name + PENDING_SUFFIX).unlink(missing_ok=True)
-        os.replace(tmp, target)
-    except Exception:
-        tmp.unlink(missing_ok=True)
-        raise
-    return target
+    stage = target.with_name(target.name + STAGE_SUFFIX)
+    marker = target.with_name(target.name + INSTALL_PENDING_SUFFIX)
+    with _LOCK:
+        try:
+            download_file(addon.download_url, stage, timeout=timeout)
+            if addon.sha512 and not hmac.compare_digest(
+                    addon.sha512.lower(), _sha512(stage)):
+                raise DownloadError(f"SHA-512 mismatch for {name}; the file was not installed")
+            # Re-installing cancels a previous deferred uninstall.
+            target.with_name(target.name + PENDING_SUFFIX).unlink(missing_ok=True)
+            deferred = bool(getattr(server, "is_active", False))
+            if not deferred:
+                deferred = _replace_or_defer(stage, target)
+            if deferred:
+                marker.write_text(json.dumps({
+                    "file_name": name,
+                    "sha512": addon.sha512 or "",
+                }), encoding="utf-8")
+            else:
+                marker.unlink(missing_ok=True)
+        except Exception:
+            stage.unlink(missing_ok=True)
+            raise
+        return InstallOutcome(target, deferred)
+
+
+def install(server: MinecraftServer, addon: AddonVersion, *, timeout: float = 30) -> Path:
+    """Download one addon into the server's plugins/mods folder, verifying its hash."""
+    return install_addon(server, addon, timeout=timeout).path
+
+
+def is_install_pending(path: Path | str) -> bool:
+    """True when a verified addon is staged for the next server start/stop."""
+    return Path(str(path) + INSTALL_PENDING_SUFFIX).exists()
 
 
 def _target_path(addon: Path | InstalledAddon) -> Path:
@@ -395,6 +468,63 @@ def flush_uninstalls(server: MinecraftServer) -> list[Path]:
                 continue
             removed.append(target)
     return removed
+
+
+def pending_installs(server: MinecraftServer) -> list[Path]:
+    """Final paths of verified addons waiting for the next start/stop."""
+    result: list[Path] = []
+    for kind in ("plugin", "mod"):
+        folder = addon_dir(server.config.server_type, server.server_dir, kind)
+        if not folder.is_dir():
+            continue
+        for marker in folder.glob(f"*{INSTALL_PENDING_SUFFIX}"):
+            name = marker.name[:-len(INSTALL_PENDING_SUFFIX)]
+            if name.endswith((".jar", ".zip")):
+                result.append(marker.with_name(name))
+    return sorted(result, key=lambda path: str(path).lower())
+
+
+def flush_installs(server: MinecraftServer) -> list[Path]:
+    """Apply verified addons staged while the server was running.
+
+    Kept deliberately fast and local: this runs from a synchronous state-change
+    listener, before the next server start loads its jars. Failures leave both
+    the stage and the marker in place so the next transition can retry.
+    """
+    applied: list[Path] = []
+    with _LOCK:
+        for kind in ("plugin", "mod"):
+            folder = addon_dir(server.config.server_type, server.server_dir, kind)
+            if not folder.is_dir():
+                continue
+            try:
+                markers = list(folder.glob(f"*{INSTALL_PENDING_SUFFIX}"))
+            except OSError:
+                continue
+            for marker in markers:
+                name = marker.name[:-len(INSTALL_PENDING_SUFFIX)]
+                if not name.endswith((".jar", ".zip")):
+                    continue
+                target = marker.with_name(name)
+                stage = marker.with_name(name + STAGE_SUFFIX)
+                if not stage.is_file():
+                    marker.unlink(missing_ok=True)
+                    continue
+                try:
+                    metadata = json.loads(marker.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    metadata = {}
+                expected = str(metadata.get("sha512") or "").lower()
+                try:
+                    if expected and not hmac.compare_digest(expected, _sha512(stage)):
+                        continue
+                    os.replace(stage, target)
+                    target.with_name(target.name + PENDING_SUFFIX).unlink(missing_ok=True)
+                    marker.unlink(missing_ok=True)
+                except OSError:
+                    continue
+                applied.append(target)
+    return applied
 
 
 def installed(server: MinecraftServer, kind: str | None = None) -> list[InstalledAddon]:

@@ -138,7 +138,7 @@ class CreateServerDialog(OverlayDialog):
         craftip_row.addStretch(1)
         self.body.addLayout(craftip_row)
         self.body.addWidget(label(
-            _("CraftIP addresses use .t.crafty.net."), "muted", wrap=True))
+            _("CraftIP addresses use .t.craftip.net."), "muted", wrap=True))
         self.body.addWidget(label(
             _("The CraftIP address is generated as soon as the server is created."),
             "muted", wrap=True))

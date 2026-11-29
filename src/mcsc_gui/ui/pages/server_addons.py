@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QByteArray, Qt, QUrl, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
@@ -196,6 +198,28 @@ class ServerBrowseAddonsPage(ServerPage):
         self.status = label("", "muted", wrap=True)
         self.body.addWidget(self.status)
 
+        # Show what is already on the server without forcing a trip to the
+        # Installed section. The same files are managed on both pages.
+        installed_head = QHBoxLayout()
+        installed_head.setSpacing(s.sm)
+        installed_head.addWidget(label(_("Installed on this server"), "overline"), 1)
+        self.manage_button = button(_("View all installed"), "arrow-right")
+        self.manage_button.clicked.connect(lambda: self.go_to(INSTALLED))
+        installed_head.addWidget(self.manage_button)
+        self.body.addLayout(installed_head)
+        self.installed_scroll = QScrollArea()
+        self.installed_scroll.setObjectName("AddonsScroll")
+        self.installed_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.installed_scroll.setWidgetResizable(True)
+        self.installed_scroll.setMaximumHeight(150)
+        self.installed_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        installed_content = QWidget()
+        self.installed_layout = QVBoxLayout(installed_content)
+        self.installed_layout.setSpacing(s.xs)
+        self.installed_scroll.setWidget(installed_content)
+        self.body.addWidget(self.installed_scroll)
+
         self.scroll = QScrollArea()
         self.scroll.setObjectName("AddonsScroll")
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -220,6 +244,7 @@ class ServerBrowseAddonsPage(ServerPage):
         self.body.addWidget(self.scroll, 1)
 
         self.rows: dict[str, AddonCard] = {}
+        self._reload_installed()
         self._show_empty_state()
         self._load(popular=True)
 
@@ -227,6 +252,40 @@ class ServerBrowseAddonsPage(ServerPage):
 
     def _kind_label(self) -> str:
         return _("mods") if self.kind == "mod" else _("plugins")
+
+    def refresh(self) -> None:
+        super().refresh()
+        self._reload_installed()
+
+    def _reload_installed(self) -> None:
+        """Discover files already in this server's mods/plugins folder."""
+        _clear_layout(self.installed_layout)
+        try:
+            items = modrinth.installed(self.server, self.kind)
+            pending = modrinth.pending_installs(self.server)
+        except OSError:
+            items, pending = [], []
+        if not items and not pending:
+            self.installed_layout.addWidget(label(_("None yet."), "muted"))
+            return
+        for addon in items:
+            row = InstalledRow(addon, self.kind)
+            row.uninstall_requested.connect(self._uninstall)
+            self.installed_layout.addWidget(row)
+        for target in pending:
+            if modrinth.addon_dir(
+                    self.server.config.server_type, self.server.server_dir,
+                    self.kind) not in target.parents:
+                continue
+            self.installed_layout.addWidget(
+                label(_("Queued: {name}", name=target.name), "caption"))
+        self.installed_layout.addStretch(1)
+
+    def _uninstall(self, addon: modrinth.InstalledAddon) -> None:
+        """Hide an installed row now; the jar is removed at the next restart."""
+        modrinth.queue_uninstall(self.server, addon)
+        self.status.setText(_("Queued for removal: {name}", name=addon.file_name))
+        self._reload_installed()
 
     def _open_folder(self) -> None:
         open_file_explorer(modrinth.addon_dir(
@@ -271,8 +330,13 @@ class ServerBrowseAddonsPage(ServerPage):
         _clear_layout(self.results_layout)
         self.rows.clear()
         if not results:
-            self.status.setText(_("No compatible {kind} found for this server.",
-                                  kind=self._kind_label()))
+            if (self.kind == "mod"
+                    and not modrinth.supports_mods(self.server.config.server_type)):
+                self.status.setText(_(
+                    "This server loads plugins, not mods. Use the Plugins section."))
+            else:
+                self.status.setText(_("No compatible {kind} found for this server.",
+                                      kind=self._kind_label()))
             self._show_empty_state()
             return
         self.status.setText(_("Showing popular {kind}", kind=self._kind_label()))
@@ -313,13 +377,18 @@ class ServerBrowseAddonsPage(ServerPage):
         run_blocking(
             modrinth.install, self.server, version,
             progress=_("Installing {name}", name=version.name),
-            success=_("Added to the server"),
             disable=widgets,
             on_success=self._on_installed,
         )
 
-    def _on_installed(self, _path) -> None:
-        self.status.setText(_("Added to the server"))
+    def _on_installed(self, path) -> None:
+        if modrinth.is_install_pending(path):
+            self.status.setText(_(
+                "Queued: {name} will be installed when the server stops or restarts",
+                name=Path(path).name))
+        else:
+            self.status.setText(_("Added to the server"))
+        self._reload_installed()
 
 
 class ServerModsPage(ServerBrowseAddonsPage):

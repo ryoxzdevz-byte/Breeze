@@ -42,3 +42,31 @@ def test_list_log_files_is_newest_first_and_reads_rotated_logs(tmp_path):
 
 def test_list_log_files_accepts_an_empty_missing_directory(tmp_path):
     assert logs.list_log_files([], log_dir=tmp_path / "missing") == []
+
+
+def test_list_server_log_files_only_reads_the_given_server(tmp_path):
+    app_dir = tmp_path / "app-logs"
+    app_dir.mkdir()
+    (app_dir / "logs_today.log").write_text("app\n", encoding="utf-8")
+
+    def server(name, with_logs):
+        root = tmp_path / name
+        root.mkdir()
+        if with_logs:
+            (root / "logs").mkdir()
+            (root / "logs" / "latest.log").write_text(f"{name}\n", encoding="utf-8")
+        return SimpleNamespace(server_dir=root, config=SimpleNamespace(name=name))
+
+    alpha = server("alpha", True)
+    beta = server("beta", True)
+    empty = server("empty", False)
+
+    found = logs.list_server_log_files(alpha)
+    assert [item.name for item in found] == ["latest.log"]
+    assert found[0].source == "alpha"
+    assert found[0].path.parent == alpha.server_dir / "logs"
+
+    # The app log and beta's log never leak into a server's Logs section.
+    all_logs = logs.list_log_files([alpha, beta, empty], log_dir=app_dir)
+    assert len(all_logs) == 3
+    assert logs.list_server_log_files(empty) == []

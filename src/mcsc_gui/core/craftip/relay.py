@@ -137,7 +137,7 @@ class RelayServer:
 
         public = PublicKey(hello.public_key)
         dot = hello.hostname.find(".")
-        suffix = hello.hostname[dot:] if dot >= 0 else ".t.crafty.net"
+        suffix = hello.hostname[dot:] if dot >= 0 else ".t.craftip.net"
         if public.hostname(suffix) != hello.hostname:
             await write_packet(writer, ProxyError("Could not authenticate"))
             raise RelayError("Hostname doesn't match the public key")

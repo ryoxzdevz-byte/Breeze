@@ -1,5 +1,5 @@
 """
-Base of the server pages (overview, console, configuration, backups, settings).
+Base of the server pages (overview, console, configuration, backups, logs, settings).
 
 Every section has the same header (name, state, folder, Start/Stop) and listens
 to the app-wide :class:`ServerEvents` for its server only. Pages are created on
@@ -17,7 +17,8 @@ from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
-    BACKUPS, CONFIGURATION, CONSOLE, INSTALLED, MODS, PLUGINS, SERVER, SERVER_SETTINGS,
+    BACKUPS, CONFIGURATION, CONSOLE, INSTALLED, MODS, PLUGINS, SERVER, SERVER_LOGS,
+    SERVER_SETTINGS,
 )
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.tasks import run_task
@@ -33,6 +34,7 @@ SECTION_TITLES: dict[str, str] = {
     PLUGINS: "Plugins",
     INSTALLED: "Installed",
     BACKUPS: "Backups",
+    SERVER_LOGS: "Logs",
     SERVER_SETTINGS: "Settings",
 }
 

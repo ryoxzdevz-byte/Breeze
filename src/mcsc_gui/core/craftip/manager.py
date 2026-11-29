@@ -25,6 +25,8 @@ from mcsc_gui.core.user_settings import (
     CRAFTIP_DEFAULT_RELAY_HOST,
     CRAFTIP_DEFAULT_RELAY_PORT,
     CRAFTIP_DEFAULT_SUFFIX,
+    LEGACY_CRAFTIP_RELAY_HOST,
+    LEGACY_CRAFTIP_RELAY_PORT,
     LEGACY_CRAFTIP_SUFFIX,
     UserSettings,
 )
@@ -74,26 +76,36 @@ def _global_settings() -> dict:
 
 
 def _normalize_suffix(value: object) -> str:
-    """Migrate the old default domain; keep genuinely custom suffixes as-is."""
+    """Migrate a stale default domain; keep genuinely custom suffixes as-is."""
     suffix = str(value or CRAFTIP_DEFAULT_SUFFIX)
-    if suffix == LEGACY_CRAFTIP_SUFFIX:
-        return CRAFTIP_DEFAULT_SUFFIX
-    return suffix
+    return CRAFTIP_DEFAULT_SUFFIX if suffix == LEGACY_CRAFTIP_SUFFIX else suffix
+
+
+def _normalize_relay_host(value: object) -> str:
+    """Migrate the old local default to the public relay."""
+    host = str(value or CRAFTIP_DEFAULT_RELAY_HOST).strip()
+    return CRAFTIP_DEFAULT_RELAY_HOST if host == LEGACY_CRAFTIP_RELAY_HOST else host
+
+
+def _normalize_relay_port(value: object) -> int:
+    """Migrate the old local relay port to the public relay port."""
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        return CRAFTIP_DEFAULT_RELAY_PORT
+    return CRAFTIP_DEFAULT_RELAY_PORT if port == LEGACY_CRAFTIP_RELAY_PORT else port
 
 
 def global_config() -> CraftIPConfig:
     """CraftIP defaults from the app settings dialog."""
     values = _global_settings()
-    try:
-        port = int(values.get("craftip_relay_port", CRAFTIP_DEFAULT_RELAY_PORT))
-    except (TypeError, ValueError):
-        port = CRAFTIP_DEFAULT_RELAY_PORT
+    port = _normalize_relay_port(values.get("craftip_relay_port"))
     try:
         bandwidth = int(values.get("craftip_bandwidth_kbps", CRAFTIP_DEFAULT_BANDWIDTH_KBPS))
     except (TypeError, ValueError):
         bandwidth = CRAFTIP_DEFAULT_BANDWIDTH_KBPS
     return CraftIPConfig(
-        relay_host=str(values.get("craftip_relay_host") or CRAFTIP_DEFAULT_RELAY_HOST),
+        relay_host=_normalize_relay_host(values.get("craftip_relay_host")),
         relay_port=port,
         suffix=_normalize_suffix(values.get("craftip_suffix")),
         bandwidth_kbps=max(0, bandwidth),
@@ -103,20 +115,18 @@ def global_config() -> CraftIPConfig:
 def server_config(server: MinecraftServer) -> CraftIPConfig:
     """CraftIP settings of ``server``, falling back to the app defaults."""
     defaults = global_config()
+    prefs = _server_prefs()
+    port = _normalize_relay_port(prefs.get(server.id, PREF_RELAY_PORT, defaults.relay_port))
     try:
-        port = int(_server_prefs().get(server.id, PREF_RELAY_PORT, defaults.relay_port))
-    except (TypeError, ValueError):
-        port = defaults.relay_port
-    try:
-        bandwidth = int(_server_prefs().get(server.id, PREF_BANDWIDTH, defaults.bandwidth_kbps))
+        bandwidth = int(prefs.get(server.id, PREF_BANDWIDTH, defaults.bandwidth_kbps))
     except (TypeError, ValueError):
         bandwidth = defaults.bandwidth_kbps
     return CraftIPConfig(
-        enabled=_server_prefs().get(server.id, PREF_ENABLED, False) is True,
-        relay_host=str(_server_prefs().get(server.id, PREF_RELAY_HOST) or defaults.relay_host),
+        enabled=prefs.get(server.id, PREF_ENABLED, False) is True,
+        relay_host=_normalize_relay_host(prefs.get(server.id, PREF_RELAY_HOST)
+                                         or defaults.relay_host),
         relay_port=port,
-        suffix=_normalize_suffix(_server_prefs().get(server.id, PREF_SUFFIX)
-                                 or defaults.suffix),
+        suffix=_normalize_suffix(prefs.get(server.id, PREF_SUFFIX) or defaults.suffix),
         bandwidth_kbps=max(0, bandwidth),
     )
 
@@ -128,8 +138,8 @@ def configure_server(server: MinecraftServer, *, enabled: bool | None = None,
     """Persist per-server CraftIP overrides and return the effective config."""
     values = {
         PREF_ENABLED: enabled,
-        PREF_RELAY_HOST: relay_host,
-        PREF_RELAY_PORT: relay_port,
+        PREF_RELAY_HOST: _normalize_relay_host(relay_host) if relay_host is not None else None,
+        PREF_RELAY_PORT: _normalize_relay_port(relay_port) if relay_port is not None else None,
         PREF_SUFFIX: _normalize_suffix(suffix) if suffix is not None else None,
         PREF_BANDWIDTH: bandwidth_kbps,
         PREF_KEY: key,

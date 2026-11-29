@@ -3,9 +3,18 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QSizePolicy, QWidget
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QFrame,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QWidget,
+)
 
 from mcsc_gui.ui.theme.icons import icon
+from mcsc_gui.ui.theme.tokens import TOKENS
 
 
 def repolish(widget: QWidget) -> None:
@@ -70,6 +79,35 @@ def label(text: str = "", role: str | None = None, *, parent: QWidget | None = N
     if wrap:
         lbl.setWordWrap(True)
     return lbl
+
+
+class ToggleSwitch(QAbstractButton):
+    """A real checkable button drawn as one switch (no text and no duplicate control)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("ToggleSwitch")
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(44, 24)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        return self.size()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt API
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        palette = TOKENS.palette
+        checked = self.isChecked()
+        track = self.rect().adjusted(1, 1, -1, -1)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(palette.accent if checked else palette.text_disabled))
+        painter.drawRoundedRect(track, track.height() / 2, track.height() / 2)
+        diameter = self.height() - 8
+        x = self.width() - diameter - 4 if checked else 4
+        knob = self.rect().adjusted(x, 4, -(self.width() - x - diameter), -4)
+        painter.setBrush(QColor(palette.text_on_accent if checked else palette.surface_raised))
+        painter.drawEllipse(knob)
 
 
 def separator(parent: QWidget | None = None) -> QFrame:

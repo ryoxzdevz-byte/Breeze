@@ -10,6 +10,7 @@ from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
@@ -28,7 +29,7 @@ from mcsc_gui.ui import config_help, config_model as cm
 from mcsc_gui.ui.tasks import run_blocking
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
-from mcsc_gui.ui.widgets.common import button, label, set_prop
+from mcsc_gui.ui.widgets.common import ToggleSwitch, button, label, set_prop
 from mcsc_gui.ui.widgets.overlay_dialog import MessageDialog
 from mcsc_gui.ui.widgets.spinner import Spinner
 
@@ -98,6 +99,7 @@ class ConfigEditorPage(QWidget):
         self.proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.proxy.setFilterKeyColumn(-1)
         self.search.textChanged.connect(self.proxy.setFilterFixedString)
+        self.search.textChanged.connect(lambda: self._sync_value_widgets())
 
         self._content = QStackedLayout()
         loading = QWidget()
@@ -149,17 +151,21 @@ class ConfigEditorPage(QWidget):
             view.setSortingEnabled(False)
         else:
             view = QTreeView()
-            view.setUniformRowHeights(True)
+            view.setUniformRowHeights(False)  # wrapped descriptions need their own height
         view.setModel(self.proxy)
         view.setAlternatingRowColors(True)
+        view.setWordWrap(True)
         view.setItemDelegate(cm.TypedDelegate(view))
         view.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
                              | QAbstractItemView.EditTrigger.EditKeyPressed
                              | QAbstractItemView.EditTrigger.AnyKeyPressed)
         header = view.horizontalHeader() if isinstance(view, QTableView) else view.header()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         header.setStretchLastSection(True)
-        header.resizeSection(0, 320)
+        header.resizeSection(0, 260)
+        header.resizeSection(1, 190)
         view.setAccessibleName(self.filename)
         view.selectionModel().currentChanged.connect(self._on_selection_changed)
         if self.view is not None:
@@ -168,6 +174,9 @@ class ConfigEditorPage(QWidget):
         self.view = view
         self._content.addWidget(view)
         self._content.setCurrentWidget(view)
+        self._install_value_widgets()
+        if isinstance(view, QTableView):
+            view.resizeRowsToContents()
         self._loaded = True
         self._set_dirty(False)
 
@@ -190,14 +199,86 @@ class ConfigEditorPage(QWidget):
         self.help_label.setText(config_help.description(
             self.filename, path, self.server.config.server_type))
 
+    def _install_value_widgets(self) -> None:
+        """Put one real control in each boolean/enum value cell."""
+        if self.view is None:
+            return
+        for row in range(self.proxy.rowCount()):
+            proxy_index = self.proxy.index(row, 1)
+            source_index = self.proxy.mapToSource(proxy_index)
+            value_item = self.model.itemFromIndex(source_index)
+            if value_item is None:
+                continue
+            key_item = self.model.itemFromIndex(source_index.siblingAtColumn(0))
+            key = key_item.data(cm.KEY_ROLE) if key_item is not None else ""
+            if value_item.data(cm.TYPE_ROLE) == cm.BOOL:
+                control = ToggleSwitch()
+                control.setAccessibleName(str(key))
+                control.setToolTip(value_item.toolTip())
+                control.setChecked(value_item.checkState() == Qt.CheckState.Checked)
+                control.toggled.connect(
+                    lambda checked, target=value_item: self._on_switch_changed(target, checked))
+                self.view.setIndexWidget(proxy_index, control)
+                continue
+            choices = cm.choices_for(key)
+            if choices:
+                control_combo = QComboBox()
+                control_combo.setAccessibleName(str(key))
+                control_combo.setToolTip(value_item.toolTip())
+                control_combo.setMaximumHeight(30)
+                for choice in choices:
+                    control_combo.addItem(choice.capitalize(), choice)
+                if value_item.text() and control_combo.findData(value_item.text()) < 0:
+                    control_combo.addItem(value_item.text(), value_item.text())
+                index = control_combo.findData(value_item.text())
+                control_combo.setCurrentIndex(max(0, index))
+                control_combo.currentIndexChanged.connect(
+                    lambda current, target=value_item, combo=control_combo:
+                    self._on_combo_changed(target, combo, current))
+                self.view.setIndexWidget(proxy_index, control_combo)
+
+    def _sync_value_widgets(self) -> None:
+        """Reflect model edits (also made directly in tests) in the embedded controls."""
+        if self.view is None:
+            return
+        for row in range(self.proxy.rowCount()):
+            proxy_index = self.proxy.index(row, 1)
+            control = self.view.indexWidget(proxy_index)
+            if control is None:
+                continue
+            source_index = self.proxy.mapToSource(proxy_index)
+            value_item = self.model.itemFromIndex(source_index)
+            if value_item is None:
+                continue
+            control.blockSignals(True)
+            try:
+                if isinstance(control, ToggleSwitch):
+                    control.setChecked(value_item.checkState() == Qt.CheckState.Checked)
+                elif isinstance(control, QComboBox):
+                    index = control.findData(value_item.text())
+                    if index < 0:
+                        control.addItem(value_item.text(), value_item.text())
+                        index = control.findData(value_item.text())
+                    control.setCurrentIndex(max(0, index))
+            finally:
+                control.blockSignals(False)
+
+    def _on_switch_changed(self, item: QStandardItem, checked: bool) -> None:
+        item.setCheckState(Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
+
+    def _on_combo_changed(self, item: QStandardItem, combo: QComboBox, index: int) -> None:
+        value = combo.itemData(index)
+        item.setText(str(value if value is not None else combo.itemText(index)))
+
     def _on_item_changed(self, item: QStandardItem) -> None:
         self.model.blockSignals(True)  # the changes below must not re-trigger this slot
         try:
             if item.data(cm.TYPE_ROLE) == cm.BOOL:
-                item.setText("true" if item.checkState() == Qt.CheckState.Checked else "false")
+                item.setText("")  # the switch is the only boolean control shown
             cm.mark_dirty(item)
         finally:
             self.model.blockSignals(False)
+        self._sync_value_widgets()
         if self.view is not None:
             self.view.viewport().update()
         self._set_dirty(True)

@@ -151,6 +151,18 @@ def test_settings_changelog_button(qtbot, host, settings_file):
     assert json.loads(settings_file.read_text(encoding="utf-8")) == {"language": "en"}
 
 
+def test_settings_app_logs_button(qtbot, host, settings_file):
+    """App-wide logs are opened from App Settings, not from the home sidebar."""
+    settings = make_settings(settings_file, {"language": "en"})
+    dialog = AppSettingsDialog(host, settings)
+    dialog.open()
+    dialog.native_title_bar.setChecked(not dialog.native_title_bar.isChecked())  # unsaved
+    with qtbot.waitSignals([dialog.app_logs_requested, dialog.closed], timeout=2000):
+        dialog.app_logs_button.click()
+    assert dialog.result is False
+    assert json.loads(settings_file.read_text(encoding="utf-8")) == {"language": "en"}
+
+
 # ------------------------------------------------------------ main window
 
 

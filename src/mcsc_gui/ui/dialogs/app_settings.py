@@ -49,6 +49,8 @@ from mcsc_gui.utils import get_static_path
 class AppSettingsDialog(OverlayDialog):
     # The user asked for the changelog: the dialog closes, the window opens it
     changelog_requested = Signal()
+    # App-wide Crafty logs moved out of the home menu into App Settings
+    app_logs_requested = Signal()
     # The settings were saved (their values): the window applies them, no restart
     saved = Signal(dict)
 
@@ -174,10 +176,10 @@ class AppSettingsDialog(OverlayDialog):
         craftip_limits.addStretch(1)
         self.body.addLayout(craftip_limits)
         self.body.addWidget(label(
-            _("CraftIP addresses use .t.crafty.net."), "muted", wrap=True))
+            _("CraftIP addresses use .t.craftip.net."), "muted", wrap=True))
         self.body.addWidget(label(
-            _("A public .t.crafty.net address needs an external relay with wildcard DNS."),
-            "muted", wrap=True))
+            _("The public relay is preconfigured. A custom relay needs wildcard DNS "
+              "for *.t.craftip.net pointing to it."), "muted", wrap=True))
 
         self.shortcut_button = None
         if shortcuts.is_supported():
@@ -195,6 +197,9 @@ class AppSettingsDialog(OverlayDialog):
         self.changelog_button = button(_("Changelog"), "history", variant="ghost")
         self.changelog_button.clicked.connect(self.show_changelog)
         self.buttons.insertWidget(0, self.changelog_button)
+        self.app_logs_button = button(_("App logs"), "file-document-outline", variant="ghost")
+        self.app_logs_button.clicked.connect(self.show_app_logs)
+        self.buttons.insertWidget(1, self.app_logs_button)
 
         self.cancel_button = self.add_button(button(_("Close"), "close"))
         self.save_button = self.add_button(button(_("Save"), "save", variant="primary"))
@@ -207,6 +212,13 @@ class AppSettingsDialog(OverlayDialog):
             return
         self.reject()
         self.changelog_requested.emit()
+
+    def show_app_logs(self) -> None:
+        """Close the settings (unsaved changes are discarded) and open app logs."""
+        if self.busy:
+            return
+        self.reject()
+        self.app_logs_requested.emit()
 
     def create_shortcut(self) -> None:
         create_shortcuts(settings=self._settings, disable=[self.shortcut_button])
@@ -248,7 +260,8 @@ class AppSettingsDialog(OverlayDialog):
             self.saved.emit(values)
 
         run_blocking(self._save, progress=_("Saving"), success=_("Settings saved"),
-                     disable=[self.save_button, self.cancel_button, self.changelog_button],
+                     disable=[self.save_button, self.cancel_button, self.changelog_button,
+                              self.app_logs_button],
                      on_success=saved, **values)
 
 

@@ -72,47 +72,17 @@ class SettingGroup:
 
 
 GROUPS: tuple[SettingGroup, ...] = (
-    SettingGroup("MOB", (
-        SettingSpec("spawn-animals", "Spawn animals", BOOL, True),
-        SettingSpec("spawn-monsters", "Spawn monsters", BOOL, True),
-        SettingSpec("spawn-npcs", "Spawn NPCs", BOOL, True),
-        SettingSpec("entity-broadcast-range-percentage", "Entity broadcast range (%)",
-                    INT, 100, minimum=0, maximum=1000),
-    )),
-    SettingGroup("TICK", (
-        SettingSpec("max-tick-time", "Max tick time (ms)", INT, 60000,
-                    minimum=0, maximum=2_000_000_000),
-    )),
-    SettingGroup("REDSTONE", (
-        SettingSpec("simulation-distance", "Simulation distance", INT, 10,
-                    minimum=0, maximum=32),
-    )),
-    SettingGroup("WORLD", (
+    # Deliberately tiny: every other server.properties key stays in the
+    # Configuration editor, where fork-specific files are edited too.
+    SettingGroup("SERVER SETTINGS", (
+        SettingSpec("max-players", "Max players", INT, 20, minimum=1, maximum=1000),
         SettingSpec("difficulty", "Difficulty", CHOICE, "easy",
                     choices=("peaceful", "easy", "normal", "hard")),
         SettingSpec("gamemode", "Game mode", CHOICE, "survival",
                     choices=("survival", "creative", "adventure", "spectator")),
-        SettingSpec("level-seed", "Level seed", TEXT, ""),
-        SettingSpec("generate-structures", "Generate structures", BOOL, True),
-        SettingSpec("allow-nether", "Allow Nether", BOOL, True),
-        SettingSpec("spawn-protection", "Spawn protection", INT, 16,
-                    minimum=0, maximum=1000),
-        SettingSpec("view-distance", "View distance", INT, 10, minimum=1, maximum=32),
-        SettingSpec("hardcore", "Hardcore", BOOL, False),
         SettingSpec("enable-command-block", "Enable command block", BOOL, False),
-    )),
-    SettingGroup("PLAYERS", (
+        SettingSpec("hardcore", "Hardcore", BOOL, False),
         SettingSpec("motd", "MOTD", TEXT, "A Minecraft Server"),
-        SettingSpec("max-players", "Max players", INT, 20, minimum=1, maximum=1000),
-        SettingSpec("pvp", "PvP", BOOL, True),
-        SettingSpec("online-mode", "Online mode", BOOL, True),
-        SettingSpec("allow-flight", "Allow flight", BOOL, False),
-        SettingSpec("white-list", "White list", BOOL, False),
-        SettingSpec("enforce-whitelist", "Enforce whitelist", BOOL, False),
-        SettingSpec("resource-pack", "Resource pack URL", TEXT, ""),
-        SettingSpec("require-resource-pack", "Require resource pack", BOOL, False),
-        SettingSpec("network-compression-threshold", "Network compression threshold",
-                    INT, 256, minimum=-1, maximum=100000),
     )),
 )
 

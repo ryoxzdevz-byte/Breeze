@@ -72,7 +72,7 @@ class PublicKey:
         if len(self.key) != 32:
             raise ValueError("An Ed25519 public key must be 32 bytes")
 
-    def hostname(self, suffix: str = ".t.crafty.net") -> str:
+    def hostname(self, suffix: str = ".t.craftip.net") -> str:
         digest = hashlib.sha256(HOST_PREFIX + self.key).digest()
         host = base36_encode(digest)[:HOSTNAME_LEN]
         return host + (suffix or "")
@@ -115,7 +115,7 @@ class PrivateKey:
     def public_key(self) -> PublicKey:
         return PublicKey(bytes(self._signing_key.verify_key))
 
-    def hostname(self, suffix: str = ".t.crafty.net") -> str:
+    def hostname(self, suffix: str = ".t.craftip.net") -> str:
         return self.public_key.hostname(suffix)
 
     def sign(self, challenge: Challenge) -> Signature:

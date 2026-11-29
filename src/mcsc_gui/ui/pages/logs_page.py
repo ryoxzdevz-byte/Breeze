@@ -1,7 +1,8 @@
-"""App-wide log browser: every Crafty and Minecraft log, newest first."""
+"""Log browser: every Crafty and Minecraft log, or one server's logs only."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -51,18 +52,29 @@ class LogsPage(QWidget):
     """A list of log files (newest first) and a read-only, newest-first viewer."""
 
     def __init__(self, parent: QWidget | None = None, *, servers=None,
-                 log_dir: str | Path | None = None) -> None:
+                 log_dir: str | Path | None = None,
+                 list_files: Callable[[], list[logs.LogFile]] | None = None,
+                 folder: str | Path | None = None,
+                 show_heading: bool = True,
+                 empty_hint: str | None = None) -> None:
         super().__init__(parent)
-        self.setObjectName("Page")
+        self.setObjectName("Page" if show_heading else "LogsBrowser")
         self._servers = servers
         self._log_dir = log_dir
+        self._list_files = list_files or (
+            lambda: logs.list_log_files(
+                self._servers if self._servers is not None else sm.get_servers(),
+                log_dir=log_dir))
+        self._folder = Path(folder or log_dir or LOG_DIR_PATH)
+        self._empty_hint = empty_hint or _("Start a server to create a Minecraft log.")
         s = TOKENS.spacing
 
         root = QVBoxLayout(self)
         root.setContentsMargins(s.xxl, s.xl, s.xxl, s.xl)
         root.setSpacing(s.lg)
-        root.addWidget(label(_("Logs"), "display"))
-        root.addWidget(label(_("All logs, newest first."), "muted", wrap=True))
+        if show_heading:
+            root.addWidget(label(_("Logs"), "display"))
+            root.addWidget(label(_("All logs, newest first."), "muted", wrap=True))
 
         toolbar = QHBoxLayout()
         toolbar.setSpacing(s.sm)
@@ -121,8 +133,7 @@ class LogsPage(QWidget):
     # --------------------------------------------------------------- listing
 
     def refresh(self) -> None:
-        servers = self._servers if self._servers is not None else sm.get_servers()
-        self.files = logs.list_log_files(servers, log_dir=self._log_dir)
+        self.files = self._list_files()
         for row in self.rows.values():
             self._group.removeButton(row)  # type: ignore[arg-type]
         _clear_layout(self.list_layout)
@@ -135,8 +146,7 @@ class LogsPage(QWidget):
             self.selection_label.setText("")
             self.viewer.set_lines([_("No logs available.")])
             self.list_layout.addWidget(EmptyState(
-                "receipt-outline", _("No logs available."),
-                _("Start a server to create a Minecraft log.")))
+                "receipt-outline", _("No logs available."), self._empty_hint))
             self.list_layout.addStretch(1)
             return
 
@@ -169,5 +179,5 @@ class LogsPage(QWidget):
         self.viewer.log.verticalScrollBar().setValue(0)
 
     def _open_folder(self) -> None:
-        folder = self.selected.path.parent if self.selected else Path(self._log_dir or LOG_DIR_PATH)
+        folder = self.selected.path.parent if self.selected else self._folder
         open_file_explorer(folder)

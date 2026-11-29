@@ -1,8 +1,10 @@
 import yaml
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QComboBox
 
-from mcsc_gui.ui import config_model as cm
+from mcsc_gui.ui import config_help, config_model as cm
 from mcsc_gui.ui.pages.config_editor import ConfigEditorPage
+from mcsc_gui.ui.widgets.common import ToggleSwitch
 
 PROPERTIES = (
     "#Minecraft server properties\n"
@@ -120,3 +122,40 @@ def test_editor_explains_settings_and_uses_switches_for_booleans(
     assert "multiplayer list" in motd.toolTip().lower()
     page.view.setCurrentIndex(page.proxy.index(0, 1))
     assert "multiplayer list" in page.help_label.text().lower()
+
+
+def test_editor_has_one_real_switch_and_a_dropdown_with_inline_help(
+        qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        PROPERTIES + "difficulty=hard\n", encoding="utf-8")
+    page = ConfigEditorPage(server, "server.properties")
+    qtbot.addWidget(page)
+    qtbot.waitUntil(lambda: page.view is not None, timeout=2000)
+
+    def proxy_row(key):
+        for row in range(page.proxy.rowCount()):
+            index = page.proxy.index(row, 0)
+            if index.data() == key:
+                return row
+        raise KeyError(key)
+
+    pvp_index = page.proxy.index(proxy_row("pvp"), 1)
+    switch = page.view.indexWidget(pvp_index)
+    assert isinstance(switch, ToggleSwitch)
+    assert switch.isChecked()
+    assert switch.text() == ""  # no duplicate "true"/"false" text
+    switch.setChecked(False)
+    assert value_item(page.model, "pvp").checkState() == Qt.CheckState.Unchecked
+    assert page.dirty
+
+    difficulty_index = page.proxy.index(proxy_row("difficulty"), 1)
+    combo = page.view.indexWidget(difficulty_index)
+    assert isinstance(combo, QComboBox)
+    assert combo.currentData() == "hard"
+    combo.setCurrentIndex(combo.findData("peaceful"))
+    assert value_item(page.model, "difficulty").text() == "peaceful"
+
+    description = page.proxy.index(proxy_row("difficulty"), 2).data()
+    assert config_help.description("server.properties", "difficulty") in description
+    assert page.proxy.headerData(2, Qt.Orientation.Horizontal) == "Description"

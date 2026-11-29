@@ -31,9 +31,11 @@ MODS = "mods"
 PLUGINS = "plugins"
 INSTALLED = "installed"
 BACKUPS = "backups"
+SERVER_LOGS = "server_logs"  # one server's Minecraft logs and crash reports
 SERVER_SETTINGS = "server_settings"
 SERVER_SECTIONS = (
-    SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_SETTINGS,
+    SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_LOGS,
+    SERVER_SETTINGS,
 )
 EDITOR = "editor"  # a config file, opened from the configuration section
 

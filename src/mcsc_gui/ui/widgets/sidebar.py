@@ -24,8 +24,8 @@ from mcsc import MinecraftServer
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
-    BACKUPS, CONFIGURATION, CONSOLE, INSTALLED, LOGS, MODS, PLUGINS, SERVER,
-    SERVER_SETTINGS,
+    BACKUPS, CONFIGURATION, CONSOLE, DASHBOARD, INSTALLED, MODS, PLUGINS, SERVER,
+    SERVER_LOGS, SERVER_SETTINGS,
 )
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -44,6 +44,7 @@ SERVER_NAV: tuple[tuple[str, str, str], ...] = (
     (PLUGINS, "Plugins", "plugin"),
     (INSTALLED, "Installed", "check-circle-outline"),
     (BACKUPS, "Backups", "archive-outline"),
+    (SERVER_LOGS, "Logs", "file-document-outline"),
     (SERVER_SETTINGS, "Settings", "tune"),
 )
 
@@ -80,7 +81,6 @@ class Sidebar(QFrame):
     section_clicked = Signal(str, str)  # server_id, section
     dashboard_clicked = Signal()
     new_server_clicked = Signal()
-    logs_clicked = Signal()
     updates_clicked = Signal()
     settings_clicked = Signal()
 
@@ -113,10 +113,6 @@ class Sidebar(QFrame):
         self.dashboard_button.setCheckable(True)
         self.dashboard_button.clicked.connect(self.dashboard_clicked)
         app_layout.addWidget(self.dashboard_button)
-        self.logs_button = self._nav(_("Logs"), "file-document-outline")
-        self.logs_button.setCheckable(True)
-        self.logs_button.clicked.connect(self.logs_clicked)
-        app_layout.addWidget(self.logs_button)
         app_layout.addStretch(1)
         self._modes.addWidget(app_menu)
 
@@ -174,15 +170,12 @@ class Sidebar(QFrame):
         return btn
 
     def set_active(self, entry: str | None) -> None:
-        """Highlight ``"dashboard"``/``"logs"`` (or nothing on server pages)."""
-        for name, btn, icon_name in (
-            ("dashboard", self.dashboard_button, "space_dashboard"),
-            (LOGS, self.logs_button, "file-document-outline"),
-        ):
-            active = entry == name
-            btn.setChecked(active)
-            btn.setIcon(icon(icon_name, TOKENS.palette.accent if active
-                             else TOKENS.palette.text_muted))
+        """Highlight the dashboard entry (nothing on app-log or server pages)."""
+        active = entry == DASHBOARD
+        self.dashboard_button.setChecked(active)
+        self.dashboard_button.setIcon(icon(
+            "space_dashboard", TOKENS.palette.accent if active
+            else TOKENS.palette.text_muted))
 
     # --------------------------------------------------------- server menu
 

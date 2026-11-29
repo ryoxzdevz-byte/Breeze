@@ -2,9 +2,10 @@
 Key/value model for the config editor.
 
 Converts the data read by ``MinecraftServer.read_config`` (a flat ``dict[str, str]``
-for ``.properties``, nested dicts/lists for YAML) to a two-column
-``QStandardItemModel`` and back. Each value item remembers its type, which picks
-the editor (checkbox for booleans, validated input for numbers).
+for ``.properties``, nested dicts/lists for YAML) to a model and back. Each value
+item remembers its type, so the editor can use one real switch for booleans, one
+dropdown for known enumerations and a validated input for numbers. A third
+column keeps each key's plain-language description visible next to its value.
 """
 
 from __future__ import annotations
@@ -13,32 +14,31 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import QModelIndex, QRect, QRegularExpression, Qt
+from PySide6.QtCore import QModelIndex, QRegularExpression, Qt
 from PySide6.QtGui import (
-    QColor,
     QFont,
-    QPainter,
     QRegularExpressionValidator,
     QStandardItem,
     QStandardItemModel,
 )
-from PySide6.QtWidgets import (
-    QApplication,
-    QLineEdit,
-    QStyle,
-    QStyledItemDelegate,
-    QStyleOptionViewItem,
-    QWidget,
-)
+from PySide6.QtWidgets import QLineEdit, QStyledItemDelegate, QStyleOptionViewItem, QWidget
 
 from mcsc_gui.core.translations import translate as _
-from mcsc_gui.ui.theme.tokens import TOKENS
 
 TYPE_ROLE = Qt.ItemDataRole.UserRole + 1
 KEY_ROLE = Qt.ItemDataRole.UserRole + 2
 ORIGINAL_ROLE = Qt.ItemDataRole.UserRole + 3
 
 DICT, LIST, BOOL, INT, FLOAT, STR, NULL = "dict", "list", "bool", "int", "float", "str", "null"
+
+# Keys with a fixed set of documented values get one real dropdown in the
+# editor. Unknown keys stay free text so fork-specific values are never lost.
+ENUM_CHOICES: dict[str, tuple[str, ...]] = {
+    "difficulty": ("peaceful", "easy", "normal", "hard"),
+    "gamemode": ("survival", "creative", "adventure", "spectator"),
+    "level-type": ("default", "flat", "largebiomes", "amplified", "buffet",
+                   "customized", "debug", "flatlands"),
+}
 
 _INT = re.compile(r"^-?\d+$")
 _FLOAT = re.compile(r"^-?(\d+\.\d*|\.\d+|\d+)([eE][-+]?\d+)?$")
@@ -73,6 +73,12 @@ def is_flat(data: Any) -> bool:
     return isinstance(data, dict) and not any(isinstance(v, (dict, list)) for v in data.values())
 
 
+def choices_for(key: Any) -> tuple[str, ...]:
+    """Documented dropdown values for ``key``, if it is a known enumeration."""
+    name = str(key).rsplit(".", 1)[-1].lower()
+    return ENUM_CHOICES.get(name, ())
+
+
 def _value_text(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -96,7 +102,9 @@ def _make_value_item(value: Any, help_text: str = "") -> QStandardItem:
         item.setCheckable(True)
         item.setEditable(False)
         item.setCheckState(Qt.CheckState.Checked if value else Qt.CheckState.Unchecked)
-        item.setText(_value_text(value))
+        # The cell shows one switch widget; leaving the text empty avoids a
+        # second "true"/"false" control on top of it.
+        item.setText("")
     elif kind in (DICT, LIST):
         item.setEditable(False)
         item.setText(_value_text(value))
@@ -118,20 +126,23 @@ def _append(parent: QStandardItem, key: Any, value: Any, path: tuple[str, ...],
     if help_text:
         key_item.setToolTip(help_text)
     value_item = _make_value_item(value, help_text)
+    description_item = QStandardItem(help_text)
+    description_item.setEditable(False)
+    description_item.setForeground(Qt.GlobalColor.gray)
     if isinstance(value, dict):
         for k, v in value.items():
             _append(key_item, k, v, child_path, help_for)
     elif isinstance(value, list):
         for i, v in enumerate(value):
             _append(key_item, i, v, child_path, help_for)
-    parent.appendRow([key_item, value_item])
+    parent.appendRow([key_item, value_item, description_item])
 
 
 def build_model(data: Any, *, properties: bool = False,
                 help_for: Callable[[str], str] | None = None) -> QStandardItemModel:
     """Model for ``data``; with ``properties=True`` string values get their inferred type."""
     model = QStandardItemModel()
-    model.setHorizontalHeaderLabels([_("Key"), _("Value")])
+    model.setHorizontalHeaderLabels([_("Key"), _("Value"), _("Description")])
     if isinstance(data, dict):
         root = model.invisibleRootItem()
         for key, value in data.items():
@@ -147,7 +158,10 @@ def add_entry(model: QStandardItemModel, key: str, value: str = "") -> QModelInd
     key_item.setData(key, KEY_ROLE)
     key_item.setEditable(True)
     value_item = _make_value_item(value)
-    model.invisibleRootItem().appendRow([key_item, value_item])
+    description_item = QStandardItem("")
+    description_item.setEditable(False)
+    description_item.setForeground(Qt.GlobalColor.gray)
+    model.invisibleRootItem().appendRow([key_item, value_item, description_item])
     return key_item.index()
 
 
@@ -206,33 +220,7 @@ def mark_dirty(item: QStandardItem, dirty: bool = True) -> None:
 
 
 class TypedDelegate(QStyledItemDelegate):
-    """Validated number editors and PlayHosting-style switches for booleans."""
-
-    def paint(self, painter: QPainter, option: QStyleOptionViewItem,
-              index: QModelIndex) -> None:  # noqa: N802 - Qt API
-        if index.data(TYPE_ROLE) != BOOL:
-            super().paint(painter, option, index)
-            return
-
-        style_option = QStyleOptionViewItem(option)
-        self.initStyleOption(style_option, index)
-        style = style_option.widget.style() if style_option.widget else QApplication.style()
-        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, style_option, painter,
-                          style_option.widget)
-
-        rect = option.rect
-        switch = QRect(rect.left() + 12, rect.center().y() - 9, 34, 18)
-        checked = index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked
-        p = TOKENS.palette
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(p.accent if checked else p.text_disabled))
-        painter.drawRoundedRect(switch, 9, 9)
-        knob = QRect(switch.left() + (19 if checked else 3), switch.top() + 3, 12, 12)
-        painter.setBrush(QColor(p.text_on_accent if checked else p.surface_raised))
-        painter.drawEllipse(knob)
-        painter.restore()
+    """Validated number/text editors; switches and dropdowns use real widgets."""
 
     def createEditor(self, parent: QWidget, option: QStyleOptionViewItem,  # noqa: N802
                      index: QModelIndex) -> QWidget:

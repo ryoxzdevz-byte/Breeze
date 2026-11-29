@@ -63,6 +63,7 @@ from mcsc_gui.ui.navigator import (
     MODS,
     PLUGINS,
     SERVER,
+    SERVER_LOGS,
     SERVER_SETTINGS,
     Navigator,
     Route,
@@ -80,6 +81,7 @@ from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
 from mcsc_gui.ui.pages.server_console import ServerConsolePage
+from mcsc_gui.ui.pages.server_logs import ServerLogsPage
 from mcsc_gui.ui.pages.server_overview import ServerOverviewPage
 from mcsc_gui.ui.pages.server_settings import ServerSettingsPage
 from mcsc_gui.ui.server_events import ServerEvents
@@ -102,6 +104,7 @@ SERVER_PAGES: dict[str, type[ServerPage]] = {
     PLUGINS: ServerPluginsPage,
     INSTALLED: ServerInstalledPage,
     BACKUPS: ServerBackupsPage,
+    SERVER_LOGS: ServerLogsPage,
     SERVER_SETTINGS: ServerSettingsPage,
 }
 WINDOW_SIZE = (1300, 800)
@@ -221,7 +224,6 @@ class MainWindow(QMainWindow):
         self.dashboard.clone_server.connect(self._clone_from_dashboard)
         self.dashboard.delete_server.connect(self._delete_from_dashboard)
         self.sidebar.dashboard_clicked.connect(self.navigator.to_dashboard)
-        self.sidebar.logs_clicked.connect(self.navigator.to_logs)
         self.sidebar.section_clicked.connect(self.navigator.to_section)
         self.sidebar.new_server_clicked.connect(self.open_create_dialog)
         self.sidebar.updates_clicked.connect(self.on_updates_clicked)
@@ -362,7 +364,7 @@ class MainWindow(QMainWindow):
             self.sidebar.show_server(server, section)
         else:
             self.sidebar.show_app_menu()
-            self.sidebar.set_active(kind if kind in (DASHBOARD, LOGS) else None)
+            self.sidebar.set_active(DASHBOARD if kind == DASHBOARD else None)
 
     def _rebuild_if_pending(self) -> None:
         if self._rebuild_pending:
@@ -427,6 +429,7 @@ class MainWindow(QMainWindow):
     def open_settings_dialog(self) -> None:
         dialog = AppSettingsDialog(self)
         dialog.changelog_requested.connect(self.open_changelog_dialog)
+        dialog.app_logs_requested.connect(self.navigator.to_logs)
         dialog.saved.connect(self.apply_settings)
         self.open_dialog(dialog)
 

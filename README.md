@@ -10,17 +10,17 @@
 
 - **Più server**: crea, avvia, riavvia, ferma e monitora più server Minecraft da un'unica interfaccia, con un pulsante Restart sia nella home sia nella panoramica del server.
 - **Console in tempo reale**: leggi l'output e invia comandi dal terminale dedicato o direttamente dalla panoramica del server.
-- **Editor delle configurazioni**: modifica `server.properties` e i file specifici del fork (`purpur.yml`, configurazioni Folia/Forge/NeoForge/Magma/Fabric/Quilt, ...) con spiegazioni in linguaggio semplice, tooltip e interruttori per i valori booleani.
+- **Editor delle configurazioni**: modifica `server.properties` e i file specifici del fork (`purpur.yml`, configurazioni Folia/Forge/NeoForge/Magma/Fabric/Quilt, ...) con descrizioni affiancate, un solo interruttore per i booleani e un menu a tendina per le enumerazioni note.
 - **Fork supportati**: Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist e Magma.
-- **CraftIP integrato**: assegna a ogni server un indirizzo stabile `nome.t.crafty.net`, scegli la porta Minecraft e il limite di banda, e collega i giocatori tramite relay locale o esterno. La panoramica segnala quando il server è spento: CraftIP si collega solo a un server avviato e in modalità online.
-- **Mods e Plugins separati**: due sezioni distinte mostrano i progetti Modrinth come schede in due colonne, con immagine, titolo, descrizione e pulsante **Add**. L'app filtra internamente i file usando versione di Minecraft e fork del server: vedi solo ciò che è davvero installabile, senza testi tecnici nelle schede. Gli install vengono verificati con SHA-512.
+- **CraftIP integrato**: assegna a ogni server un indirizzo stabile `nome.t.craftip.net`, scegli la porta Minecraft e il limite di banda, e collega i giocatori tramite il relay pubblico preconfigurato o uno personalizzato. La panoramica segnala quando il server è spento: CraftIP si collega solo a un server avviato e in modalità online. Le vecchie impostazioni locali vengono migrate automaticamente.
+- **Mods e Plugins separati**: due sezioni distinte mostrano i progetti Modrinth come schede in due colonne, con immagine, titolo, descrizione e pulsante **Add**. L'app filtra internamente i file usando versione di Minecraft e fork del server: vedi solo ciò che è davvero installabile, senza testi tecnici nelle schede. Mostrano anche i file già presenti; se il fork non può caricare quel tipo di addon, la sezione lo spiega. Gli install vengono verificati con SHA-512 e, se il server è acceso o il file è bloccato, vengono applicati allo stop o al riavvio senza errori di permesso.
 - **Installed**: una sezione a parte elenca tutti i plugin e i mod già presenti, anche entrambi sui server ibridi. Il pulsante **Uninstall** li segna per la rimozione, che avviene quando il server si riavvia o si ferma.
-- **Logs**: dal menu dell'app apri tutti i log di Crafty e dei server Minecraft, ordinati dal più recente; selezioni un file e leggi le ultime righe dal più nuovo al più vecchio, compresi i log `.gz` ruotati.
+- **Logs**: ogni server ha una scheda **Logs** tra Backup e Impostazioni con i soli file di quel server (compresi i crash report e i `.gz` ruotati). I log dell'app si aprono da Impostazioni app.
 - **Cambio versione**: con il server spento puoi cambiare versione di Minecraft da Impostazioni server. Mondi, addon e configurazioni vengono conservati e viene creato un backup "Prima dell'aggiornamento".
 - **Backup ed export**: backup manuali o automatici all'avvio/arresto, ripristino, export/import in un singolo `.zip`.
 - **Sempre attiva**: chiudendo la finestra l'app resta nell'area di notifica con i server accesi; può partire con Windows e avviare automaticamente i server scelti.
 - **Giocatori online e statistiche**: conteggio e nomi dei giocatori, storico di CPU, RAM e giocatori sotto forma di grafici.
-- **Impostazioni in stile Play Hosting**: raggruppate in sezioni Mob, Tick, Redstone, World e Players, oltre a backup, avvio e integrazione Crafty. La finestra ha dimensioni fisse e la rotella del mouse non cambia più valori in caselle menu o slider.
+- **Impostazioni server essenziali**: solo `max-players`, `difficulty`, `gamemode`, `enable-command-block`, `hardcore` e `motd`; tutte le altre chiavi restano in Configurazione. La finestra ha dimensioni fisse e la rotella del mouse non cambia più valori in caselle menu o slider.
 
 ## Installazione su Windows
 

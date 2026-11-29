@@ -16,6 +16,8 @@ translations = {
     "Refresh": "Aggiorna",
     "No logs available.": "Nessun log disponibile.",
     "Start a server to create a Minecraft log.": "Avvia un server per creare un log di Minecraft.",
+    "Start the server to create a log.": "Avvia il server per creare un log.",
+    "App logs": "Log dell'app",
     "Server not online. Start it before connecting.": "Server offline. Avvialo prima di connetterti.",
     "Keep online mode on when the server is running for CraftIP.":
         "Con il server avviato, mantieni attiva la modalità online per CraftIP.",
@@ -129,6 +131,7 @@ translations = {
     "new-key": "nuova-chiave",
     "Key": "Chiave",
     "Value": "Valore",
+    "Description": "Descrizione",
     "{count} keys": "{count} chiavi",
     "{count} items": "{count} elementi",
     "Can't read {file}": 'Impossibile leggere {file}',
@@ -359,8 +362,12 @@ translations = {
         "Accetta i tunnel CraftIP su questo computer. Disattiva se usi un relay pubblico.",
     "CraftIP relay host": "Host del relay CraftIP",
     "CraftIP relay port": "Porta del relay CraftIP",
-    "CraftIP addresses use .t.crafty.net.":
-        "Gli indirizzi CraftIP usano .t.crafty.net.",
+    "CraftIP addresses use .t.craftip.net.":
+        "Gli indirizzi CraftIP usano .t.craftip.net.",
+    "The public relay is preconfigured. A custom relay needs wildcard DNS "
+    "for *.t.craftip.net pointing to it.":
+        "Il relay pubblico è già configurato. Un relay personalizzato richiede un DNS "
+        "wildcard per *.t.craftip.net che punti a esso.",
     "A public .t.crafty.net address needs an external relay with wildcard DNS.":
         "Un indirizzo pubblico .t.crafty.net richiede un relay esterno con DNS wildcard.",
     "The address is generated immediately and stays the same until the key is reset.":
@@ -573,9 +580,19 @@ translations = {
     "Added to the server": "Aggiunto al server",
     "Installed files": "File installati",
     "No files installed.": "Nessun file installato.",
+    "Installed on this server": "Installati su questo server",
+    "View all installed": "Vedi tutti gli installati",
+    "None yet.": "Ancora nessuno.",
+    "Queued: {name}": "In attesa: {name}",
+    "Queued: {name} will be installed when the server stops or restarts":
+        "In attesa: {name} sarà installato quando il server si ferma o si riavvia",
+    "This server loads plugins, not mods. Use the Plugins section.":
+        "Questo server carica plugin, non mod. Usa la sezione Plugin.",
     "Queued for removal: {name}": "In attesa di rimozione: {name}",
     "Removed when the server restarts or stops.":
         "Rimosso quando il server si riavvia o si ferma.",
+    "Access denied. Stop the server and try again":
+        "Accesso negato. Ferma il server e riprova",
     # Play Hosting-style grouped server settings
     "MOB": "MOB",
     "TICK": "TICK",
@@ -587,6 +604,8 @@ translations = {
     "SERVER SETTINGS": "IMPOSTAZIONI SERVER",
     "These settings edit server.properties. Open Configuration for every fork file.":
         "Queste impostazioni modificano server.properties. Apri Configurazione per tutti i file del fork.",
+    "Only the essentials are here. Advanced keys stay in Configuration.":
+        "Qui ci sono solo le impostazioni essenziali. Le altre chiavi restano in Configurazione.",
     "Changes apply at the next start.": "Le modifiche si applicano al prossimo avvio.",
     "Managed by Crafty while player tracking is on.":
         "Gestito da Crafty quando il tracciamento giocatori è attivo.",

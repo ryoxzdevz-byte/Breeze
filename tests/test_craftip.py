@@ -37,9 +37,9 @@ VECTOR_KEY = bytes([
 def test_identity_vector_and_challenge_signature():
     key = PrivateKey(VECTOR_KEY)
     assert len(str(key)) == 166
-    assert key.hostname() == "3grfiewn7rkrpizi11dm.t.crafty.net"
-    assert key.public_key.hostname() == "3grfiewn7rkrpizi11dm.t.crafty.net"
-    assert key.hostname(".t.craftip.net").endswith(".t.craftip.net")  # legacy still works
+    assert key.hostname() == "3grfiewn7rkrpizi11dm.t.craftip.net"
+    assert key.public_key.hostname() == "3grfiewn7rkrpizi11dm.t.craftip.net"
+    assert key.hostname(".t.crafty.net").endswith(".t.crafty.net")  # old default still works
 
     key = PrivateKey.generate()
     challenge = create_challenge()
@@ -50,7 +50,7 @@ def test_identity_vector_and_challenge_signature():
 
 
 def test_control_and_data_framing_roundtrip():
-    hello = ProxyHello(hostname="abc.t.crafty.net", public_key=b"\x01" * 32)
+    hello = ProxyHello(hostname="abc.t.craftip.net", public_key=b"\x01" * 32)
     decoded = decode_packet(bytearray(encode_packet(hello)))
     assert decoded == hello
 
@@ -71,7 +71,7 @@ def test_server_config_address_and_key_are_immediate(app, monkeypatch, tmp_path)
     server = make_registered(app)
 
     config = craftip.configure_server(
-        server, enabled=True, relay_host="127.0.0.1", relay_port=25576,
+        server, enabled=True, relay_host="relay.example.test", relay_port=12345,
         suffix=".test", bandwidth_kbps=128,
     )
     assert config.enabled is True
@@ -85,23 +85,37 @@ def test_server_config_address_and_key_are_immediate(app, monkeypatch, tmp_path)
     assert sm.prefs.get(server.id, craftip.manager.PREF_BANDWIDTH) == 128
 
 
-def test_suffix_default_is_crafty_net_and_legacy_default_is_migrated(  # noqa: F811
+def test_public_relay_defaults_and_stale_local_defaults_are_migrated(  # noqa: F811
         app, monkeypatch, tmp_path):
     _isolated_settings(monkeypatch, tmp_path)
-    assert user_settings.CRAFTIP_DEFAULT_SUFFIX == ".t.crafty.net"
-    assert craftip.global_config().suffix == ".t.crafty.net"
+    assert user_settings.CRAFTIP_DEFAULT_SUFFIX == ".t.craftip.net"
+    assert user_settings.CRAFTIP_DEFAULT_RELAY_HOST == "craftip.net"
+    assert user_settings.CRAFTIP_DEFAULT_RELAY_PORT == 25565
+    config = craftip.global_config()
+    assert (config.suffix, config.relay_host, config.relay_port) == (
+        ".t.craftip.net", "craftip.net", 25565)
 
-    # Old installs saved the old default explicitly: migrate it to crafty.net.
+    # Installs that saved the old local/default values are moved to the public
+    # relay, which is the only one with wildcard DNS out of the box.
     settings = user_settings.UserSettings()
-    settings.update_settings(craftip_suffix=".t.craftip.net")
-    assert craftip.global_config().suffix == ".t.crafty.net"
+    settings.update_settings(craftip_suffix=".t.crafty.net",
+                             craftip_relay_host="127.0.0.1", craftip_relay_port=25576)
+    config = craftip.global_config()
+    assert (config.suffix, config.relay_host, config.relay_port) == (
+        ".t.craftip.net", "craftip.net", 25565)
 
     server = make_registered(app)
-    craftip.configure_server(server, suffix=".t.craftip.net")
-    assert craftip.server_config(server).suffix == ".t.crafty.net"
-    # A genuinely custom suffix is still preserved.
-    craftip.configure_server(server, suffix=".example.test")
-    assert craftip.server_config(server).suffix == ".example.test"
+    craftip.configure_server(server, suffix=".t.crafty.net",
+                             relay_host="127.0.0.1", relay_port=25576)
+    config = craftip.server_config(server)
+    assert (config.suffix, config.relay_host, config.relay_port) == (
+        ".t.craftip.net", "craftip.net", 25565)
+    # Genuinely custom values are still preserved.
+    craftip.configure_server(server, suffix=".example.test",
+                             relay_host="relay.example.test", relay_port=12345)
+    config = craftip.server_config(server)
+    assert (config.suffix, config.relay_host, config.relay_port) == (
+        ".example.test", "relay.example.test", 12345)
 
 
 def test_info_reports_whether_the_server_is_online(app, monkeypatch, tmp_path):  # noqa: F811
@@ -110,7 +124,7 @@ def test_info_reports_whether_the_server_is_online(app, monkeypatch, tmp_path): 
     craftip.configure_server(server, enabled=True)
     craftip.ensure_address(server)
 
-    assert craftip.info(server)["address"].endswith(".t.crafty.net")
+    assert craftip.info(server)["address"].endswith(".t.craftip.net")
     assert craftip.info(server)["server_online"] is False
     for state in (ServerState.STARTING, ServerState.RUNNING, ServerState.STOPPING):
         server._state = state  # pylint: disable=protected-access

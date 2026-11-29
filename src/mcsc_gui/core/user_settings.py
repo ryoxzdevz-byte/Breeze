@@ -40,16 +40,18 @@ DEFAULT_BACKUP_RETENTION = 5
 # Closing the window keeps the app (and its servers) running in the tray
 DEFAULT_CLOSE_TO_TRAY = True
 
-# CraftIP defaults. The relay is local by default so the feature works out of
-# the box for testing; set the host to a public relay to use *.t.crafty.net.
-# The "craftip_suffix" setting key is kept for compatibility: the old default
-# is migrated to crafty.net on read, while a genuinely custom suffix is kept.
-CRAFTIP_DEFAULT_RELAY_HOST = "127.0.0.1"
-CRAFTIP_DEFAULT_RELAY_PORT = 25576
-LEGACY_CRAFTIP_SUFFIX = ".t.craftip.net"
-CRAFTIP_DEFAULT_SUFFIX = ".t.crafty.net"
+# CraftIP defaults. The public relay is used out of the box: the wildcard DNS
+# for *.t.craftip.net points to it on port 25565. The "craftip_*" setting keys
+# are kept for compatibility, but the old local-only defaults are migrated on
+# read; a genuinely custom host/port/suffix is preserved.
+CRAFTIP_DEFAULT_RELAY_HOST = "craftip.net"
+CRAFTIP_DEFAULT_RELAY_PORT = 25565
+LEGACY_CRAFTIP_RELAY_HOST = "127.0.0.1"
+LEGACY_CRAFTIP_RELAY_PORT = 25576
+LEGACY_CRAFTIP_SUFFIX = ".t.crafty.net"
+CRAFTIP_DEFAULT_SUFFIX = ".t.craftip.net"
 CRAFTIP_DEFAULT_BANDWIDTH_KBPS = 0  # 0 = unlimited
-CRAFTIP_DEFAULT_LOCAL_RELAY = True
+CRAFTIP_DEFAULT_LOCAL_RELAY = False
 
 
 def _to_bool(value) -> bool:

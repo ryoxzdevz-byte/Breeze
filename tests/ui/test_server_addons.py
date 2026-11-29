@@ -254,3 +254,64 @@ def test_installed_page_lists_both_kinds_and_queues_uninstall(qtbot, monkeypatch
     finally:
         page.dispose()
         events.close()
+
+
+def test_browse_page_surfaces_installed_and_deferred_files(qtbot, make_server, monkeypatch):
+    """Mods/Plugins pages show what is already installed and what is queued."""
+    _direct_run_blocking(monkeypatch)
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
+    server = make_server()
+    plugins = server.server_dir / "plugins"
+    plugins.mkdir(parents=True, exist_ok=True)
+    (plugins / "existing.jar").write_bytes(b"jar")
+    queued = plugins / "queued.jar"
+    queued.with_name(queued.name + modrinth.INSTALL_PENDING_SUFFIX).write_text("{}",
+                                                                               encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerPluginsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        texts = [item.text() for item in page.findChildren(QLabel)]
+        assert "Installed on this server" in texts
+        assert "View all installed" in [b.text() for b in page.findChildren(QPushButton)]
+        assert any("existing.jar" in text for text in texts)
+        assert "Queued: queued.jar" in texts
+        assert "None yet." not in texts
+
+        # Adding while a server runs reports the deferred state, not WinError 5.
+        version = modrinth.AddonVersion(
+            "v1", "New 1.0", "1.0", "1.21.4", "paper", "new.jar", "https://cdn.test/new.jar")
+        result = modrinth.AddonResult("new", "New", "New plugin", kind="plugin",
+                                      compatible_versions=(version,))
+
+        def fake_install(_server, _version):
+            (plugins / "new.jar").with_name(
+                "new.jar" + modrinth.INSTALL_PENDING_SUFFIX).write_text(
+                    "{}", encoding="utf-8")
+            return plugins / "new.jar"
+
+        monkeypatch.setattr(modrinth, "install", fake_install)
+        page._show_results([result])  # pylint: disable=protected-access
+        page.rows["new"].add_button.click()
+        assert page.status.text() == (
+            "Queued: new.jar will be installed when the server stops or restarts")
+        assert "Queued: new.jar" in [item.text() for item in page.findChildren(QLabel)]
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_mods_page_explains_that_a_plugin_server_cannot_load_mods(
+        qtbot, make_server, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
+    server = make_server()  # Paper: plugins only
+    events = ServerEvents(track_registry=False)
+    page = ServerModsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        assert page.status.text() == (
+            "This server loads plugins, not mods. Use the Plugins section.")
+    finally:
+        page.dispose()
+        events.close()

@@ -223,3 +223,72 @@ def test_reinstalling_cancels_a_queued_uninstall(monkeypatch, tmp_path):
     assert path.read_bytes() == content
     assert [item.file_name for item in modrinth.installed(server)] == ["addon.jar"]
 
+
+def _fake_download(content: bytes):
+    def fake_download(_url, destination, *, timeout):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+        return destination
+    return fake_download
+
+
+def _addon(content: bytes) -> modrinth.AddonVersion:
+    return modrinth.AddonVersion(
+        id="v1", name="Addon", version_number="1.0", game_version="1.21.4",
+        loader="paper", file_name="addon.jar", download_url="https://cdn.test/addon.jar",
+        sha512=hashlib.sha512(content).hexdigest(),
+    )
+
+
+def test_running_install_is_verified_then_applied_on_flush(monkeypatch, tmp_path):
+    """A running server gets a staged, hash-checked file, not a WinError dialog."""
+    content = b"verified plugin"
+    server = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.PAPER),
+                             server_dir=tmp_path, is_active=True)
+    monkeypatch.setattr(modrinth, "download_file", _fake_download(content))
+
+    outcome = modrinth.install_addon(server, _addon(content))
+    target = tmp_path / "plugins" / "addon.jar"
+    stage = target.with_name(target.name + modrinth.STAGE_SUFFIX)
+    marker = target.with_name(target.name + modrinth.INSTALL_PENDING_SUFFIX)
+    assert outcome == modrinth.InstallOutcome(target, deferred=True)
+    assert not target.exists()  # nothing is copied over a running jar
+    assert stage.read_bytes() == content  # downloaded and verified immediately
+    assert marker.is_file()
+    assert modrinth.is_install_pending(target)
+    assert modrinth.pending_installs(server) == [target]
+    assert modrinth.installed(server) == []
+
+    server.is_active = False
+    assert modrinth.flush_installs(server) == [target]
+    assert target.read_bytes() == content
+    assert not stage.exists() and not marker.exists()
+    assert [item.file_name for item in modrinth.installed(server)] == ["addon.jar"]
+    assert modrinth.flush_installs(server) == []
+
+
+def test_locked_jar_is_deferred_instead_of_raising_permission_error(monkeypatch, tmp_path):
+    content = b"new plugin jar"
+    server = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.PAPER),
+                             server_dir=tmp_path, is_active=False)
+    target = tmp_path / "plugins" / "addon.jar"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"old plugin jar")
+    monkeypatch.setattr(modrinth, "download_file", _fake_download(content))
+    real_replace = modrinth.os.replace
+
+    def locked_replace(source, destination):
+        if destination == target:
+            raise PermissionError(13, "Access is denied")  # errno.EACCES
+        return real_replace(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(modrinth.os, "replace", locked_replace)
+        outcome = modrinth.install_addon(server, _addon(content))
+
+    assert outcome.deferred
+    assert target.read_bytes() == b"old plugin jar"  # untouched while locked
+    assert modrinth.pending_installs(server) == [target]
+    assert modrinth.flush_installs(server) == [target]
+    assert target.read_bytes() == content
+
