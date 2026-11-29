@@ -32,7 +32,8 @@ class CoreIsolationTests(unittest.TestCase):
         code = (
             "import sys\n"
             "import mcsc_gui.core.server_manager, mcsc_gui.core.migration\n"
-            "import mcsc_gui.core.notifier, mcsc_gui.core.async_bridge\n"
+            "import mcsc_gui.core.config_autofix, mcsc_gui.core.notifier\n"
+            "import mcsc_gui.core.async_bridge\n"
             "import mcsc_gui.core.user_settings, mcsc_gui.core.logger\n"
             "bad = sorted({m.split('.')[0] for m in sys.modules} & {'nicegui', 'PySide6', 'webview'})\n"
             "print(','.join(bad))\n"

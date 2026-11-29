@@ -393,6 +393,9 @@ class ServerGuidedConfigPage(ServerPage):
     # ----------------------------------------------------------------- saving
 
     def _control_value(self, control: QWidget, option: cs.GuidedOption) -> Any:
+        if not cs.is_editable_scalar(option.value):
+            # Defensive: a complex value must never be flattened into text.
+            return option.value
         if isinstance(control, ToggleSwitch):
             return control.isChecked()
         if isinstance(control, QComboBox):

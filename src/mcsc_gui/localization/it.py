@@ -14,6 +14,8 @@ translations = {
     "All logs, newest first.": "Tutti i log, dal più recente.",
     "FILES": "FILE",
     "Refresh": "Aggiorna",
+    "Latest": "Più recente",
+    "Jump to the newest log": "Vai al log più recente",
     "No logs available.": "Nessun log disponibile.",
     "Start a server to create a Minecraft log.": "Avvia un server per creare un log di Minecraft.",
     "Start the server to create a log.": "Avvia il server per creare un log.",
@@ -790,4 +792,25 @@ translations = {
     "When it is offline, type the IP in the field above.":
         "Mentre il server è online, ban-ip usa l'IP attuale del giocatore. "
         "Quando è spento, inserisci l'IP nel campo qui sopra.",
+    # Pre-start config auto-fixer
+    "Repair server configs automatically": "Ripara automaticamente le config dei server",
+    "Fix broken values before start (with a backup), for example YAML lists "
+    "saved as text that make Paper and Purpur crash.":
+        "Correggi i valori danneggiati prima dell'avvio (con un backup), ad esempio "
+        "le liste YAML salvate come testo che fanno crashare Paper e Purpur.",
+    "Crafty could not check the server config: {error}":
+        "Crafty non è riuscito a controllare la configurazione del server: {error}",
+    "Crafty fixed config issues in {name} before start: {count} fixed, "
+    "{failed} could not be fixed. Backups were saved next to the edited files.":
+        "Crafty ha corretto problemi di configurazione in {name} prima dell'avvio: "
+        "{count} corretti, {failed} non correggibili. I backup sono stati salvati "
+        "accanto ai file modificati.",
+    "Crafty fixed config issues in {name} before start: {count} fixed. "
+    "Backups were saved next to the edited files.":
+        "Crafty ha corretto problemi di configurazione in {name} prima dell'avvio: "
+        "{count} corretti. I backup sono stati salvati accanto ai file modificati.",
+    "Crafty found config issues it could not fix in {name}: {count} skipped. "
+    "See the app log.":
+        "Crafty ha trovato problemi di configurazione non correggibili in {name}: "
+        "{count} ignorati. Controlla il log dell'app.",
 }

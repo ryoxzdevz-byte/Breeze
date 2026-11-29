@@ -2,6 +2,32 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.5.2",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Server auto-fix and config/add-on fixes",
+        "it": "Auto-fix del server e correzioni su config e addon"
+      },
+      "highlights": {
+        "en": [
+          "Crafty repairs known-bad config values before start: YAML lists saved as text no longer crash Paper and Purpur, and each edited file gets a backup first",
+          "The guided config editor no longer turns YAML lists into strings when saving; switches and dropdowns in the raw editor stay visible after filtering",
+          "Automatic config repair can be turned off in App Settings",
+          "The Logs page puts a server's latest.log first and has a Latest button to jump back to it",
+          "Adding a mod or plugin no longer scrolls the page to the bottom, and the added card disappears from the browse list",
+          "Installed add-ons found through search now show a Delete button that queues removal for the next restart"
+        ],
+        "it": [
+          "Crafty corregge i valori di configurazione danneggiati prima dell'avvio: le liste YAML salvate come testo non fanno più crashare Paper e Purpur, e ogni file modificato viene prima backuppato",
+          "L'editor configurazioni guidato non trasforma più le liste YAML in stringhe durante il salvataggio; interruttori e menu a tendina dell'editor grezzo restano visibili dopo la ricerca",
+          "La correzione automatica della configurazione si può disattivare dalle Impostazioni app",
+          "La pagina Log mette per prima la latest.log del server e ha un pulsante Più recente per tornarci",
+          "Aggiungere una mod o un plugin non porta più in fondo alla pagina e la scheda aggiunta sparisce dall'elenco",
+          "Gli addon installati trovati con la ricerca ora mostrano un pulsante Elimina che accoda la rimozione al prossimo riavvio"
+        ]
+      }
+    },
+    {
       "version": "3.5.1",
       "date": "2026-11-29",
       "title": {

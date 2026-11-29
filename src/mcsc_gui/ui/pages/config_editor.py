@@ -47,6 +47,7 @@ class ConfigEditorPage(QWidget):
         self.properties = PurePosixPath(filename).suffix.lower() == ".properties"
         self._dirty = False
         self._loaded = False
+        self._updating = False
         self._load_error: str | None = None
         self.model = QStandardItemModel(self)
         s = TOKENS.spacing
@@ -99,7 +100,9 @@ class ConfigEditorPage(QWidget):
         self.proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.proxy.setFilterKeyColumn(-1)
         self.search.textChanged.connect(self.proxy.setFilterFixedString)
-        self.search.textChanged.connect(lambda: self._sync_value_widgets())
+        # Filtering removes rows (and Qt deletes their index widgets); rebuild
+        # them instead of trying to sync controls that no longer exist.
+        self.search.textChanged.connect(lambda: self._refresh_value_widgets())
 
         self._content = QStackedLayout()
         loading = QWidget()
@@ -208,7 +211,11 @@ class ConfigEditorPage(QWidget):
             yield from self._value_indexes(self.proxy.index(row, 0, root))
 
     def _install_value_widgets(self) -> None:
-        """Put one real control in every boolean/enum cell, nested ones included."""
+        """Put one real control in every boolean/enum cell, nested ones included.
+
+        Idempotent on purpose: proxy filtering deletes ``setIndexWidget``
+        controls, so the same cell can need a fresh switch after a search.
+        """
         if self.view is None:
             return
         for proxy_index in self._value_indexes():
@@ -218,7 +225,16 @@ class ConfigEditorPage(QWidget):
                 continue
             key_item = self.model.itemFromIndex(source_index.siblingAtColumn(0))
             key = key_item.data(cm.KEY_ROLE) if key_item is not None else ""
-            if value_item.data(cm.TYPE_ROLE) == cm.BOOL:
+            is_bool = value_item.data(cm.TYPE_ROLE) == cm.BOOL
+            choices = () if is_bool else cm.choices_for(key)
+            existing = self.view.indexWidget(proxy_index)
+            if is_bool and isinstance(existing, ToggleSwitch):
+                continue
+            if choices and isinstance(existing, QComboBox):
+                continue
+            if existing is not None:
+                self.view.setIndexWidget(proxy_index, None)
+            if is_bool:
                 control = ToggleSwitch()
                 control.setAccessibleName(str(key))
                 control.setToolTip(value_item.toolTip())
@@ -227,7 +243,6 @@ class ConfigEditorPage(QWidget):
                     lambda checked, target=value_item: self._on_switch_changed(target, checked))
                 self.view.setIndexWidget(proxy_index, control)
                 continue
-            choices = cm.choices_for(key)
             if choices:
                 control_combo = QComboBox()
                 control_combo.setAccessibleName(str(key))
@@ -243,6 +258,11 @@ class ConfigEditorPage(QWidget):
                     lambda current, target=value_item, combo=control_combo:
                     self._on_combo_changed(target, combo, current))
                 self.view.setIndexWidget(proxy_index, control_combo)
+
+    def _refresh_value_widgets(self) -> None:
+        """Rebuild widgets for rows that filtering brought back, then sync them."""
+        self._install_value_widgets()
+        self._sync_value_widgets()
 
     def _sync_value_widgets(self) -> None:
         """Reflect model edits (also made directly in tests) in the embedded controls."""
@@ -277,14 +297,18 @@ class ConfigEditorPage(QWidget):
         item.setText(str(value if value is not None else combo.itemText(index)))
 
     def _on_item_changed(self, item: QStandardItem) -> None:
-        self.model.blockSignals(True)  # the changes below must not re-trigger this slot
+        if self._updating:
+            return
+        self._updating = True
         try:
             if item.data(cm.TYPE_ROLE) == cm.BOOL:
                 item.setText("")  # the switch is the only boolean control shown
             cm.mark_dirty(item)
         finally:
-            self.model.blockSignals(False)
-        self._sync_value_widgets()
+            self._updating = False
+        # Let dataChanged reach the proxy, then repair any widget that a filter
+        # removed and refresh all surviving controls from the model.
+        self._refresh_value_widgets()
         if self.view is not None:
             self.view.viewport().update()
         self._set_dirty(True)

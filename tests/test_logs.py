@@ -40,6 +40,31 @@ def test_list_log_files_is_newest_first_and_reads_rotated_logs(tmp_path):
     assert files[2].read_lines() == ["gz line"]
 
 
+def test_latest_log_is_listed_before_newer_app_and_rotated_files(tmp_path):
+    """A live server log wins the top slot even if another file was touched later."""
+    app_dir = tmp_path / "app-logs"
+    app_dir.mkdir()
+    app = app_dir / "logs_today.log"
+    app.write_text("app\n", encoding="utf-8")
+    os.utime(app, (5000, 5000))
+
+    server_dir = tmp_path / "server"
+    (server_dir / "logs").mkdir(parents=True)
+    latest = server_dir / "logs" / "latest.log"
+    latest.write_text("live\n", encoding="utf-8")
+    rotated = server_dir / "logs" / "2026-11-28-1.log.gz"
+    with gzip.open(rotated, "wt", encoding="utf-8") as handle:
+        handle.write("old\n")
+    os.utime(latest, (3000, 3000))
+    os.utime(rotated, (4000, 4000))
+    server = SimpleNamespace(server_dir=server_dir,
+                             config=SimpleNamespace(name="Alpha"))
+
+    assert [item.name for item in logs.list_log_files([server], log_dir=app_dir)] == [
+        "latest.log", "logs_today.log", "2026-11-28-1.log.gz",
+    ]
+
+
 def test_list_log_files_accepts_an_empty_missing_directory(tmp_path):
     assert logs.list_log_files([], log_dir=tmp_path / "missing") == []
 

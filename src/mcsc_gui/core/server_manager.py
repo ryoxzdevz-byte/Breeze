@@ -64,7 +64,7 @@ from mcsc import (
 )
 
 from mcsc_gui.config import settings as mcssettings
-from mcsc_gui.core import players, stats_history
+from mcsc_gui.core import config_autofix, players, stats_history
 from mcsc_gui.core.notifier import get_notifier, notify_warning
 from mcsc_gui.core.os_utils import local_ip_address
 from mcsc_gui.core.server_prefs import ServerPrefs
@@ -690,6 +690,9 @@ async def start_server(server: MinecraftServer) -> None:
     if operation is not None:
         notify_error(ServerBusyError(f"Server {server.name!r} is busy ({operation} in progress)"))
         return
+    # Repair known-bad config values before the backup/query/start steps. The
+    # fixer is best-effort: it never raises and never blocks a startable server.
+    await config_autofix.autofix_before_start(server)
     if not server.is_active and not is_busy(server) \
             and effective_backup_policy(server) == "on_start":
         await auto_backup(server)

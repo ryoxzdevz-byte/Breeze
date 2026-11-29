@@ -124,6 +124,9 @@ def test_app_settings_include_backup_settings(qtbot, host):
     values = dialog.values()
     assert values["auto_backup"] == "on_start"
     assert values["backup_retention"] == 0
+    assert values["auto_config_fix"] is True
+    dialog.auto_config_fix.setChecked(False)
+    assert dialog.values()["auto_config_fix"] is False
     assert dialog.backup_retention.text() == "Unlimited"
 
 

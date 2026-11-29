@@ -1,5 +1,6 @@
 """Guided config: one grouped page, all editable keys, real RCON/redstone saves."""
 
+import yaml
 from PySide6.QtWidgets import QComboBox, QLabel
 
 from mcsc_gui.ui import config_sections as cs
@@ -15,6 +16,8 @@ def test_classification_and_flatten_are_path_aware():
                        ("misc", "redstone-implementation")) == "REDSTONE"
     assert cs.classify("config/purpur-global.yml", ("anticheat", "enabled")) == "ANTICHEAT"
     assert list(cs.flatten({"a": {"b": 1}, "c": True})) == [(("a", "b"), 1), (("c",), True)]
+    assert list(cs.flatten({"list": [], "map": {"x": 1}, "none": None})) == [
+        (("map", "x"), 1)]  # complex values are never shown as text
 
 
 def test_guided_editor_saves_every_file_and_emits_config_changed(
@@ -65,6 +68,50 @@ def test_guided_editor_saves_every_file_and_emits_config_changed(
         assert "redstone-implementation: VANILLA" in world_file.read_text(encoding="utf-8")
         assert changes == [server.id]
         assert page.can_leave() is True
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_guided_save_never_turns_yaml_lists_into_strings(qtbot, bridge, make_server):
+    """Stringifying registry-key lists is what crashes Paper/Purpur on start."""
+    server = make_server()
+    path = server.config_file_path("config/paper-global.yml")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    original = {
+        "anticheat": {"obfuscation": {"items": {"all-models": {
+            "dont-obfuscate": ["minecraft:lodestone_tracker"],
+        }}}},
+        "unsupported-settings": {"oversized-item-component-sanitizer": {
+            "dont-sanitize": [],
+        }},
+        "misc": {"chat-threads": {"chat-executor-core-size": -1}},
+    }
+    path.write_text(yaml.safe_dump(original, sort_keys=False), encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerGuidedConfigPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        qtbot.waitUntil(lambda: page._loaded, timeout=5000)
+        offered = {option.dotted for option in page.options}
+        assert "anticheat.obfuscation.items.all-models.dont-obfuscate" not in offered
+        assert "unsupported-settings.oversized-item-component-sanitizer.dont-sanitize" \
+            not in offered
+
+        option = next(o for o in page.options
+                      if o.filename == "config/paper-global.yml"
+                      and o.key == "chat-executor-core-size")
+        page._toggle_section(option.section)
+        page.controls[(option.filename, option.path)].setText("2")
+        page.save()
+        qtbot.waitUntil(lambda: "Settings saved" in page.status.text(), timeout=5000)
+
+        saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert saved["anticheat"]["obfuscation"]["items"]["all-models"][
+            "dont-obfuscate"] == ["minecraft:lodestone_tracker"]
+        assert saved["unsupported-settings"]["oversized-item-component-sanitizer"][
+            "dont-sanitize"] == []
+        assert saved["misc"]["chat-threads"]["chat-executor-core-size"] == 2
     finally:
         page.dispose()
         events.close()

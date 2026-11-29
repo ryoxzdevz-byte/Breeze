@@ -31,6 +31,7 @@ from mcsc_gui.core.user_settings import (
     CRAFTIP_DEFAULT_RELAY_PORT,
     DEFAULT_CLOSE_TO_TRAY,
     DEFAULT_AUTO_BACKUP,
+    DEFAULT_AUTO_CONFIG_FIX,
     DEFAULT_BACKUP_RETENTION,
     DEFAULT_NATIVE_TITLE_BAR,
     UserSettings,
@@ -135,6 +136,14 @@ class AppSettingsDialog(OverlayDialog):
         backups.addWidget(Field(_("Automatic backups to keep"), self.backup_retention), 1)
         self.body.addLayout(backups)
 
+        self.auto_config_fix = QCheckBox(_("Repair server configs automatically"))
+        self.auto_config_fix.setChecked(bool(current.get(
+            "auto_config_fix", DEFAULT_AUTO_CONFIG_FIX)))
+        self.auto_config_fix.setToolTip(_(
+            "Fix broken values before start (with a backup), for example YAML lists "
+            "saved as text that make Paper and Purpur crash."))
+        self.body.addWidget(self.auto_config_fix)
+
         # CraftIP defaults used by new servers and by the optional local relay
         self.craftip_local_relay = QCheckBox(_("Run a local CraftIP relay"))
         self.craftip_local_relay.setChecked(bool(current.get(
@@ -228,6 +237,7 @@ class AppSettingsDialog(OverlayDialog):
             "native_title_bar": self.native_title_bar.isChecked(),
             "auto_backup": self.auto_backup.currentData(),
             "backup_retention": self.backup_retention.value(),
+            "auto_config_fix": self.auto_config_fix.isChecked(),
             "craftip_relay_host": self.craftip_relay_host.text().strip()
                                   or CRAFTIP_DEFAULT_RELAY_HOST,
             "craftip_relay_port": self.craftip_relay_port.value(),

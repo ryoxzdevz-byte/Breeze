@@ -16,6 +16,7 @@ USER_SETTINGS_PATH = os.path.join(user_data_dir("mcsc"), "config", "user_setting
 # shortcut_prompt_shown: the "add a desktop shortcut?" popup was already shown once
 # auto_backup: app-wide automatic backup policy (see AUTO_BACKUP_POLICIES)
 # backup_retention: automatic backups kept per server (0 = unlimited)
+# auto_config_fix: repair known-bad config values before a server starts
 # last_seen_version: the last version whose "What's New" notes were shown
 # start_with_os: start the app (in the tray) at login; see mcsc_gui.core.autostart
 # close_to_tray: closing the window hides it in the system tray instead of quitting
@@ -24,6 +25,7 @@ USER_SETTINGS_PATH = os.path.join(user_data_dir("mcsc"), "config", "user_setting
 # craftip_*: CraftIP relay defaults and bandwidth limit (per-server values can override)
 KNOWN_SETTINGS = [
     "language", "native_title_bar", "shortcut_prompt_shown", "auto_backup", "backup_retention",
+    "auto_config_fix",
     "last_seen_version", "start_with_os", "close_to_tray", "tray_hint_shown",
     "auto_update_attempted", "craftip_relay_host", "craftip_relay_port", "craftip_suffix",
     "craftip_bandwidth_kbps", "craftip_local_relay",
@@ -36,6 +38,7 @@ DEFAULT_NATIVE_TITLE_BAR = True
 AUTO_BACKUP_POLICIES = ("never", "on_start", "on_stop")
 DEFAULT_AUTO_BACKUP = "never"
 DEFAULT_BACKUP_RETENTION = 5
+DEFAULT_AUTO_CONFIG_FIX = True
 
 # Closing the window keeps the app (and its servers) running in the tray
 DEFAULT_CLOSE_TO_TRAY = True
@@ -103,6 +106,7 @@ TYPES_CONVERTION = {
     "shortcut_prompt_shown": _to_bool,
     "auto_backup": _to_policy,
     "backup_retention": _to_retention,
+    "auto_config_fix": _to_bool,
     "last_seen_version": str,
     "start_with_os": _to_bool,
     "close_to_tray": _to_bool,

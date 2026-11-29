@@ -82,6 +82,9 @@ class LogsPage(QWidget):
         self.refresh_button = button(_("Refresh"), "restart")
         self.refresh_button.clicked.connect(self.refresh)
         toolbar.addWidget(self.refresh_button)
+        self.latest_button = button(_("Latest"), tooltip=_("Jump to the newest log"))
+        self.latest_button.clicked.connect(self._show_latest)
+        toolbar.addWidget(self.latest_button)
         self.folder_button = button(_("Open folder"), "folder")
         self.folder_button.clicked.connect(self._open_folder)
         toolbar.addWidget(self.folder_button)
@@ -146,6 +149,7 @@ class LogsPage(QWidget):
 
         self.count_label.setText(_("{count} files", count=len(self.files)))
         self.folder_button.setEnabled(bool(self.files))
+        self.latest_button.setEnabled(bool(self.files))
         if not self.files:
             self.selection_label.setText("")
             self.viewer.set_lines([_("No logs available.")])
@@ -174,6 +178,11 @@ class LogsPage(QWidget):
             self.rows[item.path] = row
             self.cards[item.path] = card
         self._select(self.files[0])
+
+    def _show_latest(self) -> None:
+        """Go back to the first file (a live ``latest.log`` when present)."""
+        if self.files:
+            self._select(self.files[0])
 
     def _select(self, item: logs.LogFile) -> None:
         self.selected = item

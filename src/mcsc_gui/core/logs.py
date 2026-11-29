@@ -1,6 +1,7 @@
 """Find and read the log files kept by Crafty and by each Minecraft server.
 
-Files are returned newest first (by modification time). :meth:`LogFile.read_lines`
+Files are returned newest first (by modification time), with a server's
+``latest.log`` always ahead of rotated/app logs. :meth:`LogFile.read_lines`
 also returns the newest line first, so both the list and the viewer follow the
 same order.
 """
@@ -70,8 +71,11 @@ def _sort_files(files: Iterable[LogFile]) -> list[LogFile]:
     unique: dict[str, LogFile] = {}
     for item in files:
         unique[str(item.path).lower()] = item
-    return sorted(unique.values(), key=lambda f: (f.modified, str(f.path).lower()),
-                  reverse=True)
+    # A live "latest.log" is the file users want first, even when an app log or
+    # another server was touched more recently. Within a group use mtime.
+    return sorted(unique.values(), key=lambda f: (
+        f.path.name.casefold() == "latest.log", f.modified, str(f.path).lower()),
+        reverse=True)
 
 
 def _server_files(server) -> list[LogFile]:
@@ -83,7 +87,7 @@ def _server_files(server) -> list[LogFile]:
 
 
 def list_server_log_files(server) -> list[LogFile]:
-    """Only one server's log files (``logs/`` and crash reports), newest first."""
+    """Only one server's log files (``logs/`` and crash reports), latest first."""
     return _sort_files(_server_files(server))
 
 

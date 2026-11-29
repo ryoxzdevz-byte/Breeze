@@ -149,17 +149,27 @@ def classify(filename: str, path: tuple[str, ...]) -> str:
     return "GENERAL"
 
 
+def is_editable_scalar(value: Any) -> bool:
+    """Only values with a lossless single-line control belong in the editor."""
+    return isinstance(value, (bool, int, float, str))
+
+
 def flatten(data: Any, prefix: tuple[str, ...] = (), *, properties: bool = False):
-    """Yield ``(path, typed_value)`` for every scalar in nested config data."""
+    """Yield ``(path, typed_value)`` for every editable scalar in nested data.
+
+    Lists and dicts are deliberately skipped: showing ``str(a_list)`` in a text
+    box and saving it back turns YAML sequences into strings, which makes Paper
+    and Purpur fail to deserialize registry-key sets on the next start.
+    """
     if not isinstance(data, dict):
         return
     for key, value in data.items():
         path = prefix + (str(key),)
-        if properties and isinstance(value, str):
-            value = infer_property(value)
         if isinstance(value, dict):
             yield from flatten(value, path, properties=properties)
-        else:
+        elif is_editable_scalar(value):
+            if properties and isinstance(value, str):
+                value = infer_property(value)
             yield path, value
 
 

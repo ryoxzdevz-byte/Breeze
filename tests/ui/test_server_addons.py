@@ -243,8 +243,8 @@ def test_installed_addons_are_hidden_until_searched(qtbot, make_server, monkeypa
         assert list(page.rows) == ["ess"]
         card = page.rows["ess"]
         assert card.installed is True
-        assert card.add_button.text() == "Installed"
-        assert not card.add_button.isEnabled()
+        assert card.add_button.text() == "Delete"
+        assert card.add_button.objectName() == "DeleteAddonButton"
         assert page.status.text() == "Search results for Essentials"
     finally:
         page.dispose()
@@ -279,6 +279,77 @@ def test_plugins_page_add_falls_back_to_versions(qtbot, make_server, monkeypatch
         assert version_calls == [
             (("essentials", ServerType.PAPER, "1.21.4"), {"kind": "plugin"})]
         assert install_calls == [((server, version), {})]
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_add_removes_only_the_clicked_card_and_moves_focus_out_of_the_list(
+        qtbot, make_server, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    version = modrinth.AddonVersion(
+        "v1", "Plugin 1.0", "1.0", "1.21.4", "paper", "plugin.jar",
+        "https://cdn.test/plugin.jar")
+    first = modrinth.AddonResult(
+        "first", "First", "One", kind="plugin", compatible_versions=(version,))
+    second = modrinth.AddonResult(
+        "second", "Second", "Two", kind="plugin", compatible_versions=(version,))
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [first, second])
+    monkeypatch.setattr(modrinth, "versions", lambda *a, **kw: [version])
+    monkeypatch.setattr(modrinth, "install", lambda *a, **kw: a[1])
+
+    server = make_server()
+    events = ServerEvents(track_registry=False)
+    page = ServerPluginsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        page.show()
+        qtbot.waitExposed(page)
+        remaining = page.rows["second"]
+        page.rows["first"].add_button.setFocus()
+        assert page.focusWidget() is page.rows["first"].add_button
+        page.rows["first"].add_button.click()
+
+        assert list(page.rows) == ["second"]
+        assert page.focusWidget() is page.folder_button
+        assert page.results_layout.count() == 1
+        assert page.results_layout.itemAtPosition(0, 0).widget() is remaining
+        assert "Added to the server" in page.status.text()
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_installed_search_result_has_a_delete_action(
+        qtbot, make_server, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    result = modrinth.AddonResult("ess", "EssentialsX", "Core plugin", kind="plugin")
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [result])
+    monkeypatch.setattr(modrinth, "search", lambda *a, **kw: [result])
+
+    server = make_server()
+    plugins = server.server_dir / "plugins"
+    plugins.mkdir(parents=True, exist_ok=True)
+    jar = plugins / "EssentialsX.jar"
+    jar.write_bytes(b"jar")
+    monkeypatch.setattr(modrinth, "installed", lambda *a, **kw: [
+        modrinth.InstalledAddon(jar.name, jar.stat().st_size, jar)])
+    events = ServerEvents(track_registry=False)
+    page = ServerPluginsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        page.search.setText("Essentials")
+        page.search_button.click()
+        card = page.rows["ess"]
+        assert card.add_button.text() == "Delete"
+        marker = jar.with_name(jar.name + modrinth.PENDING_SUFFIX)
+        assert not marker.exists()
+
+        card.add_button.click()
+        assert marker.exists()
+        assert marker.read_text(encoding="utf-8") == jar.name
+        assert "ess" not in page.rows
+        assert page.status.text() == f"Queued for removal: {jar.name}"
     finally:
         page.dispose()
         events.close()

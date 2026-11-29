@@ -1,5 +1,5 @@
 import yaml
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtWidgets import QComboBox
 
 from mcsc_gui.ui import config_help, config_model as cm
@@ -22,6 +22,22 @@ def value_item(model, key):
         if root.child(row, 0).text() == key:
             return root.child(row, 1)
     raise KeyError(key)
+
+
+def proxy_value_index(page, *path):
+    """Proxy value cell for a (possibly nested) key path."""
+    parent = QModelIndex()
+    key_index = QModelIndex()
+    for part in path:
+        key_index = QModelIndex()
+        for row in range(page.proxy.rowCount(parent)):
+            candidate = page.proxy.index(row, 0, parent)
+            if candidate.data() == part:
+                key_index = candidate
+                break
+        assert key_index.isValid(), f"missing key {part!r} in {path}"
+        parent = key_index
+    return page.proxy.index(key_index.row(), 1, key_index.parent())
 
 
 def test_properties_round_trip(qtbot, bridge, make_server):
@@ -159,3 +175,58 @@ def test_editor_has_one_real_switch_and_a_dropdown_with_inline_help(
     description = page.proxy.index(proxy_row("difficulty"), 2).data()
     assert config_help.description("server.properties", "difficulty") in description
     assert page.proxy.headerData(2, Qt.Orientation.Horizontal) == "Description"
+
+
+def test_switches_and_combos_are_rebuilt_after_search_filter(qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        PROPERTIES + "difficulty=hard\n", encoding="utf-8")
+    page = ConfigEditorPage(server, "server.properties")
+    qtbot.addWidget(page)
+    qtbot.waitUntil(lambda: page.view is not None, timeout=2000)
+
+    pvp_index = proxy_value_index(page, "pvp")
+    difficulty_index = proxy_value_index(page, "difficulty")
+    page.search.setText("difficulty")
+    page.search.clear()
+    pvp_switch = page.view.indexWidget(pvp_index)
+    combo = page.view.indexWidget(difficulty_index)
+    assert isinstance(pvp_switch, ToggleSwitch)
+    assert isinstance(combo, QComboBox)
+    assert pvp_switch.isChecked()
+    assert combo.currentData() == "hard"
+
+    # Re-installing is idempotent: the live widgets are reused, not duplicated.
+    page._refresh_value_widgets()  # pylint: disable=protected-access
+    assert page.view.indexWidget(pvp_index) is pvp_switch
+    pvp_switch.click()
+    assert value_item(page.model, "pvp").checkState() == Qt.CheckState.Unchecked
+    combo.setCurrentIndex(combo.findData("peaceful"))
+    assert value_item(page.model, "difficulty").text() == "peaceful"
+
+
+def test_nested_switch_saves_and_survives_nested_filter(qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "bukkit.yml").write_text(
+        "settings:\n  allow-end: true\n  warn-on-overload: true\n"
+        "spawn-limits:\n  monsters: 70\n", encoding="utf-8")
+    page = ConfigEditorPage(server, "bukkit.yml")
+    qtbot.addWidget(page)
+    qtbot.waitUntil(lambda: page.view is not None, timeout=2000)
+
+    allow_end_index = proxy_value_index(page, "settings", "allow-end")
+    switch = page.view.indexWidget(allow_end_index)
+    assert isinstance(switch, ToggleSwitch)
+    assert switch.isChecked()
+
+    page.search.setText("allow-end")
+    page.search.clear()
+    switch = page.view.indexWidget(allow_end_index)
+    assert isinstance(switch, ToggleSwitch)
+    switch.click()
+    assert page.dirty
+    assert page.data()["settings"]["allow-end"] is False
+
+    with qtbot.waitSignal(page.saved, timeout=2000):
+        page.save()
+    assert server.read_config("bukkit.yml")["settings"]["allow-end"] is False

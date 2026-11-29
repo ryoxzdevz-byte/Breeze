@@ -59,18 +59,20 @@ def _normal_name(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(text).casefold())
 
 
-def _installed_ids(server: MinecraftServer, kind: str,
-                   results: list[modrinth.AddonResult]) -> set[str]:
-    """Results already present on disk (matched by project name or Modrinth id)."""
-    files = [_normal_name(addon.file_name)
+def _installed_matches(server: MinecraftServer, kind: str,
+                       results: list[modrinth.AddonResult]
+                       ) -> dict[str, list[modrinth.InstalledAddon]]:
+    """Results already present on disk, with the exact files that matched them."""
+    files = [(_normal_name(addon.file_name), addon)
              for addon in modrinth.installed(server, kind)]
-    found: set[str] = set()
+    matches: dict[str, list[modrinth.InstalledAddon]] = {}
     for result in results:
         names = {_normal_name(result.id), _normal_name(result.title)}
-        if any(name and any(name in installed for installed in files)
-               for name in names):
-            found.add(result.id)
-    return found
+        found = [addon for normalized, addon in files
+                 if any(name and name in normalized for name in names)]
+        if found:
+            matches[result.id] = found
+    return matches
 
 
 def _format_size(size: int) -> str:
@@ -166,6 +168,7 @@ class AddonCard(Card):
     """One large vertical result card: image, title, description and Add."""
 
     add_requested = Signal(object)
+    delete_requested = Signal(object)
 
     def __init__(self, result: modrinth.AddonResult, *, installed: bool = False,
                  parent: QWidget | None = None) -> None:
@@ -186,11 +189,17 @@ class AddonCard(Card):
             title_row.addWidget(badge, 0, Qt.AlignmentFlag.AlignTop)
         self.layout_.addLayout(title_row)
         self.layout_.addWidget(label(result.description, "muted", wrap=True), 1)
-        self.add_button = button(_("Installed") if installed else _("Add"),
-                                 "check" if installed else "add",
-                                 variant="primary")
-        self.add_button.setEnabled(not installed)
-        self.add_button.clicked.connect(lambda: self.add_requested.emit(result))
+        if installed:
+            # An installed project stays findable via search, but the action is
+            # removal (queued until restart) instead of a dead "Installed" button.
+            self.add_button = button(_("Delete"), "delete", variant="danger")
+            self.add_button.setObjectName("DeleteAddonButton")
+            self.add_button.clicked.connect(
+                lambda: self.delete_requested.emit(result))
+        else:
+            self.add_button = button(_("Add"), "add", variant="primary")
+            self.add_button.clicked.connect(
+                lambda: self.add_requested.emit(result))
         self.layout_.addWidget(self.add_button)
 
 
@@ -287,6 +296,7 @@ class ServerBrowseAddonsPage(ServerPage):
         self.body.addLayout(pager)
 
         self.rows: dict[str, AddonCard] = {}
+        self._installed_by_id: dict[str, list[modrinth.InstalledAddon]] = {}
         self.page = 1
         self._has_next = False
         self._query = ""
@@ -407,9 +417,10 @@ class ServerBrowseAddonsPage(ServerPage):
         self.mismatch_button = None
         self._has_next = len(results) >= PAGE_SIZE
         self._set_pager()
-        installed = _installed_ids(self.server, self.kind, results)
+        self._installed_by_id = _installed_matches(self.server, self.kind, results)
+        installed = set(self._installed_by_id)
         # Popular browsing only suggests new projects. A specific search still
-        # finds what is already installed, marked as such instead of addable.
+        # finds what is already installed, with a Delete action instead of Add.
         visible = [result for result in results
                    if self._query or result.id not in installed]
         if not visible:
@@ -432,16 +443,42 @@ class ServerBrowseAddonsPage(ServerPage):
         for index, result in enumerate(visible[:PAGE_SIZE]):
             card = AddonCard(result, installed=result.id in installed)
             card.add_requested.connect(self._add)
+            card.delete_requested.connect(self._delete)
             self.rows[result.id] = card
             self.results_layout.addWidget(card, index // 2, index % 2)
         self.scroll.verticalScrollBar().setValue(0)
 
     # ------------------------------------------------------------- installing
 
+    def _remove_card(self, result: modrinth.AddonResult) -> None:
+        """Drop one result without reloading or moving the scroll position.
+
+        Disabling the focused Add button made Qt walk the tab order down to the
+        pager and scroll the area to the bottom. The focus is moved to the
+        toolbar before install, and surviving cards are kept in place here.
+        """
+        card = self.rows.pop(result.id, None)
+        if card is None:
+            return
+        bar = self.scroll.verticalScrollBar()
+        value = bar.value()
+        widgets: list[QWidget] = []
+        while self.results_layout.count():
+            item = self.results_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None and widget is not card:
+                widgets.append(widget)
+        for index, widget in enumerate(widgets):
+            self.results_layout.addWidget(widget, index // 2, index % 2)
+        card.deleteLater()
+        bar.setValue(min(value, bar.maximum()))
+
     def _add(self, result: modrinth.AddonResult) -> None:
         """Install straight away: no version or loader choice is shown to the user."""
+        # Move focus out of the scroll area before its buttons are disabled.
+        self.folder_button.setFocus()
         if result.compatible_versions:
-            self._install_version(result.compatible_versions[0])
+            self._install_version(result.compatible_versions[0], result)
             return
         self.status.setText("")
         widgets = [self.search, self.search_button,
@@ -451,16 +488,18 @@ class ServerBrowseAddonsPage(ServerPage):
             self.server.version, kind=self.kind,
             progress=_("Loading versions..."),
             disable=widgets,
-            on_success=self._install_first,
+            on_success=lambda versions: self._install_first(versions, result),
         )
 
-    def _install_first(self, versions: list[modrinth.AddonVersion]) -> None:
+    def _install_first(self, versions: list[modrinth.AddonVersion],
+                       result: modrinth.AddonResult | None = None) -> None:
         if not versions:
             self.status.setText(_("No compatible version found"))
             return
-        self._install_version(versions[0])
+        self._install_version(versions[0], result)
 
-    def _install_version(self, version: modrinth.AddonVersion) -> None:
+    def _install_version(self, version: modrinth.AddonVersion,
+                         result: modrinth.AddonResult | None = None) -> None:
         self.status.setText("")
         widgets = [self.search, self.search_button,
                    *(card.add_button for card in self.rows.values())]
@@ -468,16 +507,30 @@ class ServerBrowseAddonsPage(ServerPage):
             modrinth.install, self.server, version,
             progress=_("Installing {name}", name=version.name),
             disable=widgets,
-            on_success=self._on_installed,
+            on_success=lambda path: self._on_installed(path, result),
         )
 
-    def _on_installed(self, path) -> None:
+    def _on_installed(self, path, result: modrinth.AddonResult | None = None) -> None:
+        if result is not None:
+            self._remove_card(result)
         if modrinth.is_install_pending(path):
             self.status.setText(_(
                 "Queued: {name} will be installed when the server stops or restarts",
                 name=Path(path).name))
         else:
             self.status.setText(_("Added to the server"))
+
+    def _delete(self, result: modrinth.AddonResult) -> None:
+        """Queue removal of an installed add-on found through search."""
+        self.folder_button.setFocus()
+        addons = self._installed_by_id.get(result.id, ())
+        if not addons:
+            return
+        for addon in addons:
+            modrinth.queue_uninstall(self.server, addon)
+        self.status.setText(_("Queued for removal: {name}",
+                              name=addons[0].file_name))
+        self._remove_card(result)
 
 
 class ServerModsPage(ServerBrowseAddonsPage):
