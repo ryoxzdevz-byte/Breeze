@@ -2,6 +2,38 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.5.0",
+      "date": "2026-11-29",
+      "title": {
+        "en": "Players, guided config and a new MOTD editor",
+        "it": "Giocatori, configurazione guidata e nuovo editor MOTD"
+      },
+      "highlights": {
+        "en": [
+          "New Players tab: add whitelisted users, grant OP, see who has joined and who is online, with live online/offline status and Crafatar skin faces; ban a player or an IP in one click",
+          "A separate Whitelist tab appears only when whitelisting is enabled; new names get their skin face after they join",
+          "New Config editor: every modifiable server setting on one guided page, grouped by purpose - General, World, Render, Redstone, Mobs, Performance, Network, RCON, Safety/anti-cheat, Messages and Other - with no nested trees; plugin and mod configs are not included",
+          "The advanced raw Configuration page is still available; the guided editor explains RCON and includes a vanilla-redstone option for Paper and Purpur",
+          "New MOTD editor: title and description with Minecraft colour codes, server icon from server-icon.png and a live preview like the server list",
+          "Mods and Plugins no longer show installed-file strips; they stay separate sections, and results use Next/Previous pages of eight instead of endless scrolling",
+          "Lower RAM usage at idle and under load, while keeping the maximum you configured",
+          "Crafty-only branding in the top-left, outlined and less cramped rows in the log file list, and other menu and UI polish",
+          "Everything from 3.4.1 is still here: CraftIP .t.craftip.net addresses with automatic migration, addons checked before install and applied on restart, removals applied on restart, separate addon sections, Settings with only the six essentials and per-server Logs"
+        ],
+        "it": [
+          "Nuova scheda Giocatori: aggiungi utenti alla whitelist, dai i permessi OP, vedi chi si è collegato e chi è online, con stato online/offline aggiornato in tempo reale e facce delle skin di Crafatar; puoi bannare un giocatore o un IP con un clic",
+          "Una scheda Whitelist separata compare solo quando la whitelist è attiva; i nomi nuovi ottengono la faccia della skin dopo essersi collegati",
+          "Nuovo editor Configurazioni: tutte le impostazioni modificabili del server in una sola pagina guidata, raggruppate per scopo - Generale, Mondo, Rendering, Redstone, Mob, Prestazioni, Rete, RCON, Sicurezza/anti-cheat, Messaggi e Altro - senza alberi annidati; le configurazioni di plugin e mod non sono incluse",
+          "La pagina avanzata Configurazione grezza resta disponibile; l'editor guidato spiega cos'è RCON e include l'opzione redstone vanilla per Paper e Purpur",
+          "Nuovo editor MOTD: titolo e descrizione con i codici colore di Minecraft, icona del server da server-icon.png e anteprima in tempo reale come nella lista server",
+          "Mod e Plugin non mostrano più le strisce dei file installati: restano sezioni separate e i risultati usano pagine Successivo/Precedente da otto elementi invece dello scorrimento infinito",
+          "Meno RAM usata a riposo e sotto carico, mantenendo il massimo che hai impostato",
+          "Solo il marchio Crafty in alto a sinistra, righe dei log contornate e meno affollate e altri ritocchi al menu e all'interfaccia",
+          "Tutto della 3.4.1 resta: indirizzi CraftIP .t.craftip.net con migrazione automatica, addon controllati prima dell'installazione e applicati al riavvio, rimozioni applicate al riavvio, sezioni addon separate, Impostazioni con le sole sei chiavi essenziali e Log per server"
+        ]
+      }
+    },
+    {
       "version": "3.4.1",
       "date": "2026-11-29",
       "title": {

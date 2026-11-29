@@ -19,13 +19,16 @@ from mcsc_gui.ui.navigator import (
     CONSOLE,
     DASHBOARD,
     EDITOR,
+    GUIDED_CONFIG,
     INSTALLED,
     LOGS,
     MODS,
+    PLAYERS,
     PLUGINS,
     SERVER,
     SERVER_LOGS,
     SERVER_SETTINGS,
+    WHITELIST,
     Navigator,
     Route,
     section_of,
@@ -39,9 +42,12 @@ from mcsc_gui.ui.pages.server_addons import (
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
 from mcsc_gui.ui.pages.server_console import ServerConsolePage
+from mcsc_gui.ui.pages.guided_config import ServerGuidedConfigPage
 from mcsc_gui.ui.pages.server_logs import ServerLogsPage
 from mcsc_gui.ui.pages.server_overview import ServerOverviewPage
+from mcsc_gui.ui.pages.server_players import ServerPlayersPage
 from mcsc_gui.ui.pages.server_settings import ServerSettingsPage
+from mcsc_gui.ui.pages.server_whitelist import ServerWhitelistPage
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.usage import UsageHistory
 from mcsc_gui.ui.widgets.sidebar import Sidebar
@@ -105,7 +111,7 @@ def test_sections_are_siblings_and_the_editor_is_pushed(qtbot):
 def test_section_of():
     assert section_of(Route(SERVER, ("s",))) == SERVER
     assert section_of(Route(EDITOR, ("s", "x"))) == CONFIGURATION
-    for section in (MODS, PLUGINS, INSTALLED):
+    for section in (GUIDED_CONFIG, MODS, PLUGINS, INSTALLED, PLAYERS, WHITELIST):
         assert section_of(Route(section, ("s",))) == section
     assert section_of(Route(SERVER_LOGS, ("s",))) == SERVER_LOGS
     assert section_of(Route(DASHBOARD)) is None
@@ -163,9 +169,11 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
     assert sidebar.section_buttons[BACKUPS].isChecked()
     assert not sidebar.section_buttons[SERVER].isChecked()
     assert list(sidebar.section_buttons) == [
-        SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_LOGS,
-        SERVER_SETTINGS,
+        SERVER, CONSOLE, GUIDED_CONFIG, CONFIGURATION, MODS, PLUGINS, INSTALLED,
+        PLAYERS, WHITELIST, BACKUPS, SERVER_LOGS, SERVER_SETTINGS,
     ]
+    # The Whitelist tab is conditional, between Players and Backups.
+    assert sidebar.section_buttons[WHITELIST].isHidden()
 
     with qtbot.waitSignal(sidebar.section_clicked) as blocker:
         sidebar.section_buttons[CONSOLE].click()
@@ -499,9 +507,11 @@ def test_main_window_sidebar_follows_server_pages(qtbot, bridge, tmp_path, make_
             assert window.title_bar.title_label.text() == "Test · Backups"
 
             for section, page_class, title in (
+                (GUIDED_CONFIG, ServerGuidedConfigPage, "Test · Config editor"),
                 (MODS, ServerModsPage, "Test · Mods"),
                 (PLUGINS, ServerPluginsPage, "Test · Plugins"),
                 (INSTALLED, ServerInstalledPage, "Test · Installed"),
+                (PLAYERS, ServerPlayersPage, "Test · Players"),
             ):
                 with mock.patch(
                     "mcsc_gui.ui.pages.server_addons.modrinth.popular", return_value=[]
@@ -540,6 +550,43 @@ def test_main_window_sidebar_follows_server_pages(qtbot, bridge, tmp_path, make_
             assert window.title_bar.title_label.text() == "Logs"
             window.navigator.back()
             assert window.navigator.current_route == Route(DASHBOARD)
+        finally:
+            events.close()
+
+
+def test_whitelist_tab_follows_the_whitelist_property(
+        qtbot, bridge, tmp_path, make_server, prefs):
+    from mcsc import ServerManager  # pylint: disable=import-outside-toplevel
+
+    from mcsc_gui.core import player_records  # pylint: disable=import-outside-toplevel
+    from mcsc_gui.ui.main_window import MainWindow  # pylint: disable=import-outside-toplevel
+
+    manager = ServerManager(tmp_path / "servers", tmp_path / "servers.json",
+                            backups_dir=tmp_path / "backups")
+    server = manager.register(make_server().config)
+    (server.server_dir / "server.properties").write_text("whitelist=false\n",
+                                                          encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    events.attach(server)
+    with mock.patch.object(sm, "manager", manager):
+        window = MainWindow(events, bridge, native_title_bar=True)
+        qtbot.addWidget(window)
+        try:
+            window.navigator.to_server(server.id)
+            button = window.sidebar.section_buttons[WHITELIST]
+            assert button.isHidden()
+
+            player_records.set_whitelist_enabled(server, True)
+            events.config_changed.emit(server.id)
+            assert not button.isHidden()
+            button.click()
+            assert isinstance(window.navigator.current_page, ServerWhitelistPage)
+
+            # Turning the property off while on that tab moves back to Players.
+            player_records.set_whitelist_enabled(server, False)
+            events.config_changed.emit(server.id)
+            assert button.isHidden()
+            assert isinstance(window.navigator.current_page, ServerPlayersPage)
         finally:
             events.close()
 

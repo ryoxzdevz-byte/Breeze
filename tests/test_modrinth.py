@@ -94,6 +94,29 @@ def test_popular_search_has_no_query_and_sorts_by_downloads(monkeypatch):
     assert params_seen[0]["index"] == "downloads"
 
 
+def test_page_two_sends_offset_only_when_requested(monkeypatch):
+    """Paging must reach Modrinth; page 1 must not send an offset parameter."""
+    params_seen = []
+
+    def fake_get_json(endpoint, params=None, *, timeout):
+        if endpoint == "search":
+            params_seen.append(dict(params or {}))
+            return {"hits": []}
+        return []
+
+    monkeypatch.setattr(modrinth, "_get_json", fake_get_json)
+    assert modrinth.popular(ServerType.FABRIC, "1.21.4", limit=8) == []
+    assert modrinth.popular(ServerType.FABRIC, "1.21.4", limit=8, offset=8) == []
+    assert modrinth.search("shader", ServerType.FABRIC, "1.21.4",
+                           limit=8, offset=8) == []
+
+    assert "offset" not in params_seen[0]
+    assert params_seen[1]["offset"] == 8
+    assert params_seen[2]["offset"] == 8
+    assert params_seen[2]["query"] == "shader"
+    assert all(params["limit"] == 8 for params in params_seen)
+
+
 def test_versions_rejects_wrong_game_version_and_loader(monkeypatch):
     def fake_get_json(endpoint, params=None, *, timeout):
         return [{

@@ -136,6 +136,7 @@ class SettingRow(QWidget):
 
 class ServerSettingsPage(ServerPage):
     section = SERVER_SETTINGS
+    saved = Signal()
 
     def __init__(self, server: MinecraftServer, events: ServerEvents,
                  parent: QWidget | None = None, *,
@@ -537,6 +538,7 @@ class ServerSettingsPage(ServerPage):
                 self._saved_version = version
                 self.version_field.set_error(None)
             self.refresh()
+            self.saved.emit()
 
         if version is not None:
             coroutine = sm.save_server_settings(

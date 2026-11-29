@@ -130,6 +130,75 @@ QFrame#Separator {{
     background: {p.border};
     max-height: {bw}px; min-height: {bw}px; border: none;
 }}
+/* Outlined log rows: each file is its own card, not one continuous list. */
+QFrame#LogFileCard {{
+    background: {p.surface_sunken};
+    border: {bw}px solid {p.border};
+    border-bottom: {bw}px solid {p.border};
+}}
+QFrame#LogFileCard:hover {{ border-color: {p.border_strong}; }}
+QFrame#LogFileCard[selected="true"] {{
+    background: {p.surface_hover};
+    border-color: {p.accent};
+    border-left: {bev}px solid {p.accent};
+    border-bottom-color: {p.accent_shadow};
+}}
+QPushButton#LogFileRow {{
+    text-align: left;
+    min-height: 44px;
+    padding: 0 {s.sm}px;
+    background: transparent;
+    border: none;
+    color: {p.text};
+}}
+QPushButton#LogFileRow[selected="true"] {{ color: {p.text}; }}
+QPushButton#LogFileRow[selected="false"] {{ color: {p.text_muted}; }}
+
+/* --------------------------------------------------- guided config & MOTD */
+QFrame#GuidedSection {{
+    background: {p.surface_raised};
+    border: {bw}px solid {p.border};
+    border-bottom: {b.card_bevel}px solid {p.surface_sunken};
+    border-radius: {r.card}px;
+}}
+QWidget#GuidedOptionRow {{ background: transparent; }}
+QWidget#GuidedOptionRow:hover {{ background: {p.surface_hover}; }}
+QWidget#GuidedControl {{ min-width: 150px; }}
+QLabel#MotdPreview {{
+    background: {p.surface_sunken};
+    border: {bw}px solid {p.border_strong};
+    border-radius: {r.control}px;
+    padding: {s.sm}px;
+}}
+QLabel#MotdIcon {{
+    background: {p.surface_sunken};
+    border: {bw}px dashed {p.border_strong};
+    border-radius: {r.control}px;
+}}
+QPushButton#MotdFormat {{
+    min-height: 28px;
+    padding: 0 {s.sm}px;
+    font-family: {ty.mono_family};
+}}
+QLabel#PresenceBadge {{ color: {p.accent_hover}; }}
+
+/* -------------------------------------------------------------- players */
+QFrame#PlayerCard, QFrame#WhitelistRow {{
+    background: {p.surface_raised};
+    border: {bw}px solid {p.border};
+    border-bottom: {b.card_bevel}px solid {p.surface_sunken};
+    border-radius: {r.card}px;
+}}
+QLabel#PlayerAvatar {{
+    background: {p.surface_sunken};
+    border: {bw}px solid {p.border};
+    border-radius: {r.control}px;
+}}
+
+/* ------------------------------------------------------------ pagination */
+QPushButton#PreviousPageButton, QPushButton#NextPageButton {{ min-width: 88px; }}
+QLabel#PageLabel {{ min-width: 96px; qproperty-alignment: AlignCenter; }}
+QFrame#KindMismatchCard {{ border-color: {p.warning_shadow}; }}
 
 /* ------------------------------------------------------------- buttons */
 QPushButton {{

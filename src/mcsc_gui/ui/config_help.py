@@ -37,6 +37,7 @@ KEY_HELP: dict[str, str] = {
     "allow-nether": "Enables travel to and from the Nether.",
     "hardcore": "Hard difficulty with one life; death puts the player in spectator mode.",
     "white-list": "Only players on the whitelist may join. Use the console to manage it.",
+    "whitelist": "Only whitelisted players may join. Add names in the Whitelist tab.",
     "enforce-whitelist": "Kicks players who are already online but no longer on the whitelist.",
     "resource-pack": "URL of a resource pack automatically offered to players.",
     "resource-pack-prompt": "Message shown when players are asked to use the resource pack.",
@@ -48,6 +49,10 @@ KEY_HELP: dict[str, str] = {
     "entity-broadcast-range-percentage": "Scales how far entity updates are sent. Lower values save bandwidth.",
     "prevent-proxy-connections": "Blocks connections through proxies and VPNs.",
     "rate-limit": "Maximum number of messages a player may send before being kicked.",
+    "enable-rcon": "Lets remote tools run server commands. Keep it off unless you use a control panel.",
+    "rcon.port": "TCP port used by RCON. Keep it private; never expose it to the internet.",
+    "rcon.password": "Password RCON clients must enter. Use a long, unique password.",
+    "redstone-implementation": "VANILLA matches vanilla redstone. ALT and EIGENCRAFT are faster but can behave differently.",
     # Spigot / Bukkit / Paper
     "settings.allow-end": "Enables the End dimension and its portal.",
     "settings.warn-on-overload": "Warns the console when the server can't keep up with ticks.",

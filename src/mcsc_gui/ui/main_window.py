@@ -58,13 +58,16 @@ from mcsc_gui.ui.navigator import (
     CONSOLE,
     DASHBOARD,
     EDITOR,
+    GUIDED_CONFIG,
     INSTALLED,
     LOGS,
     MODS,
+    PLAYERS,
     PLUGINS,
     SERVER,
     SERVER_LOGS,
     SERVER_SETTINGS,
+    WHITELIST,
     Navigator,
     Route,
     section_of,
@@ -81,9 +84,12 @@ from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
 from mcsc_gui.ui.pages.server_console import ServerConsolePage
+from mcsc_gui.ui.pages.guided_config import ServerGuidedConfigPage
 from mcsc_gui.ui.pages.server_logs import ServerLogsPage
 from mcsc_gui.ui.pages.server_overview import ServerOverviewPage
+from mcsc_gui.ui.pages.server_players import ServerPlayersPage
 from mcsc_gui.ui.pages.server_settings import ServerSettingsPage
+from mcsc_gui.ui.pages.server_whitelist import ServerWhitelistPage
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.tasks import run_blocking, run_task
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -99,10 +105,13 @@ APP_TITLE = "Crafty"
 SERVER_PAGES: dict[str, type[ServerPage]] = {
     SERVER: ServerOverviewPage,
     CONSOLE: ServerConsolePage,
+    GUIDED_CONFIG: ServerGuidedConfigPage,
     CONFIGURATION: ServerConfigurationPage,
     MODS: ServerModsPage,
     PLUGINS: ServerPluginsPage,
     INSTALLED: ServerInstalledPage,
+    PLAYERS: ServerPlayersPage,
+    WHITELIST: ServerWhitelistPage,
     BACKUPS: ServerBackupsPage,
     SERVER_LOGS: ServerLogsPage,
     SERVER_SETTINGS: ServerSettingsPage,
@@ -173,6 +182,7 @@ class MainWindow(QMainWindow):
         for signal in (events.state_changed, events.server_updated, events.busy_changed):
             signal.connect(lambda server_id, *_args: self.sidebar.refresh_server(server_id))
         events.server_removed.connect(self._on_server_removed)
+        events.config_changed.connect(self._on_config_changed)
 
         # Lambdas: the navigator is replaced when the shell is rebuilt
         QShortcut(QKeySequence("Ctrl+N"), self, activated=self.open_create_dialog)
@@ -334,6 +344,9 @@ class MainWindow(QMainWindow):
             page.clone_requested.connect(
                 lambda _id, s=server: self.open_clone_dialog(s, open_copy=True))
             page.title_changed.connect(self._set_title)
+            if hasattr(page, "saved"):
+                page.saved.connect(
+                    lambda _sid=server.id: self.events.config_changed.emit(_sid))
             return page
         if route.kind == EDITOR:
             filename = route.args[1]
@@ -342,6 +355,7 @@ class MainWindow(QMainWindow):
                 return None
             page = ConfigEditorPage(server, filename)
             page.title_changed.connect(self._set_title)
+            page.saved.connect(lambda _sid=server.id: self.events.config_changed.emit(_sid))
             return page
         return None
 
@@ -374,6 +388,14 @@ class MainWindow(QMainWindow):
         route = self.navigator.current_route
         if section_of(route) and route.args and route.args[0] == server_id:
             self.navigator.to_dashboard()
+
+    def _on_config_changed(self, server_id: str) -> None:
+        """Show/hide the conditional Whitelist tab after a properties save."""
+        self.sidebar.refresh_server(server_id)
+        route = self.navigator.current_route
+        if (route.kind == WHITELIST and route.args and route.args[0] == server_id
+                and self.sidebar.section_buttons[WHITELIST].isHidden()):
+            self.navigator.to_section(server_id, PLAYERS)
 
     # ----------------------------------------------------------- dialogs
 

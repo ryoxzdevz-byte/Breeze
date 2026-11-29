@@ -1,0 +1,223 @@
+"""Flat, grouped options for the guided configuration editor.
+
+The old editor showed one file and its raw tree at a time. This module reads
+every modifiable server config file (the same whitelist pymcsc exposes through
+``CONFIG_FILES``, so plugin/mod configs are never included), flattens nested
+YAML/TOML keys and classifies them by what they do. The UI can then show one
+page with small, labelled sections instead of forcing the user to expand trees.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from mcsc import MinecraftServer
+
+from mcsc_gui.core.translations import translate as _
+from mcsc_gui.ui.config_files import config_file_title
+from mcsc_gui.ui.config_help import description
+from mcsc_gui.ui.config_model import BOOL, infer_property, type_of
+from mcsc_gui.core.server_manager import config_file_exists
+
+# One guided page, many sections. Order is also the order shown in the UI.
+SECTIONS: tuple[tuple[str, str, str], ...] = (
+    ("GENERAL", "General", "tune"),
+    ("WORLD", "World & chunks", "terrain"),
+    ("RENDER", "Render & distance", "eye-outline"),
+    ("REDSTONE", "Redstone", "flash"),
+    ("MOBS", "Mobs & spawning", "paw"),
+    ("PERFORMANCE", "Performance", "speedometer"),
+    ("NETWORK", "Network", "lan"),
+    ("RCON", "RCON", "console"),
+    ("ANTICHEAT", "Safety & anti-cheat", "shield-outline"),
+    ("MESSAGES", "Messages", "message-text-outline"),
+    ("OTHER", "Other options", "puzzle-outline"),
+)
+
+SECTION_TITLES = {key: title for key, title, _icon in SECTIONS}
+
+REDSTONE_CHOICES: tuple[str, ...] = ("VANILLA", "ALT", "EIGENCRAFT")
+RCON_FILE = "server.properties"
+
+# Keys offered even before the server has generated the file. They cover the
+# requests that cannot be guessed from an empty config: RCON, whitelist and the
+# vanilla-redstone switch on Paper/Purpur.
+SEED_KEYS: tuple[tuple[str, tuple[str, ...], Any], ...] = (
+    (RCON_FILE, ("enable-rcon",), False),
+    (RCON_FILE, ("rcon.port",), "25575"),
+    (RCON_FILE, ("rcon.password",), ""),
+    (RCON_FILE, ("whitelist",), False),
+    (RCON_FILE, ("view-distance",), "10"),
+    (RCON_FILE, ("simulation-distance",), "10"),
+)
+
+
+@dataclass(frozen=True)
+class GuidedOption:
+    """One editable value, with the real file/path it belongs to."""
+
+    filename: str
+    path: tuple[str, ...]
+    value: Any
+    section: str
+    kind: str
+
+    @property
+    def key(self) -> str:
+        return self.path[-1] if self.path else ""
+
+    @property
+    def dotted(self) -> str:
+        return ".".join(self.path)
+
+    @property
+    def source(self) -> str:
+        return config_file_title(self.filename)
+
+    def help_text(self, server_type: int | None = None) -> str:
+        return description(self.filename, self.dotted, server_type)
+
+
+def _redstone_file(server: MinecraftServer) -> str | None:
+    """File where Paper/Purpur keep their per-world redstone implementation."""
+    for filename in ("config/paper-world-defaults.yml",
+                     "config/purpur-world-defaults.yml",
+                     "config/folia-world-defaults.yml"):
+        if filename in server.CONFIG_FILES:
+            return filename
+    return None
+
+
+def _seed_options(server: MinecraftServer) -> list[GuidedOption]:
+    seeds = list(SEED_KEYS)
+    redstone = _redstone_file(server)
+    if redstone is not None:
+        seeds.append((redstone, ("misc", "redstone-implementation"), "VANILLA"))
+    options: list[GuidedOption] = []
+    for filename, path, default in seeds:
+        if filename not in server.CONFIG_FILES:
+            continue
+        options.append(GuidedOption(
+            filename=filename, path=path, value=default,
+            section=classify(filename, path), kind=type_of(default)))
+    return options
+
+
+def classify(filename: str, path: tuple[str, ...]) -> str:
+    """Section id for an option; keyword-based so fork-specific keys work too."""
+    key = path[-1].lower() if path else ""
+    full = f"{filename.lower()}.{'.'.join(path).lower()}"
+
+    if "rcon" in full:
+        return "RCON"
+    if any(word in full for word in ("redstone", "piston", "observer", "hopper",
+                                     "comparator", "repeater", "diode")):
+        return "REDSTONE"
+    if any(word in full for word in ("anti-cheat", "anticheat", "cheat", "kick",
+                                     "ban", "whitelist", "white-list", "enforce",
+                                     "bungeecord", "proxy", "verify")):
+        return "ANTICHEAT"
+    if "motd" in full or any(word in key for word in ("message", "motd", "brand",
+                                                      "chat", "announce")):
+        return "MESSAGES"
+    if any(word in full for word in ("render", "view-distance", "chunk",
+                                     "simulation-distance", "tick-distance")):
+        return "RENDER"
+    if any(word in key for word in ("spawn", "mob", "animal", "monster",
+                                    "villager", "despawn", "entity", "nether")):
+        return "MOBS"
+    if any(word in key for word in ("port", "network", "compression", "query",
+                                    " TCP", "udp", "timeout", "rate-limit")):
+        return "NETWORK"
+    if any(word in full for word in ("thread", "cache", "optimize", "performance",
+                                     "tick", "gc", "memory", "async")):
+        return "PERFORMANCE"
+    if any(word in key for word in ("world", "spawn-protection", "difficulty",
+                                    "gamemode", "hardcore", "pvp", "seed",
+                                    "allow-flight", "command-block")):
+        return "WORLD"
+    return "GENERAL"
+
+
+def flatten(data: Any, prefix: tuple[str, ...] = (), *, properties: bool = False):
+    """Yield ``(path, typed_value)`` for every scalar in nested config data."""
+    if not isinstance(data, dict):
+        return
+    for key, value in data.items():
+        path = prefix + (str(key),)
+        if properties and isinstance(value, str):
+            value = infer_property(value)
+        if isinstance(value, dict):
+            yield from flatten(value, path, properties=properties)
+        else:
+            yield path, value
+
+
+def collect(server: MinecraftServer) -> tuple[list[GuidedOption], dict[str, Any]]:
+    """Read all editable files and return flattened options plus raw data by file."""
+    raw: dict[str, Any] = {}
+    for filename in server.CONFIG_FILES:
+        if not config_file_exists(server, filename):
+            continue
+        try:
+            raw[filename] = server.read_config(filename)
+        except (OSError, ValueError):
+            continue
+
+    found: dict[tuple[str, tuple[str, ...]], GuidedOption] = {}
+    for filename, data in raw.items():
+        for path, value in flatten(data, properties=filename.endswith(".properties")):
+            if filename == "server.properties" and path == ("motd",):
+                continue  # edited in the dedicated MOTD card with live preview
+            option = GuidedOption(
+                filename=filename, path=path, value=value,
+                section=classify(filename, path), kind=type_of(value))
+            found[(filename, path)] = option
+
+    for option in _seed_options(server):
+        identity = (option.filename, option.path)
+        if identity not in found:
+            # The file may exist with other keys but not this one. Offer the
+            # documented default so RCON, whitelist and vanilla redstone are
+            # always reachable, even before the server generates the file.
+            found[identity] = option
+
+    options = sorted(found.values(), key=lambda o: (
+        [s[0] for s in SECTIONS].index(o.section), o.source, o.dotted.casefold()))
+    return options, raw
+
+
+def get_path(data: Any, path: tuple[str, ...]) -> Any:
+    """Read a nested key; ``None`` when any parent is missing."""
+    current = data
+    for part in path:
+        if not isinstance(current, dict) or part not in current:
+            return None
+        current = current[part]
+    return current
+
+
+def set_path(data: dict[str, Any], path: tuple[str, ...], value: Any) -> None:
+    """Write a nested key, creating missing dict parents."""
+    if not path:
+        return
+    current = data
+    for part in path[:-1]:
+        child = current.get(part)
+        if not isinstance(child, dict):
+            child = {}
+            current[part] = child
+        current = child
+    current[path[-1]] = value
+
+
+def to_property_text(value: Any) -> str:
+    """Java properties files always store strings."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def section_label(section: str) -> str:
+    return _(SECTION_TITLES.get(section, section))

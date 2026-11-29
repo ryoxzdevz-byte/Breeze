@@ -21,6 +21,7 @@ from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.theme.tokens import TOKENS
+from mcsc_gui.ui.widgets.card import Card
 from mcsc_gui.ui.widgets.common import button, label, set_prop
 from mcsc_gui.ui.widgets.console import ConsoleView
 from mcsc_gui.ui.widgets.empty_state import EmptyState
@@ -93,7 +94,7 @@ class LogsPage(QWidget):
         split.setSpacing(s.lg)
 
         file_column = QVBoxLayout()
-        file_column.setSpacing(s.xs)
+        file_column.setSpacing(s.sm)
         file_column.addWidget(label(_("FILES"), "overline"))
         self.list_scroll = QScrollArea()
         self.list_scroll.setObjectName("LogsListScroll")
@@ -105,7 +106,7 @@ class LogsPage(QWidget):
             "{ background: transparent; }")
         list_content = QWidget()
         self.list_layout = QVBoxLayout(list_content)
-        self.list_layout.setSpacing(s.xs)
+        self.list_layout.setSpacing(s.sm)
         self.list_layout.addStretch(1)
         self.list_scroll.setWidget(list_content)
         file_column.addWidget(self.list_scroll, 1)
@@ -122,6 +123,7 @@ class LogsPage(QWidget):
 
         self.files: list[logs.LogFile] = []
         self.rows: dict[Path, QWidget] = {}
+        self.cards: dict[Path, Card] = {}
         self.selected: logs.LogFile | None = None
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
@@ -133,11 +135,13 @@ class LogsPage(QWidget):
     # --------------------------------------------------------------- listing
 
     def refresh(self) -> None:
+        s = TOKENS.spacing
         self.files = self._list_files()
         for row in self.rows.values():
             self._group.removeButton(row)  # type: ignore[arg-type]
         _clear_layout(self.list_layout)
         self.rows.clear()
+        self.cards.clear()
         self.selected = None
 
         self.count_label.setText(_("{count} files", count=len(self.files)))
@@ -151,16 +155,24 @@ class LogsPage(QWidget):
             return
 
         for item in self.files:
-            row = button("", "text", variant="nav",
+            # One outlined card per file: a continuous list of bare buttons was
+            # hard to scan and looked like a single very long log file.
+            card = Card(padding=s.sm)
+            card.setObjectName("LogFileCard")
+            card.layout_.setSpacing(0)
+            row = button("", "file-document-outline", variant="nav",
                          icon_color=TOKENS.palette.text_muted,
                          tooltip=str(item.path))
+            row.setObjectName("LogFileRow")
             row.setText(f"{item.source} · {item.name}\n{item.when} · "
                         f"{_format_size(item.size)}")
             row.setCheckable(True)
             row.clicked.connect(lambda _checked=False, target=item: self._select(target))
+            card.layout_.addWidget(row)
             self._group.addButton(row)
-            self.list_layout.insertWidget(self.list_layout.count() - 1, row)
+            self.list_layout.insertWidget(self.list_layout.count() - 1, card)
             self.rows[item.path] = row
+            self.cards[item.path] = card
         self._select(self.files[0])
 
     def _select(self, item: logs.LogFile) -> None:
@@ -169,6 +181,8 @@ class LogsPage(QWidget):
             active = path == item.path
             row.setChecked(active)
             set_prop(row, "selected", "true" if active else "false")
+        for path, card in self.cards.items():
+            set_prop(card, "selected", "true" if path == item.path else "false")
         self.selection_label.setText(f"{item.source} · {item.name}  ·  {item.when}")
         try:
             lines = item.read_lines()

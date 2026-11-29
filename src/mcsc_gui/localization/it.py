@@ -635,4 +635,147 @@ translations = {
         "creato prima un backup \"Prima dell'aggiornamento\", così puoi tornare "
         "alla versione precedente.",
     "Version and settings saved!": "Versione e impostazioni salvate!",
+    # v3.5.0: player records and validation
+    "Player name must be 1 to 16 letters, digits or underscores":
+        "Il nome del giocatore deve avere da 1 a 16 lettere, cifre o trattini bassi",
+    "Enter an IP address": "Inserisci un indirizzo IP",
+    "Invalid IP address or network": "Indirizzo IP o rete non valido",
+    "Enter a valid IP address": "Inserisci un indirizzo IP valido",
+    "or player name": "o nome giocatore",
+    "Unknown player action: {action}": "Azione del giocatore sconosciuta: {action}",
+    # v3.5.0: players page
+    "ONLINE": "ONLINE",
+    "OFFLINE": "OFFLINE",
+    "UNKNOWN": "SCONOSCIUTO",
+    "Online: {count}": "Online: {count}",
+    "Full player list from Query": "Elenco completo dei giocatori da Query",
+    "Partial player list from the status ping": "Elenco parziale dei giocatori dal ping di stato",
+    "Online count only": "Solo numero di giocatori online",
+    "Player tracking is unavailable while the server is stopped":
+        "Il monitoraggio dei giocatori non è disponibile mentre il server è spento",
+    "OP": "OP",
+    "Whitelisted": "Nella whitelist",
+    "Banned": "Bannato",
+    "UUID: {uuid}": "UUID: {uuid}",
+    "Grant OP": "Concedi OP",
+    "Ban": "Banna",
+    "Ban IP": "Banna IP",
+    "Ban IP needs a known UUID": "Per bannare l'IP serve un UUID noto",
+    "Manage who can join this server. Changes are saved while it is stopped.":
+        "Gestisci chi può entrare in questo server. Le modifiche vengono salvate mentre è spento.",
+    "Player name": "Nome del giocatore",
+    "Add to whitelist": "Aggiungi alla whitelist",
+    "IP address for Ban IP": "Indirizzo IP per il ban IP",
+    "Ban reason (optional)": "Motivo del ban (facoltativo)",
+    "No players yet": "Ancora nessun giocatore",
+    "Players who joined or appear in the server lists will show up here.":
+        "I giocatori che si sono collegati o appaiono negli elenchi del server compariranno qui.",
+    "Revoke OP": "Revoca OP",
+    "Saved operator list for {name}": "Elenco operatori salvato per {name}",
+    "Added {name} to the whitelist": "{name} aggiunto alla whitelist",
+    "Banned {name}": "{name} è stato bannato",
+    "Enter a player name": "Inserisci un nome giocatore",
+    "Enter an IP address to ban this player's IP":
+        "Inserisci un indirizzo IP per bannare l'IP di questo giocatore",
+    "Banned the IP of {name}": "IP di {name} bannato",
+    "Working...": "In corso...",
+    "Saved.": "Salvato.",
+    # v3.5.0: whitelist page
+    "Whitelist": "Whitelist",
+    "Known player": "Giocatore noto",
+    "Remove": "Rimuovi",
+    "Only these players can join while the whitelist is enabled.":
+        "Solo questi giocatori possono entrare quando la whitelist è attiva.",
+    "Nobody is whitelisted": "Nessuno è nella whitelist",
+    "Add a player above to let them join this server.":
+        "Aggiungi un giocatore qui sopra per permettergli di entrare in questo server.",
+    "Removed {name} from the whitelist": "{name} rimosso dalla whitelist",
+    # v3.5.0: guided configuration
+    "All editable server settings, grouped by what they change. Plugin and mod configs are not listed here.":
+        "Tutte le impostazioni modificabili del server, raggruppate per cosa cambiano. "
+        "Le configurazioni di plugin e mod non sono elencate qui.",
+    "Find a setting": "Cerca un'impostazione",
+    "Apply changes": "Applica modifiche",
+    "MOTD": "MOTD",
+    "Shown in the multiplayer list": "Mostrato nella lista multigiocatore",
+    "Loading settings...": "Caricamento impostazioni...",
+    "{count} options": "{count} opzioni",
+    "RCON lets control panels run server commands. Keep it off unless you need it, and use a strong password.":
+        "RCON permette ai pannelli di controllo di eseguire comandi del server. "
+        "Lascialo disattivato se non ti serve e usa una password robusta.",
+    "VANILLA makes Paper/Purpur redstone behave like vanilla. The other modes are faster but can change circuits.":
+        "VANILLA fa comportare la redstone di Paper/Purpur come quella vanilla. "
+        "Gli altri modi sono più veloci ma possono modificare i circuiti.",
+    "{count} settings loaded": "{count} impostazioni caricate",
+    "Settings saved. Some options need a restart.":
+        "Impostazioni salvate. Alcune opzioni richiedono un riavvio.",
+    "You have unsaved configuration changes. Do you want to discard them?":
+        "Ci sono modifiche non salvate nella configurazione. Vuoi scartarle?",
+    # v3.5.0: MOTD editor
+    "Title": "Titolo",
+    "Crafty Server": "Server Crafty",
+    "A Minecraft Server": "Un server Minecraft",
+    "Black": "Nero",
+    "Dark blue": "Blu scuro",
+    "Green": "Verde",
+    "Cyan": "Ciano",
+    "Red": "Rosso",
+    "Purple": "Viola",
+    "Orange": "Arancione",
+    "Grey": "Grigio",
+    "Dark grey": "Grigio scuro",
+    "Blue": "Blu",
+    "Light green": "Verde chiaro",
+    "Aqua": "Acqua",
+    "Light red": "Rosso chiaro",
+    "Magenta": "Magenta",
+    "Yellow": "Giallo",
+    "White": "Bianco",
+    "Add colour": "Aggiungi colore",
+    "Bold": "Grassetto",
+    "Italic": "Corsivo",
+    "Reset": "Reimposta",
+    "Preview": "Anteprima",
+    "Change icon": "Cambia icona",
+    "Choose a server icon": "Scegli un'icona per il server",
+    "PNG images": "Immagini PNG",
+    # v3.5.0: guided configuration section titles
+    "General": "Generale",
+    "World & chunks": "Mondo e chunk",
+    "Render & distance": "Rendering e distanza",
+    "Redstone": "Redstone",
+    "Mobs & spawning": "Mostri e generazione",
+    "Performance": "Prestazioni",
+    "Network": "Rete",
+    "RCON": "RCON",
+    "Safety & anti-cheat": "Sicurezza e anti-cheat",
+    "Messages": "Messaggi",
+    "Other options": "Altre opzioni",
+    # v3.5.0: new configuration help descriptions
+    "Only whitelisted players may join. Add names in the Whitelist tab.":
+        "Solo i giocatori della whitelist possono entrare. Aggiungi i nomi nella scheda Whitelist.",
+    "Lets remote tools run server commands. Keep it off unless you use a control panel.":
+        "Permette agli strumenti remoti di eseguire comandi del server. "
+        "Lascialo disattivato se non usi un pannello di controllo.",
+    "TCP port used by RCON. Keep it private; never expose it to the internet.":
+        "Porta TCP usata da RCON. Tienila privata: non esporla a internet.",
+    "Password RCON clients must enter. Use a long, unique password.":
+        "Password che i client RCON devono inserire. Usa una password lunga e unica.",
+    "VANILLA matches vanilla redstone. ALT and EIGENCRAFT are faster but can behave differently.":
+        "VANILLA corrisponde alla redstone vanilla. ALT ed EIGENCRAFT sono più veloci "
+        "ma possono comportarsi diversamente.",
+    # v3.5.0: addons paging, kind mismatch and empty states
+    "Previous": "Precedente",
+    "Next": "Successivo",
+    "Page {page}": "Pagina {page}",
+    "Mods aren't available here": "Le mod non sono disponibili qui",
+    "This server can't load mods. Browse compatible plugins instead.":
+        "Questo server non può caricare mod. Sfoglia i plugin compatibili.",
+    "Plugins aren't available here": "I plugin non sono disponibili qui",
+    "This server can't load plugins. Browse compatible mods instead.":
+        "Questo server non può caricare plugin. Sfoglia le mod compatibili.",
+    "This server loads mods, not plugins. Use the Mods section.":
+        "Questo server carica mod, non plugin. Usa la sezione Mod.",
+    # v3.5.0: navigation labels
+    "Config editor": "Editor configurazione",
 }

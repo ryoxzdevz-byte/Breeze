@@ -29,7 +29,7 @@ from mcsc.download import download_file
 from mcsc.exceptions import DownloadError
 
 API_BASE = "https://api.modrinth.com/v2"
-USER_AGENT = "ryoxzdevz-byte/crafty/3.4.1 (CraftIP fusion)"
+USER_AGENT = "ryoxzdevz-byte/crafty/3.5.0 (CraftIP fusion)"
 
 # Sidecars written next to an addon. A removal leaves the jar alone until the
 # server restarts; an install is downloaded and verified up front, then applied
@@ -218,7 +218,7 @@ def _facets(kind: str, version: str, loaders: tuple[str, ...]) -> str:
 
 def search(query: str, server_type: int | ServerType | str, version: str, *,
            limit: int = 20, timeout: float = 15, kind: str | None = None,
-           popular: bool = False) -> list[AddonResult]:
+           popular: bool = False, offset: int = 0) -> list[AddonResult]:
     """Search plugins/mods that really have a file for this server."""
     kind = kind or project_kind(server_type)
     loaders = loaders_for(server_type, kind)
@@ -232,6 +232,8 @@ def search(query: str, server_type: int | ServerType | str, version: str, *,
     }
     if query:
         params["query"] = query
+    if offset > 0:  # Modrinth rejects offset=0 on some endpoints; omit it for page 1
+        params["offset"] = offset
 
     payload = _get_json("search", params, timeout=timeout)
     hits = payload.get("hits", []) if isinstance(payload, dict) else []
@@ -274,10 +276,10 @@ def search(query: str, server_type: int | ServerType | str, version: str, *,
 
 def popular(server_type: int | ServerType | str, version: str, *,
             limit: int = 12, timeout: float = 15,
-            kind: str | None = None) -> list[AddonResult]:
+            kind: str | None = None, offset: int = 0) -> list[AddonResult]:
     """Most downloaded compatible projects, shown without a search query."""
     return search("", server_type, version, limit=limit, timeout=timeout,
-                  kind=kind, popular=True)
+                  kind=kind, popular=True, offset=offset)
 
 
 def versions(project_id: str, server_type: int | ServerType | str, version: str, *,

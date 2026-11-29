@@ -68,18 +68,15 @@ def render_lockup(renderer: QSvgRenderer) -> QImage:
     painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
     renderer.render(painter, QRectF(0, 8, 184, 184))
 
+    # One-line lockup: the sidebar is narrow, so "Server Creator" made the
+    # brand look like a copy of the old app. The wordmark stands on its own.
     title = QFont("Segoe UI", 1, QFont.Weight.Bold)
-    title.setPixelSize(92)
+    title.setPixelSize(104)
     title.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 97)
     painter.setFont(title)
     painter.setPen(TEXT)
-    painter.drawText(QRectF(212, 18, width - 212, 110), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, "Crafty")
-
-    subtitle = QFont("Segoe UI", 1, QFont.Weight.Medium)
-    subtitle.setPixelSize(34)
-    painter.setFont(subtitle)
-    painter.setPen(TEXT_MUTED)
-    painter.drawText(QRectF(216, 130, width - 216, 50), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "Server Creator")
+    painter.drawText(QRectF(212, 8, width - 212, 184),
+                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "Crafty")
     painter.end()
     return image
 

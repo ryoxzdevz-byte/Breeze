@@ -17,8 +17,8 @@ from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
-    BACKUPS, CONFIGURATION, CONSOLE, INSTALLED, MODS, PLUGINS, SERVER, SERVER_LOGS,
-    SERVER_SETTINGS,
+    BACKUPS, CONFIGURATION, CONSOLE, GUIDED_CONFIG, INSTALLED, MODS, PLUGINS,
+    PLAYERS, SERVER, SERVER_LOGS, SERVER_SETTINGS, WHITELIST,
 )
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.tasks import run_task
@@ -29,10 +29,13 @@ from mcsc_gui.ui.widgets.status_badge import StatusBadge
 SECTION_TITLES: dict[str, str] = {
     SERVER: "Overview",
     CONSOLE: "Console",
+    GUIDED_CONFIG: "Config editor",
     CONFIGURATION: "Configuration",
     MODS: "Mods",
     PLUGINS: "Plugins",
     INSTALLED: "Installed",
+    PLAYERS: "Players",
+    WHITELIST: "Whitelist",
     BACKUPS: "Backups",
     SERVER_LOGS: "Logs",
     SERVER_SETTINGS: "Settings",

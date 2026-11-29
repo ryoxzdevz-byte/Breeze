@@ -5,7 +5,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton
 
-from mcsc import MohistServer, ServerConfig, ServerType
+from mcsc import ForgeServer, MohistServer, ServerConfig, ServerType
 
 from mcsc_gui.core import modrinth
 from mcsc_gui.ui.pages import server_addons
@@ -119,8 +119,11 @@ def test_mods_page_shows_popular_two_column_cards_and_adds_immediately(
 
         assert len(popular_calls) == 1
         assert popular_calls[0][0] == (ServerType.PAPER, "1.21.4")
-        assert popular_calls[0][1] == {"kind": "mod", "limit": 12}
+        assert popular_calls[0][1] == {"kind": "mod", "limit": 8}
         assert list(page.rows) == ["first", "second"]
+        assert page.page_label.text() == "Page 1"
+        assert not page.prev_button.isEnabled()
+        assert not page.next_button.isEnabled()
         assert isinstance(page.results_layout, QGridLayout)
         assert page.results_layout.columnCount() == 2
         assert page.results_layout.itemAtPosition(0, 0).widget() is page.rows["first"]
@@ -154,8 +157,59 @@ def test_mods_page_shows_popular_two_column_cards_and_adds_immediately(
         page.search.setText("shader")
         page.search_button.click()
         assert search_calls[0][0] == ("shader", ServerType.PAPER, "1.21.4")
-        assert search_calls[0][1] == {"kind": "mod", "limit": 20}
+        assert search_calls[0][1] == {"kind": "mod", "limit": 8}
+        assert page.page_label.text() == "Page 1"  # a new search resets paging
+        assert not page.prev_button.isEnabled()
         assert not any("1.21.4" in item.text() for item in page.findChildren(QLabel))
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_browse_pager_uses_offset_eight_and_resets_on_search(
+        qtbot, make_server, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    calls = []
+
+    def eight_results(prefix):
+        return [modrinth.AddonResult(f"{prefix}-{index}", f"{prefix} {index}",
+                                     "Description", kind="mod")
+                for index in range(8)]
+
+    def fake_popular(*_args, **kwargs):
+        calls.append(("popular", kwargs))
+        return eight_results("popular")
+
+    def fake_search(*_args, **kwargs):
+        calls.append(("search", kwargs))
+        return eight_results("search")
+
+    monkeypatch.setattr(modrinth, "popular", fake_popular)
+    monkeypatch.setattr(modrinth, "search", fake_search)
+    server = make_server()
+    events = ServerEvents(track_registry=False)
+    page = ServerModsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        assert page.next_button.isEnabled()  # a full page means there may be more
+        page.next_button.click()
+        assert calls[-1] == ("popular", {"kind": "mod", "limit": 8, "offset": 8})
+        assert page.page_label.text() == "Page 2"
+        assert page.prev_button.isEnabled()
+
+        page.prev_button.click()
+        assert calls[-1] == ("popular", {"kind": "mod", "limit": 8})
+        assert page.page_label.text() == "Page 1"
+        assert not page.prev_button.isEnabled()
+
+        page.search.setText("shader")
+        page.search_button.click()
+        assert calls[-1] == ("search", {"kind": "mod", "limit": 8})
+        assert page.page_label.text() == "Page 1"
+
+        page.next_button.click()
+        assert calls[-1] == ("search", {"kind": "mod", "limit": 8, "offset": 8})
+        assert page.page_label.text() == "Page 2"
     finally:
         page.dispose()
         events.close()
@@ -194,14 +248,20 @@ def test_plugins_page_add_falls_back_to_versions(qtbot, make_server, monkeypatch
         events.close()
 
 
-def test_empty_browse_pages_use_kind_specific_messages(qtbot, make_server, monkeypatch):
+def test_empty_browse_pages_use_kind_specific_messages(
+        qtbot, make_server, tmp_path, monkeypatch):
     _direct_run_blocking(monkeypatch)
     monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
-    server = make_server()
+    forge_path = tmp_path / "forge"
+    forge_path.mkdir()
+    modded = ForgeServer(ServerConfig("Forge", "1.21.4", ServerType.FORGE,
+                                      id="forge", path=forge_path))
+    paper = make_server()
     events = ServerEvents(track_registry=False)
-    for page_class, expected in (
-            (ServerModsPage, ("Search mods", "Find mods for this server.")),
-            (ServerPluginsPage, ("Search plugins", "Find plugins for this server."))):
+    for page_class, server, expected in (
+            (ServerModsPage, modded, ("Search mods", "Find mods for this server.")),
+            (ServerPluginsPage, paper,
+             ("Search plugins", "Find plugins for this server."))):
         page = page_class(server, events)
         qtbot.addWidget(page)
         try:
@@ -256,8 +316,45 @@ def test_installed_page_lists_both_kinds_and_queues_uninstall(qtbot, monkeypatch
         events.close()
 
 
-def test_browse_page_surfaces_installed_and_deferred_files(qtbot, make_server, monkeypatch):
-    """Mods/Plugins pages show what is already installed and what is queued."""
+def test_installed_page_paginates_all_files_eight_at_a_time(qtbot, tmp_path):
+    path = tmp_path / "mohist"
+    (path / "plugins").mkdir(parents=True)
+    for index in range(10):
+        (path / "plugins" / f"plugin-{index:02d}.jar").write_bytes(b"p" * 64)
+    server = MohistServer(ServerConfig("Hybrid", "1.21.4", ServerType.MOHIST,
+                                       id="hybrid", path=path))
+    events = ServerEvents(track_registry=False)
+    page = ServerInstalledPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        assert page.page_label.text() == "Page 1"
+        assert not page.prev_button.isEnabled()
+        assert page.next_button.isEnabled()
+        assert len(page.findChildren(server_addons.InstalledRow)) == 8
+        texts = [item.text() for item in page.findChildren(QLabel)]
+        assert any("plugin-00.jar" in text for text in texts)
+        assert not any("plugin-08.jar" in text for text in texts)
+
+        page.next_button.click()
+        assert page.page_label.text() == "Page 2"
+        assert page.prev_button.isEnabled()
+        assert not page.next_button.isEnabled()
+        assert len(page.findChildren(server_addons.InstalledRow)) == 2
+        texts = [item.text() for item in page.findChildren(QLabel)]
+        assert any("plugin-08.jar" in text for text in texts)
+        assert any("plugin-09.jar" in text for text in texts)
+
+        page.prev_button.click()
+        assert page.page_label.text() == "Page 1"
+        assert len(page.findChildren(server_addons.InstalledRow)) == 8
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_browse_page_does_not_expose_installed_or_deferred_files(
+        qtbot, make_server, monkeypatch):
+    """Installed and queued files live only on the Installed page now."""
     _direct_run_blocking(monkeypatch)
     monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
     server = make_server()
@@ -272,30 +369,23 @@ def test_browse_page_surfaces_installed_and_deferred_files(qtbot, make_server, m
     qtbot.addWidget(page)
     try:
         texts = [item.text() for item in page.findChildren(QLabel)]
-        assert "Installed on this server" in texts
-        assert "View all installed" in [b.text() for b in page.findChildren(QPushButton)]
-        assert any("existing.jar" in text for text in texts)
-        assert "Queued: queued.jar" in texts
-        assert "None yet." not in texts
+        assert not hasattr(page, "installed_layout")
+        assert not hasattr(page, "installed_scroll")
+        assert not hasattr(page, "manage_button")
+        assert "Installed on this server" not in texts
+        assert "View all installed" not in [b.text() for b in page.findChildren(QPushButton)]
+        assert not any("existing.jar" in text or "queued.jar" in text
+                       or "None yet." in text for text in texts)
+        assert not page.findChildren(server_addons.InstalledRow)
 
-        # Adding while a server runs reports the deferred state, not WinError 5.
-        version = modrinth.AddonVersion(
-            "v1", "New 1.0", "1.0", "1.21.4", "paper", "new.jar", "https://cdn.test/new.jar")
-        result = modrinth.AddonResult("new", "New", "New plugin", kind="plugin",
-                                      compatible_versions=(version,))
-
-        def fake_install(_server, _version):
-            (plugins / "new.jar").with_name(
-                "new.jar" + modrinth.INSTALL_PENDING_SUFFIX).write_text(
-                    "{}", encoding="utf-8")
-            return plugins / "new.jar"
-
-        monkeypatch.setattr(modrinth, "install", fake_install)
-        page._show_results([result])  # pylint: disable=protected-access
-        page.rows["new"].add_button.click()
+        # The deferred-install status is still reported, without an installed strip.
+        new_jar = plugins / "new.jar"
+        new_jar.with_name(new_jar.name + modrinth.INSTALL_PENDING_SUFFIX).write_text(
+            "{}", encoding="utf-8")
+        page._on_installed(new_jar)  # pylint: disable=protected-access
         assert page.status.text() == (
             "Queued: new.jar will be installed when the server stops or restarts")
-        assert "Queued: new.jar" in [item.text() for item in page.findChildren(QLabel)]
+        assert "Queued: new.jar" not in [item.text() for item in page.findChildren(QLabel)]
     finally:
         page.dispose()
         events.close()
@@ -309,9 +399,42 @@ def test_mods_page_explains_that_a_plugin_server_cannot_load_mods(
     events = ServerEvents(track_registry=False)
     page = ServerModsPage(server, events)
     qtbot.addWidget(page)
+    requests = []
+    page.section_requested.connect(
+        lambda server_id, section: requests.append((server_id, section)))
     try:
         assert page.status.text() == (
             "This server loads plugins, not mods. Use the Plugins section.")
+        assert page.mismatch_card is not None
+        button = next(b for b in page.findChildren(QPushButton)
+                      if b.text() == "Plugins")
+        assert button is page.mismatch_button
+        button.click()
+        assert requests == [(server.id, "plugins")]
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_plugins_page_explains_that_a_mod_server_cannot_load_plugins(
+        qtbot, tmp_path, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    monkeypatch.setattr(modrinth, "popular", lambda *a, **kw: [])
+    server = ForgeServer(ServerConfig("Forge", "1.21.4", ServerType.FORGE,
+                                      id="forge", path=tmp_path))
+    events = ServerEvents(track_registry=False)
+    page = ServerPluginsPage(server, events)
+    qtbot.addWidget(page)
+    requests = []
+    page.section_requested.connect(
+        lambda server_id, section: requests.append((server_id, section)))
+    try:
+        assert page.mismatch_card is not None
+        action = next(b for b in page.findChildren(QPushButton)
+                      if b.text() == "Mods")
+        assert action is page.mismatch_button
+        action.click()
+        assert requests == [(server.id, "mods")]
     finally:
         page.dispose()
         events.close()

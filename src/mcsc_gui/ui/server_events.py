@@ -41,6 +41,7 @@ class ServerEvents(QObject):
     server_updated = Signal(str)  # server_id (name / RAM / version changed)
     busy_changed = Signal(str)  # server_id (backup, restore, export... started or ended)
     backups_changed = Signal(str)  # server_id (backup created or deleted)
+    config_changed = Signal(str)  # server_id (a config file was saved)
     players_changed = Signal(str, object)  # server_id, players.PlayerStatus
 
     def __init__(

@@ -37,6 +37,25 @@ READY_PATTERN = re.compile(r"Done \([\d.,]+s\)!")
 
 _STREAM_LIMIT = 1024 * 1024  # max console line length
 
+# G1GC settings tuned for Minecraft. ``AlwaysPreTouch`` is deliberately not
+# used: it commits the whole heap immediately and is the main reason an idle
+# server appears to use as much RAM as its configured maximum.
+LOW_MEMORY_JVM_FLAGS: tuple[str, ...] = (
+    "-XX:+UseG1GC",
+    "-XX:+ParallelRefProcEnabled",
+    "-XX:MaxGCPauseMillis=200",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:+DisableExplicitGC",
+    "-XX:G1HeapWastePercent=5",
+    "-XX:G1MixedGCCountTarget=4",
+    "-XX:InitiatingHeapOccupancyPercent=20",
+    "-XX:G1MixedGCLiveThresholdPercent=90",
+    "-XX:G1RSetUpdatingPauseTimePercent=5",
+    "-XX:SurvivorRatio=32",
+    "-XX:+PerfDisableSharedMem",
+    "-XX:MaxTenuringThreshold=1",
+)
+
 
 class MinecraftServer:
     """A Minecraft server living in its own folder.
@@ -210,12 +229,18 @@ class MinecraftServer:
     # ------------------------------------------------------------- lifecycle
 
     def build_command(self) -> list[str]:
-        """Command line that launches the server."""
+        """Command line that launches the server.
+
+        Only 1 GB of heap is reserved at startup: reserving the whole 8 GB with
+        ``-Xms=Xmx`` was what made an idle server show several GB of RAM. The
+        heap still grows up to the configured maximum when it is needed.
+        """
         ram = self.config.ram_gb
         return [
             self.config.java_path,
             f"-Xmx{ram}G",
-            f"-Xms{ram}G",
+            f"-Xms{min(1, ram)}G",
+            *LOW_MEMORY_JVM_FLAGS,
             *self.config.jvm_args,
             "-jar",
             str(self.jar_path),

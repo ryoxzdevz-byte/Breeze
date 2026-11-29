@@ -34,6 +34,11 @@ from mcsc_gui.ui.widgets.common import button, label
 from mcsc_gui.ui.widgets.empty_state import EmptyState
 
 
+# Real pages: two columns of four cards, eight installed rows per page.
+PAGE_SIZE = 8
+INSTALLED_PAGE_SIZE = 8
+
+
 def _clear_layout(layout) -> None:
     while layout.count():
         item = layout.takeAt(0)
@@ -55,6 +60,32 @@ def _format_size(size: int) -> str:
             return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
         value /= 1024
     return f"{value:.1f} GB"
+
+
+def _make_pager(on_previous, on_next):
+    """Bottom pager shared by the browse and installed pages."""
+    row = QHBoxLayout()
+    row.setSpacing(TOKENS.spacing.sm)
+    previous = button(_("Previous"), "arrow_back")
+    previous.setObjectName("PreviousPageButton")
+    page_label = label("", "caption")
+    page_label.setObjectName("PageLabel")
+    next_button = button(_("Next"), "arrow-right")
+    next_button.setObjectName("NextPageButton")
+    previous.clicked.connect(on_previous)
+    next_button.clicked.connect(on_next)
+    row.addStretch(1)
+    row.addWidget(previous)
+    row.addWidget(page_label, 0, Qt.AlignmentFlag.AlignVCenter)
+    row.addWidget(next_button)
+    row.addStretch(1)
+    return row, previous, page_label, next_button
+
+
+def _set_pager(previous, page_label, next_button, page: int, has_next: bool) -> None:
+    previous.setEnabled(page > 1)
+    next_button.setEnabled(has_next)
+    page_label.setText(_("Page {page}", page=page))
 
 
 class AddonIcon(QLabel):
@@ -198,28 +229,6 @@ class ServerBrowseAddonsPage(ServerPage):
         self.status = label("", "muted", wrap=True)
         self.body.addWidget(self.status)
 
-        # Show what is already on the server without forcing a trip to the
-        # Installed section. The same files are managed on both pages.
-        installed_head = QHBoxLayout()
-        installed_head.setSpacing(s.sm)
-        installed_head.addWidget(label(_("Installed on this server"), "overline"), 1)
-        self.manage_button = button(_("View all installed"), "arrow-right")
-        self.manage_button.clicked.connect(lambda: self.go_to(INSTALLED))
-        installed_head.addWidget(self.manage_button)
-        self.body.addLayout(installed_head)
-        self.installed_scroll = QScrollArea()
-        self.installed_scroll.setObjectName("AddonsScroll")
-        self.installed_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.installed_scroll.setWidgetResizable(True)
-        self.installed_scroll.setMaximumHeight(150)
-        self.installed_scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        installed_content = QWidget()
-        self.installed_layout = QVBoxLayout(installed_content)
-        self.installed_layout.setSpacing(s.xs)
-        self.installed_scroll.setWidget(installed_content)
-        self.body.addWidget(self.installed_scroll)
-
         self.scroll = QScrollArea()
         self.scroll.setObjectName("AddonsScroll")
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -238,71 +247,66 @@ class ServerBrowseAddonsPage(ServerPage):
         self.results_layout.setColumnStretch(0, 1)
         self.results_layout.setColumnStretch(1, 1)
         content_layout.addWidget(self.results_title)
-        content_layout.addWidget(self.results_widget, 1)
-        content_layout.addStretch(1)
+        content_layout.addWidget(self.results_widget)
         self.scroll.setWidget(content)
         self.body.addWidget(self.scroll, 1)
 
+        pager, self.prev_button, self.page_label, self.next_button = _make_pager(
+            lambda: self._go_page(-1), lambda: self._go_page(1))
+        self.body.addLayout(pager)
+
         self.rows: dict[str, AddonCard] = {}
-        self._reload_installed()
+        self.page = 1
+        self._has_next = False
+        self._query = ""
+        self.mismatch_card: EmptyState | None = None
+        self.mismatch_button = None
+        self._set_pager()
         self._show_empty_state()
         self._load(popular=True)
+
+    # ------------------------------------------------------------- paging
+
+    def _set_pager(self) -> None:
+        _set_pager(self.prev_button, self.page_label, self.next_button,
+                   self.page, self._has_next)
+
+    def _go_page(self, delta: int) -> None:
+        """Move one page forward/back, reloading the same search/popular list."""
+        target = self.page + delta
+        if target < 1 or (delta > 0 and not self._has_next):
+            return
+        self.page = target
+        self._set_pager()
+        self._load(popular=not self._query, query=self._query)
 
     # ------------------------------------------------------------- searching
 
     def _kind_label(self) -> str:
         return _("mods") if self.kind == "mod" else _("plugins")
 
-    def refresh(self) -> None:
-        super().refresh()
-        self._reload_installed()
-
-    def _reload_installed(self) -> None:
-        """Discover files already in this server's mods/plugins folder."""
-        _clear_layout(self.installed_layout)
-        try:
-            items = modrinth.installed(self.server, self.kind)
-            pending = modrinth.pending_installs(self.server)
-        except OSError:
-            items, pending = [], []
-        if not items and not pending:
-            self.installed_layout.addWidget(label(_("None yet."), "muted"))
-            return
-        for addon in items:
-            row = InstalledRow(addon, self.kind)
-            row.uninstall_requested.connect(self._uninstall)
-            self.installed_layout.addWidget(row)
-        for target in pending:
-            if modrinth.addon_dir(
-                    self.server.config.server_type, self.server.server_dir,
-                    self.kind) not in target.parents:
-                continue
-            self.installed_layout.addWidget(
-                label(_("Queued: {name}", name=target.name), "caption"))
-        self.installed_layout.addStretch(1)
-
-    def _uninstall(self, addon: modrinth.InstalledAddon) -> None:
-        """Hide an installed row now; the jar is removed at the next restart."""
-        modrinth.queue_uninstall(self.server, addon)
-        self.status.setText(_("Queued for removal: {name}", name=addon.file_name))
-        self._reload_installed()
-
     def _open_folder(self) -> None:
         open_file_explorer(modrinth.addon_dir(
             self.server.config.server_type, self.server.server_dir, self.kind))
 
     def _load(self, *, popular: bool, query: str = "") -> None:
+        self._query = "" if popular else query
+        self._has_next = False  # last page's fullness is no longer valid
+        self._set_pager()
+        offset = (self.page - 1) * PAGE_SIZE
         if popular:
             self.status.setText(_("Loading the most popular {kind}...",
                                   kind=self._kind_label()))
             fn = modrinth.popular
             args = (self.server.config.server_type, self.server.version)
-            kwargs: dict = {"kind": self.kind, "limit": 12}
+            kwargs: dict = {"kind": self.kind, "limit": PAGE_SIZE}
         else:
             self.status.setText(_("Searching Modrinth..."))
             fn = modrinth.search
             args = (query, self.server.config.server_type, self.server.version)
-            kwargs = {"kind": self.kind, "limit": 20}
+            kwargs = {"kind": self.kind, "limit": PAGE_SIZE}
+        if offset > 0:
+            kwargs["offset"] = offset
         run_blocking(
             fn, *args,
             progress=_("Searching Modrinth..."),
@@ -313,12 +317,17 @@ class ServerBrowseAddonsPage(ServerPage):
 
     def search_addons(self) -> None:
         query = self.search.text().strip()
+        self.page = 1  # every new search (or popular reset) starts over
         if not query:
             self._load(popular=True)
             return
         self._load(popular=False, query=query)
 
     def _show_empty_state(self) -> None:
+        self.mismatch_card = None
+        self.mismatch_button = None
+        self._has_next = False
+        self._set_pager()
         _clear_layout(self.results_layout)
         title = _("Search mods") if self.kind == "mod" else _("Search plugins")
         body = (_("Find mods for this server.") if self.kind == "mod"
@@ -326,21 +335,58 @@ class ServerBrowseAddonsPage(ServerPage):
         self.results_layout.addWidget(
             EmptyState("puzzle-outline", title, body), 0, 0, 1, 2)
 
+    def _kind_mismatch(self) -> str | None:
+        """Section to suggest when this fork cannot load the current kind."""
+        server_type = self.server.config.server_type
+        if modrinth.loaders_for(server_type, self.kind):
+            return None
+        other = "plugin" if self.kind == "mod" else "mod"
+        if not modrinth.loaders_for(server_type, other):
+            return None  # e.g. vanilla: neither kind can be loaded
+        return PLUGINS if other == "plugin" else MODS
+
+    def _show_kind_mismatch(self, target: str) -> bool:
+        """Visible explanation + action instead of a blank/irrelevant result grid."""
+        if self.kind == "mod":
+            self.status.setText(_(
+                "This server loads plugins, not mods. Use the Plugins section."))
+            title = _("Mods aren't available here")
+            body = _("This server can't load mods. Browse compatible plugins instead.")
+            section = _("Plugins")
+        else:
+            self.status.setText(_(
+                "This server loads mods, not plugins. Use the Mods section."))
+            title = _("Plugins aren't available here")
+            body = _("This server can't load plugins. Browse compatible mods instead.")
+            section = _("Mods")
+        action = button(section, "arrow-right", variant="primary")
+        action.setObjectName("SwitchKindButton")
+        action.clicked.connect(lambda: self.go_to(target))
+        card = EmptyState("plugin" if target == PLUGINS else "mod", title, body, action)
+        card.setObjectName("KindMismatchCard")
+        self.mismatch_card = card
+        self.mismatch_button = action
+        self.results_layout.addWidget(card, 0, 0, 1, 2)
+        return True
+
     def _show_results(self, results: list[modrinth.AddonResult]) -> None:
         _clear_layout(self.results_layout)
         self.rows.clear()
+        self.mismatch_card = None
+        self.mismatch_button = None
+        self._has_next = len(results) >= PAGE_SIZE
+        self._set_pager()
         if not results:
-            if (self.kind == "mod"
-                    and not modrinth.supports_mods(self.server.config.server_type)):
-                self.status.setText(_(
-                    "This server loads plugins, not mods. Use the Plugins section."))
-            else:
+            target = self._kind_mismatch()
+            if target is None:
                 self.status.setText(_("No compatible {kind} found for this server.",
                                       kind=self._kind_label()))
-            self._show_empty_state()
+                self._show_empty_state()
+            else:
+                self._show_kind_mismatch(target)
             return
         self.status.setText(_("Showing popular {kind}", kind=self._kind_label()))
-        for index, result in enumerate(results):
+        for index, result in enumerate(results[:PAGE_SIZE]):
             card = AddonCard(result)
             card.add_requested.connect(self._add)
             self.rows[result.id] = card
@@ -388,7 +434,6 @@ class ServerBrowseAddonsPage(ServerPage):
                 name=Path(path).name))
         else:
             self.status.setText(_("Added to the server"))
-        self._reload_installed()
 
 
 class ServerModsPage(ServerBrowseAddonsPage):
@@ -447,7 +492,26 @@ class ServerInstalledPage(ServerPage):
         self.scroll.setWidget(content)
         self.body.addWidget(self.scroll, 1)
 
+        pager, self.prev_button, self.page_label, self.next_button = _make_pager(
+            lambda: self._go_page(-1), lambda: self._go_page(1))
+        self.body.addLayout(pager)
+
+        self.page = 1
+        self._has_next = False
+        self._all_items: list[tuple[str, modrinth.InstalledAddon]] = []
+        self._set_pager()
         self.refresh()
+
+    def _set_pager(self) -> None:
+        _set_pager(self.prev_button, self.page_label, self.next_button,
+                   self.page, self._has_next)
+
+    def _go_page(self, delta: int) -> None:
+        target = self.page + delta
+        if target < 1 or (delta > 0 and not self._has_next):
+            return
+        self.page = target
+        self._render_installed()
 
     def _open_folder(self) -> None:
         open_file_explorer(self.server.server_dir)
@@ -457,16 +521,28 @@ class ServerInstalledPage(ServerPage):
         self._reload_installed()
 
     def _reload_installed(self) -> None:
-        _clear_layout(self.rows_layout)
         items: list[tuple[str, modrinth.InstalledAddon]] = []
         # A hybrid (or misconfigured) server can hold both kinds: list them all.
         for kind in ("plugin", "mod"):
             items.extend((kind, addon)
                          for addon in modrinth.installed(self.server, kind))
-        if not items:
+        self._all_items = items
+        self._render_installed()
+
+    def _render_installed(self) -> None:
+        items = self._all_items
+        pages = max(1, (len(items) + INSTALLED_PAGE_SIZE - 1) // INSTALLED_PAGE_SIZE)
+        self.page = min(self.page, pages)
+        start = (self.page - 1) * INSTALLED_PAGE_SIZE
+        end = start + INSTALLED_PAGE_SIZE
+        self._has_next = end < len(items)
+        self._set_pager()
+        _clear_layout(self.rows_layout)
+        visible = items[start:end]
+        if not visible:
             self.rows_layout.addWidget(label(_("No files installed."), "muted"))
             return
-        for kind, addon in items:
+        for kind, addon in visible:
             row = InstalledRow(addon, kind)
             row.uninstall_requested.connect(self._uninstall)
             self.rows_layout.addWidget(row)

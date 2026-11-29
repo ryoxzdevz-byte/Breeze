@@ -21,11 +21,11 @@ from PySide6.QtWidgets import (
 
 from mcsc import MinecraftServer
 
-from mcsc_gui.core import server_manager as sm
+from mcsc_gui.core import player_records, server_manager as sm
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
-    BACKUPS, CONFIGURATION, CONSOLE, DASHBOARD, INSTALLED, MODS, PLUGINS, SERVER,
-    SERVER_LOGS, SERVER_SETTINGS,
+    BACKUPS, CONFIGURATION, CONSOLE, DASHBOARD, GUIDED_CONFIG, INSTALLED, MODS,
+    PLUGINS, PLAYERS, SERVER, SERVER_LOGS, SERVER_SETTINGS, WHITELIST,
 )
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -39,10 +39,13 @@ from mcsc_gui.utils import get_static_path
 SERVER_NAV: tuple[tuple[str, str, str], ...] = (
     (SERVER, "Overview", "view-dashboard-outline"),
     (CONSOLE, "Console", "terminal"),
+    (GUIDED_CONFIG, "Config editor", "tune"),
     (CONFIGURATION, "Configuration", "file-cog-outline"),
     (MODS, "Mods", "mod"),
     (PLUGINS, "Plugins", "plugin"),
     (INSTALLED, "Installed", "check-circle-outline"),
+    (PLAYERS, "Players", "players"),
+    (WHITELIST, "Whitelist", "account-check-outline"),
     (BACKUPS, "Backups", "archive-outline"),
     (SERVER_LOGS, "Logs", "file-document-outline"),
     (SERVER_SETTINGS, "Settings", "tune"),
@@ -200,6 +203,7 @@ class Sidebar(QFrame):
             btn.setIcon(icon(icon_name, TOKENS.palette.accent if active
                              else TOKENS.palette.text_muted))
         self.refresh_server()
+        self._update_conditional_sections()
 
     def refresh_server(self, server_id: str | None = None) -> None:
         """Re-read name, state and version of the shown server."""
@@ -211,9 +215,22 @@ class Sidebar(QFrame):
         self.server_badge.set_state(server.state)
         self.server_badge.set_activity(sm.activity_label(server))
         self.server_details.setText(f"{config.server_type.label} {config.version}")
+        self._update_conditional_sections()
+
+    def _update_conditional_sections(self) -> None:
+        """The Whitelist tab exists only while the whitelist property is on."""
+        if self.server is None:
+            return
+        try:
+            enabled = player_records.whitelist_enabled(self.server)
+        except OSError:
+            enabled = False
+        self.section_buttons[WHITELIST].setVisible(enabled)
 
     def _on_section_clicked(self, section: str) -> None:
         if self.server is None:
+            return
+        if section == WHITELIST and self.section_buttons[WHITELIST].isHidden():
             return
         # Keep the highlight on the current section until the navigation happens
         self.section_buttons[section].setChecked(section == self.section)

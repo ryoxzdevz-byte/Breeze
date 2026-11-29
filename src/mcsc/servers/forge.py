@@ -10,7 +10,7 @@ from pathlib import Path
 from mcsc.config import ServerType
 from mcsc.download import download_file
 from mcsc.exceptions import InstallError, UnsupportedVersionError
-from mcsc.servers.base import MinecraftServer
+from mcsc.servers.base import LOW_MEMORY_JVM_FLAGS, MinecraftServer
 from mcsc.system import NO_WINDOW_FLAGS
 from mcsc.versions import version_key
 
@@ -104,7 +104,8 @@ class ForgeServer(MinecraftServer):
         command = [self.config.java_path]
         if (self.server_dir / "user_jvm_args.txt").is_file():
             command.append("@user_jvm_args.txt")
-        # After user_jvm_args.txt, so the configured RAM wins.
-        command += [f"-Xmx{ram}G", f"-Xms{ram}G", *self.config.jvm_args]
+        # After user_jvm_args.txt, so the configured RAM and tuned GC win.
+        command += [f"-Xmx{ram}G", f"-Xms{min(1, ram)}G",
+                    *LOW_MEMORY_JVM_FLAGS, *self.config.jvm_args]
         command += [f"@{self._args_file().as_posix()}", "nogui"]
         return command

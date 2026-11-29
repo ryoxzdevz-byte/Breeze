@@ -26,16 +26,19 @@ LOGS = "logs"  # app-wide log browser (not a server section)
 # Sections of a server page, in sidebar order (the sidebar becomes contextual on them)
 SERVER = "server"  # overview
 CONSOLE = "console"
-CONFIGURATION = "configuration"
+GUIDED_CONFIG = "guided_config"  # one guided editor, grouped by what options do
+CONFIGURATION = "configuration"  # advanced: raw config files
 MODS = "mods"
 PLUGINS = "plugins"
 INSTALLED = "installed"
+PLAYERS = "players"
+WHITELIST = "whitelist"  # shown only when the whitelist property is enabled
 BACKUPS = "backups"
 SERVER_LOGS = "server_logs"  # one server's Minecraft logs and crash reports
 SERVER_SETTINGS = "server_settings"
 SERVER_SECTIONS = (
-    SERVER, CONSOLE, CONFIGURATION, MODS, PLUGINS, INSTALLED, BACKUPS, SERVER_LOGS,
-    SERVER_SETTINGS,
+    SERVER, CONSOLE, GUIDED_CONFIG, CONFIGURATION, MODS, PLUGINS, INSTALLED,
+    PLAYERS, WHITELIST, BACKUPS, SERVER_LOGS, SERVER_SETTINGS,
 )
 EDITOR = "editor"  # a config file, opened from the configuration section
 

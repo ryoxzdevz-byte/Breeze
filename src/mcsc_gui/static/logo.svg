@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <title>Minecraft Server Creator</title>
+  <title>Crafty</title>
   <!-- Server Block: isometric block whose sides are a server rack -->
   <polygon points="32,6 56,18 32,30 8,18" fill="#5bbf3a"/>
   <polygon points="8,18 32,30 32,58 8,46" fill="#9c6b3f"/>
