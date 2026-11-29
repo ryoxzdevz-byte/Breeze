@@ -25,7 +25,7 @@ from mcsc_gui.ui.widgets.context_menu import ContextMenu
 from mcsc_gui.ui.widgets.toast import ToastManager
 from mcsc_gui.utils import get_static_path
 
-APP_NAME = "Minecraft Server Creator"
+APP_NAME = "Crafty"
 MESSAGE_TIMEOUT_MS = 8000
 
 _ICONS = {

@@ -21,10 +21,12 @@ USER_SETTINGS_PATH = os.path.join(user_data_dir("mcsc"), "config", "user_setting
 # close_to_tray: closing the window hides it in the system tray instead of quitting
 # tray_hint_shown: the "still running in the tray" notification was already shown once
 # auto_update_attempted: the last version the automatic update (always on) tried to install
+# craftip_*: CraftIP relay defaults and bandwidth limit (per-server values can override)
 KNOWN_SETTINGS = [
     "language", "native_title_bar", "shortcut_prompt_shown", "auto_backup", "backup_retention",
     "last_seen_version", "start_with_os", "close_to_tray", "tray_hint_shown",
-    "auto_update_attempted",
+    "auto_update_attempted", "craftip_relay_host", "craftip_relay_port", "craftip_suffix",
+    "craftip_bandwidth_kbps", "craftip_local_relay",
 ]
 
 # Use the OS title bar unless the user opts into the custom one
@@ -37,6 +39,14 @@ DEFAULT_BACKUP_RETENTION = 5
 
 # Closing the window keeps the app (and its servers) running in the tray
 DEFAULT_CLOSE_TO_TRAY = True
+
+# CraftIP defaults. The relay is local by default so the feature works out of
+# the box for testing; set the host to a public relay to use *.t.craftip.net.
+CRAFTIP_DEFAULT_RELAY_HOST = "127.0.0.1"
+CRAFTIP_DEFAULT_RELAY_PORT = 25576
+CRAFTIP_DEFAULT_SUFFIX = ".t.craftip.net"
+CRAFTIP_DEFAULT_BANDWIDTH_KBPS = 0  # 0 = unlimited
+CRAFTIP_DEFAULT_LOCAL_RELAY = True
 
 
 def _to_bool(value) -> bool:
@@ -66,6 +76,22 @@ def _to_retention(value) -> int:
     return value
 
 
+def _to_port(value) -> int:
+    """A valid TCP port."""
+    value = int(value)
+    if not 1 <= value <= 65535:
+        raise ValueError(f"Not a TCP port: {value}")
+    return value
+
+
+def _to_bandwidth(value) -> int:
+    """A bandwidth limit in KB/s (0 = unlimited)."""
+    value = int(value)
+    if value < 0:
+        raise ValueError(f"Bandwidth can't be negative: {value}")
+    return value
+
+
 TYPES_CONVERTION = {
     "language": str,
     "native_title_bar": _to_bool,
@@ -77,6 +103,11 @@ TYPES_CONVERTION = {
     "close_to_tray": _to_bool,
     "tray_hint_shown": _to_bool,
     "auto_update_attempted": str,
+    "craftip_relay_host": str,
+    "craftip_relay_port": _to_port,
+    "craftip_suffix": str,
+    "craftip_bandwidth_kbps": _to_bandwidth,
+    "craftip_local_relay": _to_bool,
 }
 
 

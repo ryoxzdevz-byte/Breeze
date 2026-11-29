@@ -31,8 +31,8 @@ DISABLE_ENV = "MCSC_NO_AUTOSTART"
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APPROVED_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
-VALUE_NAME = "MinecraftServerCreator"
-LINUX_AUTOSTART_FILE = "mcsc.desktop"
+VALUE_NAME = "Crafty"
+LINUX_AUTOSTART_FILE = "crafty.desktop"
 
 # StartupApproved: 12 bytes, the first one tells whether the entry is enabled.
 # Task Manager writes 0x03 (or 0x07) when the user disables it.

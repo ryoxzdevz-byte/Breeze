@@ -36,12 +36,12 @@ def test_create_linux_shortcuts(linux):
 
     created = shortcuts.create_shortcuts()
 
-    desktop = linux / "Desktop" / "mcsc.desktop"
-    menu = linux / "share" / "applications" / "mcsc.desktop"
+    desktop = linux / "Desktop" / "crafty.desktop"
+    menu = linux / "share" / "applications" / "crafty.desktop"
     assert created == [desktop, menu]
     assert shortcuts.desktop_shortcut_exists()
     entry = desktop.read_text(encoding="utf-8")
-    assert "Name=Minecraft Server Creator" in entry
+    assert "Name=Crafty" in entry
     assert "-m mcsc_gui" in entry
     icon = linux / "data" / "icons" / "logo-512.png"
     assert f"Icon={icon}" in entry
@@ -49,7 +49,7 @@ def test_create_linux_shortcuts(linux):
 
 
 def test_create_only_desktop(linux):
-    assert shortcuts.create_shortcuts(menu=False) == [linux / "Desktop" / "mcsc.desktop"]
+    assert shortcuts.create_shortcuts(menu=False) == [linux / "Desktop" / "crafty.desktop"]
 
 
 def test_unsupported_platform(monkeypatch):
@@ -63,6 +63,6 @@ def test_unsupported_platform(monkeypatch):
 @pytest.mark.skipif(platform.system() != "Windows", reason="Windows .lnk")
 def test_create_windows_lnk(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(shortcuts, "user_data_dir", lambda _name: str(tmp_path / "data"))
-    path = tmp_path / "MCSC.lnk"
+    path = tmp_path / "Crafty.lnk"
     shortcuts._create_windows_shortcut(path, shortcuts._install_icon())
     assert path.exists() and path.stat().st_size > 0

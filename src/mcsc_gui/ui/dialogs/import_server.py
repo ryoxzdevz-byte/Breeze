@@ -1,4 +1,4 @@
-"""Import server dialog: from an MCSC export (.zip) or from an existing server folder.
+"""Import server dialog: from an Crafty export (.zip) or from an existing server folder.
 
 Flow: choose the source -> preview (type, version, size) -> name, RAM, EULA -> import.
 The archive/folder is never changed; the server gets a new id and folder.
@@ -40,7 +40,7 @@ PickPath = Callable[[QWidget], str | None]
 
 def pick_archive(parent: QWidget) -> str | None:
     path, _filter = QFileDialog.getOpenFileName(
-        parent, _("Import server"), str(Path.home()), _("MCSC export") + " (*.zip)"
+        parent, _("Import server"), str(Path.home()), _("Crafty export") + " (*.zip)"
     )
     return path or None
 
@@ -65,7 +65,7 @@ class ImportServerDialog(OverlayDialog):
         s = TOKENS.spacing
 
         self.body.addWidget(label(
-            _("Import a server exported from MCSC, or an existing server folder "
+            _("Import a server exported from Crafty, or an existing server folder "
               "(it is copied, never moved)."), "muted", wrap=True))
         sources = QHBoxLayout()
         sources.setSpacing(s.sm)

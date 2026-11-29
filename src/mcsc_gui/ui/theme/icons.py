@@ -57,6 +57,8 @@ ICON_MAP: dict[str, str] = {
     "auto_start": "rocket-launch-outline",
     "players": "account-multiple-outline",
     "player": "account-outline",
+    "plugin": "puzzle-outline",
+    "mod": "cube-outline",
     "trend": "chart-line",
 }
 

@@ -5,10 +5,19 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QComboBox, QCompleter, QHBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QCompleter,
+    QHBoxLayout,
+    QLineEdit,
+    QSpinBox,
+    QWidget,
+)
 
 from mcsc import MinecraftServer, suggested_ram_gb, total_ram_gb
 
+from mcsc_gui.core import craftip
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.dialogs.fields import Field, name_field, validate_name
@@ -85,13 +94,67 @@ class CreateServerDialog(OverlayDialog):
         row.addWidget(self.version_field, 1)
         self.body.addLayout(row)
 
+        port_row = QHBoxLayout()
+        port_row.setSpacing(s.md)
+        self.port = QSpinBox()
+        self.port.setRange(1, 65535)
+        self.port.setValue(25565)
+        self.port.lineEdit().setTextMargins(s.md, 0, 0, 0)
+        self.port_field = Field(_("Port"), self.port)
+        port_row.addWidget(self.port_field, 1)
+        port_row.addStretch(1)
+        self.body.addLayout(port_row)
+
+        self.body.addWidget(separator())
+        defaults = craftip.global_config()
+        self.craftip_enabled = QCheckBox(_("Enable CraftIP tunnel"))
+        self.craftip_enabled.setToolTip(_(
+            "Players connect with the CraftIP address shown on the server overview."))
+        self.body.addWidget(self.craftip_enabled)
+
+        relay_row = QHBoxLayout()
+        relay_row.setSpacing(s.md)
+        self.craftip_relay_host = QLineEdit(defaults.relay_host)
+        self.craftip_relay_host.setPlaceholderText(defaults.relay_host)
+        self.craftip_relay_host_field = Field(_("Relay host"), self.craftip_relay_host)
+        relay_row.addWidget(self.craftip_relay_host_field, 1)
+        self.craftip_relay_port = QSpinBox()
+        self.craftip_relay_port.setRange(1, 65535)
+        self.craftip_relay_port.setValue(defaults.relay_port)
+        self.craftip_relay_port.lineEdit().setTextMargins(s.md, 0, 0, 0)
+        self.craftip_relay_port_field = Field(_("Relay port"), self.craftip_relay_port)
+        relay_row.addWidget(self.craftip_relay_port_field, 1)
+        self.body.addLayout(relay_row)
+
+        craftip_row = QHBoxLayout()
+        craftip_row.setSpacing(s.md)
+        self.craftip_suffix = QLineEdit(defaults.suffix)
+        self.craftip_suffix.setPlaceholderText(defaults.suffix)
+        self.craftip_suffix_field = Field(_("CraftIP suffix"), self.craftip_suffix)
+        craftip_row.addWidget(self.craftip_suffix_field, 1)
+        self.craftip_bandwidth = QSpinBox()
+        self.craftip_bandwidth.setRange(0, 100_000_000)
+        self.craftip_bandwidth.setValue(defaults.bandwidth_kbps)
+        self.craftip_bandwidth.setSpecialValueText(_("Unlimited"))
+        self.craftip_bandwidth.lineEdit().setTextMargins(s.md, 0, 0, 0)
+        self.craftip_bandwidth_field = Field(_("Bandwidth limit (KB/s)"), self.craftip_bandwidth)
+        craftip_row.addWidget(self.craftip_bandwidth_field, 1)
+        self.body.addLayout(craftip_row)
+        self.body.addWidget(label(
+            _("The CraftIP address is generated as soon as the server is created."),
+            "muted", wrap=True))
+
         self.cancel_button = self.add_button(button(_("Cancel"), "close"))
         self.create_button = self.add_button(button(_("Create"), "add", variant="primary"))
         self.cancel_button.clicked.connect(self.reject)
         self.create_button.clicked.connect(self.submit)
         self.create_button.setDefault(True)
-        self._form_widgets = [self.name.widget, self.eula, self.ram, self.type_combo,
-                              self.version_combo, self.cancel_button]
+        self._form_widgets = [
+            self.name.widget, self.eula, self.ram, self.type_combo, self.version_combo,
+            self.port, self.craftip_enabled, self.craftip_relay_host,
+            self.craftip_relay_port, self.craftip_suffix, self.craftip_bandwidth,
+            self.cancel_button,
+        ]
 
         self.type_combo.currentIndexChanged.connect(self.reload_versions)
         self._update_create_enabled()
@@ -163,7 +226,33 @@ class CreateServerDialog(OverlayDialog):
         elif self.versions and self.version not in self.versions:
             version_error = _("Select a version from the list")
         self.version_field.set_error(version_error)
-        return name_error is None and version_error is None
+
+        host_error = suffix_error = None
+        if self.craftip_enabled.isChecked():
+            if not self.craftip_relay_host.text().strip():
+                host_error = _("Relay host can't be empty")
+            if not self.craftip_suffix.text().strip():
+                suffix_error = _("CraftIP suffix can't be empty")
+        self.craftip_relay_host_field.set_error(host_error)
+        self.craftip_suffix_field.set_error(suffix_error)
+        return (name_error is None and version_error is None
+                and host_error is None and suffix_error is None)
+
+    def _create_options(self) -> dict:
+        """Non-default create options, so the plain create call stays unchanged."""
+        options: dict = {}
+        port = self.port.value()
+        if port != 25565:
+            options["port"] = port
+        if self.craftip_enabled.isChecked():
+            options.update(
+                craftip_enabled=True,
+                craftip_relay_host=self.craftip_relay_host.text().strip(),
+                craftip_relay_port=self.craftip_relay_port.value(),
+                craftip_suffix=self.craftip_suffix.text().strip(),
+                craftip_bandwidth_kbps=self.craftip_bandwidth.value(),
+            )
+        return options
 
     def submit(self) -> None:
         if self.busy or not self.eula.isChecked() or not self.validate():
@@ -188,7 +277,8 @@ class CreateServerDialog(OverlayDialog):
 
         run_task(
             sm.create_server(name=name, version=self.version, server_type=self.server_type,
-                             ram_gb=self.ram.value(), accept_eula=self.eula.isChecked()),
+                             ram_gb=self.ram.value(), accept_eula=self.eula.isChecked(),
+                             **self._create_options()),
             progress=_("Creating server {name}", name=name),
             success=_("Server created!"),
             on_success=done,

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -24,6 +25,11 @@ from mcsc_gui.core.translations import current_language, languages_map
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.core.user_settings import (
     AUTO_BACKUP_POLICIES,
+    CRAFTIP_DEFAULT_BANDWIDTH_KBPS,
+    CRAFTIP_DEFAULT_LOCAL_RELAY,
+    CRAFTIP_DEFAULT_RELAY_HOST,
+    CRAFTIP_DEFAULT_RELAY_PORT,
+    CRAFTIP_DEFAULT_SUFFIX,
     DEFAULT_CLOSE_TO_TRAY,
     DEFAULT_AUTO_BACKUP,
     DEFAULT_BACKUP_RETENTION,
@@ -62,7 +68,7 @@ class AppSettingsDialog(OverlayDialog):
         texts = QVBoxLayout()
         texts.setSpacing(2)
         # Wrap so the name is never clipped next to the (wide) logo
-        texts.addWidget(label("Minecraft Server Creator", "title", wrap=True))
+        texts.addWidget(label("Crafty", "title", wrap=True))
         texts.addWidget(label(_("Version: {version}", version=get_current_version()), "muted"))
         about.addLayout(texts, 1)
         self.body.addLayout(about)
@@ -129,6 +135,51 @@ class AppSettingsDialog(OverlayDialog):
         backups.addWidget(Field(_("Automatic backups to keep"), self.backup_retention), 1)
         self.body.addLayout(backups)
 
+        # CraftIP defaults used by new servers and by the optional local relay
+        self.craftip_local_relay = QCheckBox(_("Run a local CraftIP relay"))
+        self.craftip_local_relay.setChecked(bool(current.get(
+            "craftip_local_relay", CRAFTIP_DEFAULT_LOCAL_RELAY)))
+        self.craftip_local_relay.setToolTip(_(
+            "Accept CraftIP tunnels on this computer. Turn it off if you use a public relay."))
+        self.body.addWidget(self.craftip_local_relay)
+
+        craftip_relay = QHBoxLayout()
+        craftip_relay.setSpacing(TOKENS.spacing.md)
+        self.craftip_relay_host = QLineEdit(str(current.get(
+            "craftip_relay_host", CRAFTIP_DEFAULT_RELAY_HOST)))
+        self.craftip_relay_port = QSpinBox()
+        self.craftip_relay_port.setRange(1, 65535)
+        self.craftip_relay_port.lineEdit().setTextMargins(TOKENS.spacing.md, 0, 0, 0)
+        try:
+            relay_port = int(current.get("craftip_relay_port", CRAFTIP_DEFAULT_RELAY_PORT))
+        except (TypeError, ValueError):
+            relay_port = CRAFTIP_DEFAULT_RELAY_PORT
+        self.craftip_relay_port.setValue(relay_port)
+        craftip_relay.addWidget(Field(_("CraftIP relay host"), self.craftip_relay_host), 1)
+        craftip_relay.addWidget(Field(_("CraftIP relay port"), self.craftip_relay_port), 1)
+        self.body.addLayout(craftip_relay)
+
+        craftip_limits = QHBoxLayout()
+        craftip_limits.setSpacing(TOKENS.spacing.md)
+        self.craftip_suffix = QLineEdit(str(current.get(
+            "craftip_suffix", CRAFTIP_DEFAULT_SUFFIX)))
+        self.craftip_bandwidth = QSpinBox()
+        self.craftip_bandwidth.setRange(0, 100_000_000)
+        self.craftip_bandwidth.lineEdit().setTextMargins(TOKENS.spacing.md, 0, 0, 0)
+        self.craftip_bandwidth.setSpecialValueText(_("Unlimited"))
+        try:
+            bandwidth = int(current.get(
+                "craftip_bandwidth_kbps", CRAFTIP_DEFAULT_BANDWIDTH_KBPS))
+        except (TypeError, ValueError):
+            bandwidth = CRAFTIP_DEFAULT_BANDWIDTH_KBPS
+        self.craftip_bandwidth.setValue(max(0, bandwidth))
+        craftip_limits.addWidget(Field(_("CraftIP suffix"), self.craftip_suffix), 1)
+        craftip_limits.addWidget(Field(_("Bandwidth limit (KB/s)"), self.craftip_bandwidth), 1)
+        self.body.addLayout(craftip_limits)
+        self.body.addWidget(label(
+            _("A public .t.craftip.net address needs an external relay with wildcard DNS."),
+            "muted", wrap=True))
+
         self.shortcut_button = None
         if shortcuts.is_supported():
             shortcut_row = QHBoxLayout()
@@ -167,6 +218,12 @@ class AppSettingsDialog(OverlayDialog):
             "native_title_bar": self.native_title_bar.isChecked(),
             "auto_backup": self.auto_backup.currentData(),
             "backup_retention": self.backup_retention.value(),
+            "craftip_relay_host": self.craftip_relay_host.text().strip()
+                                  or CRAFTIP_DEFAULT_RELAY_HOST,
+            "craftip_relay_port": self.craftip_relay_port.value(),
+            "craftip_suffix": self.craftip_suffix.text().strip() or CRAFTIP_DEFAULT_SUFFIX,
+            "craftip_bandwidth_kbps": self.craftip_bandwidth.value(),
+            "craftip_local_relay": self.craftip_local_relay.isChecked(),
         }
         if self.start_with_os is not None:
             values["start_with_os"] = self.start_with_os.isChecked()
@@ -199,5 +256,5 @@ class AppSettingsDialog(OverlayDialog):
 
 def start_with_os_text() -> str:
     if platform.system() == "Windows":
-        return _("Start MCSC when Windows starts")
-    return _("Start MCSC when you log in")
+        return _("Start Crafty when Windows starts")
+    return _("Start Crafty when you log in")

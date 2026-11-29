@@ -1,0 +1,141 @@
+"""Modrinth client: strict compatibility, split kinds and verified installs."""
+
+import hashlib
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from mcsc import ServerType
+from mcsc.exceptions import DownloadError
+
+from mcsc_gui.core import modrinth
+
+
+def test_loader_and_kind_mapping():
+    assert modrinth.supports_mods(ServerType.FABRIC)
+    assert modrinth.supports_mods(ServerType.MOHIST)
+    assert not modrinth.supports_mods(ServerType.PAPER)
+    assert modrinth.project_kind(ServerType.PAPER) == "plugin"
+    assert modrinth.project_kind(ServerType.FORGE) == "mod"
+    assert modrinth.loader_for(ServerType.PURPUR) == "purpur"
+    assert modrinth.loaders_for(ServerType.PURPUR) == ("purpur", "paper")
+    assert modrinth.loader_for(ServerType.NEOFORGE) == "neoforge"
+    assert modrinth.loader_for(ServerType.MAGMA) == "forge"
+    assert modrinth.available_kinds(ServerType.PAPER) == ("plugin",)
+    assert modrinth.available_kinds(ServerType.MOHIST) == ("plugin", "mod")
+    assert modrinth.available_kinds(ServerType.VANILLA) == ()
+    assert modrinth.describe_kind(ServerType.PAPER) == "Paper · plugin"
+
+
+def test_search_uses_facets_and_filters_by_real_version_files(monkeypatch):
+    calls = []
+    payloads = {
+        "essential": [{
+            "id": "v1", "name": "Essentials 1", "version_number": "1.0",
+            "game_versions": ["1.21.4"], "loaders": ["paper", "purpur"],
+            "files": [{"filename": "Essentials.jar", "url": "https://cdn.test/essentials.jar",
+                       "hashes": {"sha512": "abc"}}],
+        }],
+        "folia-only": [{
+            "id": "v2", "name": "Folia only", "version_number": "2.0",
+            "game_versions": ["1.21.4"], "loaders": ["folia"],
+            "files": [{"filename": "folia.jar", "url": "https://cdn.test/folia.jar"}],
+        }],
+    }
+
+    def fake_get_json(endpoint, params=None, *, timeout):
+        calls.append((endpoint, params, timeout))
+        if endpoint == "search":
+            return {"hits": [
+                {"project_id": "essential", "title": "Essentials", "description": "Core plugin",
+                 "downloads": 1234, "project_type": "mod", "icon_url": "https://cdn.test/icon.png"},
+                {"project_id": "folia-only", "title": "Folia only", "description": "No Purpur build",
+                 "downloads": 9999, "project_type": "mod"},
+            ]}
+        project_id = endpoint.split("/")[1]
+        return payloads[project_id]
+
+    monkeypatch.setattr(modrinth, "_get_json", fake_get_json)
+    results = modrinth.search("ess", ServerType.PURPUR, "1.21.4")
+
+    assert [result.title for result in results] == ["Essentials"]
+    assert results[0].icon_url == "https://cdn.test/icon.png"
+    assert results[0].compatible_versions[0].sha512 == "abc"
+
+    search_params = calls[0][1]
+    assert search_params["query"] == "ess"
+    assert search_params["index"] == "relevance"
+    facets = json.loads(search_params["facets"])
+    assert ["project_type:plugin"] in facets
+    assert ["versions:1.21.4"] in facets
+    assert ["categories:purpur", "categories:paper"] in facets
+
+    version_calls = [params for endpoint, params, _ in calls if endpoint != "search"]
+    assert version_calls
+    assert all(json.loads(params["loaders"]) == ["purpur", "paper"] for params in version_calls)
+    assert all(json.loads(params["game_versions"]) == ["1.21.4"] for params in version_calls)
+
+
+def test_popular_search_has_no_query_and_sorts_by_downloads(monkeypatch):
+    params_seen = []
+
+    def fake_get_json(endpoint, params=None, *, timeout):
+        if endpoint == "search":
+            params_seen.append(params)
+            return {"hits": []}
+        return []
+
+    monkeypatch.setattr(modrinth, "_get_json", fake_get_json)
+    assert modrinth.popular(ServerType.FABRIC, "1.21.4") == []
+    assert "query" not in params_seen[0]
+    assert params_seen[0]["index"] == "downloads"
+
+
+def test_versions_rejects_wrong_game_version_and_loader(monkeypatch):
+    def fake_get_json(endpoint, params=None, *, timeout):
+        return [{
+            "id": "v1", "name": "Wrong version", "version_number": "1.0",
+            "game_versions": ["1.20.1"], "loaders": ["forge"],
+            "files": [{"filename": "old.jar", "url": "https://cdn.test/old.jar"}],
+        }, {
+            "id": "v2", "name": "Right version", "version_number": "2.0",
+            "game_versions": ["1.21.4"], "loaders": ["forge"],
+            "files": [{"filename": "new.jar", "url": "https://cdn.test/new.jar"}],
+        }]
+
+    monkeypatch.setattr(modrinth, "_get_json", fake_get_json)
+    found = modrinth.versions("some-mod", ServerType.FORGE, "1.21.4")
+    assert [item.version_number for item in found] == ["2.0"]
+
+
+def test_install_verifies_hash_and_lists_files(monkeypatch, tmp_path):
+    server = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.PAPER),
+                             server_dir=tmp_path)
+    content = b"a plugin jar"
+    digest = hashlib.sha512(content).hexdigest()
+    addon = modrinth.AddonVersion(
+        id="v1", name="Addon", version_number="1.0", game_version="1.21.4",
+        loader="paper", file_name="addon.jar", download_url="https://cdn.test/addon.jar",
+        sha512=digest,
+    )
+
+    def fake_download(url, destination, *, timeout):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+        return destination
+
+    monkeypatch.setattr(modrinth, "download_file", fake_download)
+    path = modrinth.install(server, addon)
+    assert path == tmp_path / "plugins" / "addon.jar"
+    assert [item.file_name for item in modrinth.installed(server)] == ["addon.jar"]
+
+    bad = modrinth.AddonVersion(**{**addon.__dict__, "sha512": "0" * 128})
+    with pytest.raises(DownloadError, match="SHA-512 mismatch"):
+        modrinth.install(server, bad)
+    assert path.read_bytes() == content
+
+    modded = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.FABRIC),
+                             server_dir=tmp_path)
+    assert modrinth.addon_dir(modded.config.server_type, modded.server_dir) == tmp_path / "mods"
+    assert modrinth.addon_dir(ServerType.MOHIST, tmp_path, "plugin") == tmp_path / "plugins"

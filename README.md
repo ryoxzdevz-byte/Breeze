@@ -1,93 +1,56 @@
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey)](./LICENSE)
 
-![MCSC dashboard](https://raw.githubusercontent.com/ddavidel/minecraft-server-creator/main/assets/screenshots/dashboard.png)
-# MCSC - Minecraft Server Creator
-MCSC is a user-friendly tool written in Python with a GUI that simplifies the process of creating and managing Minecraft servers. Whether you're a beginner or experienced, MCSC allows you to easily set up, run, and control multiple Minecraft servers from a single interface.
-> **Warning**: MCSC is still in development, thus it may not be completely error free.
+# Crafty
 
-## Features
-- **Create Multiple Servers**: Set up and manage multiple Minecraft servers from within the app.
-- **Start/Stop Servers**: Easily start and stop your Minecraft servers directly from the GUI.
-- **Console Interaction**: Read the console output in real-time and send commands to the Minecraft server console.
-- **Edit server.properties**: Customize your Minecraft server settings by editing the `server.properties` file with a built-in editor.
-- **User-Friendly GUI**: A simple and intuitive interface designed for both beginners and experienced users.
-- **Manage Server Instances**: Keep track of all your servers in one place.
-- **Backups**: Back up a server with one click and restore it later (the current state is saved first). Backups can also be automatic, when a server starts or stops (app-wide or per server), keeping the latest ones. They are stored in the app data folder, under `backups/<server id>/`.
-- **Runs in the background**: Closing the window keeps the app and its servers running in the system tray; quit from the tray icon's menu (can be turned off in the App Settings).
-- **Start with Windows**: MCSC starts in the tray when you log in (on by default, can be changed in the App Settings or from Task Manager). On Linux it uses an autostart entry.
-- **Auto start servers**: Choose which servers start by themselves when the app opens (Server settings, or the dashboard context menu).
-- **Online players**: See how many players are online on each server card, and who they are on the server page. MCSC turns on the Minecraft Query protocol (`enable-query` and `query.port` in `server.properties`) at every start; turn off "Track online players" in the server settings to leave the file alone (only the player count is shown then).
-- **Stats history**: Online players, CPU and RAM are saved every minute while a server runs (for 30 days, in the app data folder) and shown as trend charts from the server page.
-- **Export and Import**: Export a server to a single `.zip` to move it to another PC, then import it there, or import an existing server folder made outside MCSC (it is copied, never moved).
+**Crafty è la fusione di [Minecraft Server Creator](https://github.com/ddavidel/minecraft-server-creator) (MCSC) e [CraftIP](https://craftip.net/):** l'interfaccia Qt di MCSC, tutti i suoi strumenti per i server Minecraft e il tunnel CraftIP integrato nella stessa applicazione.
 
-## Screenshots
-| Server console and resources | Config editor |
-| --- | --- |
-| ![Server detail page](https://raw.githubusercontent.com/ddavidel/minecraft-server-creator/main/assets/screenshots/server.png) | ![server.properties editor](https://raw.githubusercontent.com/ddavidel/minecraft-server-creator/main/assets/screenshots/editor.png) |
+> **Nota**: l'app è in sviluppo; possono esserci ancora some imperfezioni.
 
-| New server |
-| --- |
-| ![New server dialog](https://raw.githubusercontent.com/ddavidel/minecraft-server-creator/main/assets/screenshots/new-server.png) |
+## Funzionalità
 
-## Installation
-### Windows installer (no Python needed)
-Download `mcsc-setup-<version>.exe` from the [latest release](https://github.com/ddavidel/minecraft-server-creator/releases/latest)
-and run it. It installs MCSC with its own private Python, adds it to the Start menu and keeps
-it up to date from the app. No admin rights are needed. Uninstall it from *Settings > Apps*:
-your servers and settings are kept. Java is still required to run Minecraft servers.
+- **Più server**: crea, avvia, ferma e monitora più server Minecraft da un'unica interfaccia.
+- **Console in tempo reale**: leggi l'output e invia comandi al server.
+- **Editor delle configurazioni**: modifica `server.properties` e i file specifici del fork (`purpur.yml`, configurazioni Folia/Forge/NeoForge/Magma/Fabric/Quilt, ...) con spiegazioni in linguaggio semplice, tooltip e interruttori per i valori booleani.
+- **Fork supportati**: Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist e Magma.
+- **CraftIP integrato**: assegna a ogni server un indirizzo CraftIP stabile, scegli la porta Minecraft e il limite di banda, e collega i giocatori tramite relay locale o esterno.
+- **Addons divisi**: la pagina Addons separa Plugin e Mod, mostra le icone e propone automaticamente i progetti più popolari. Vedi solo file realmente compatibili con la tua versione di Minecraft e il tuo fork: su Purpur non appare una build Folia-only. Gli install vengono verificati con SHA-512.
+- **Cambio versione**: con il server spento puoi cambiare versione di Minecraft da Impostazioni server. Mondi, addon e configurazioni vengono conservati e viene creato un backup "Prima dell'aggiornamento".
+- **Backup ed export**: backup manuali o automatici all'avvio/arresto, ripristino, export/import in un singolo `.zip`.
+- **Sempre attiva**: chiudendo la finestra l'app resta nell'area di notifica con i server accesi; può partire con Windows e avviare automaticamente i server scelti.
+- **Giocatori online e statistiche**: conteggio e nomi dei giocatori, storico di CPU, RAM e giocatori sotto forma di grafici.
+- **Interfaccia curata**: layout, sezioni e widget originali di MCSC, con pulsanti, tab e menu rifiniti.
 
-### From PyPI
-MCSC requires Python 3.12+ and Java.
+## Installazione su Windows
 
-Install it from PyPI and run it:
+Scarica `crafty-setup-<versione>.exe` dalla [release più recente](https://github.com/ryoxzdevz-byte/crafty/releases/latest) e avvialo. L'installer include una copia privata di Python, non richiede diritti di amministratore e crea le scorciatoie nel menu Start e sul desktop. Per Java serve un'installazione separata.
+
+L'app si aggiorna da sola: controlla la [release GitHub più recente](https://github.com/ryoxzdevz-byte/crafty/releases/latest) e, quando è disponibile una versione nuova, installa il sorgente della release e si riapre. Puoi anche aggiornare manualmente da *Impostazioni app*.
+
+## Dal codice sorgente
+
+Richiede Python 3.12+ e Java.
+
 ```bash
-pip install minecraft-server-creator
-mcsc
+git clone https://github.com/ryoxzdevz-byte/crafty.git
+cd crafty
+pip install -e .
+crafty
 ```
 
-To run it from the source code:
-1. Clone the repository:
-`git clone https://github.com/ddavidel/minecraft-server-creator.git`
+Oppure avvia `python scripts/start.py` (aggiungi `--debug` per vedere i log nella console).
 
-2. Navigate to the project folder and install it with its dependencies:
-`pip install -e .`
+## Struttura del progetto
 
-3. Run the application with `mcsc` or `python scripts/start.py` (add `--debug` to log to the console).
+- `src/mcsc_gui`: applicazione desktop (interfaccia Qt/PySide6, traduzioni, impostazioni, aggiornamenti).
+- `src/mcsc`: libreria [pymcsc](https://pypi.org/project/pymcsc/) inclusa nel sorgente, importata come `mcsc` ed estesa con i fork aggiuntivi.
+- `src/mcsc_gui/core/craftip`: protocollo e tunnel CraftIP.
+- `installer`: script per creare l'installer Windows.
+- `tests`: test automatici.
 
-## Project structure
-- `src/mcsc_gui`: the desktop app (Qt/PySide6 interface, translations, settings, telemetry, updates).
-- Server management (creating, running, monitoring and configuring servers) is provided by the
-  [pymcsc](https://pypi.org/project/pymcsc/) library, imported as `mcsc`.
+## Crediti e licenze
 
-## Release notes
-The "What's New" popup (shown once after an update) and the changelog in the App Settings
-read `src/mcsc_gui/static/changelog.json`. The notes are written **once per release**, not in
-every PR — just keep using conventional commit messages (`feat(scope): …`, `fix: …`).
+Crafty unisce il progetto MCSC di ddavidel e l'integrazione del protocollo CraftIP. I dettagli completi, le licenze e le attribuzioni sono in [NOTICE.md](NOTICE.md): MCSC è CC BY-NC-SA 4.0, il protocollo CraftIP è AGPL-3.0-only. Ogni mod e plugin scaricato da Modrinth conserva la propria licenza.
 
-1. In the release PR (`develop` → `main`), draft the entry from the commits since the last tag:
-   `python scripts/draft_changelog.py` (`--dry-run` to only print it, `--include-fixes` to list
-   the fixes too, `--version X.Y.Z` to choose the version).
-2. Edit the draft: user-facing wording, remove internal changes, add the `it` translation
-   (missing languages fall back to English).
-3. Commit it in the release PR. The release workflow fails on a minor/major release without
-   notes (patch releases only get a warning, and the app shows nothing for them).
+## Privacy
 
-## Code signing policy
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
-[SignPath Foundation](https://signpath.org/).
-
-- Committers and reviewers: [repository members](https://github.com/ddavidel/minecraft-server-creator/graphs/contributors)
-- Approvers: [ddavidel](https://github.com/ddavidel)
-
-The Windows installer is built from this repository by GitHub Actions
-(`.github/workflows/installer.yml`) and signed only after an approver confirms the release.
-
-## Privacy policy
-When it starts, MCSC sends an anonymous usage event to `mcscreator.altervista.org`. The event
-holds a random client ID generated on first run, the event name, a timestamp and the app
-version. It doesn't send personal data, server contents or files. It also checks PyPI for updates and downloads Minecraft server files when you create a
-server. Nothing else is sent to other networked systems unless you ask for it.
-
-## Upcoming Features
-- **Support for more server types**: In the future updates, MCSC will support creating and managing many popular Minecraft server types.
-- **Plugin and Mod Manager**: Easily manage plugins and mods.
+All'avvio Crafty invia un evento d'uso anonimo a `mcscreator.altervista.org` (ID casuale, nome evento, timestamp e versione dell'app): nessun dato personale, nessun file del server. Controlla GitHub per gli aggiornamenti, scarica i file dei server da Mojang/PaperMC e, solo se lo chiedi, contatta Modrinth o il relay CraftIP configurato.

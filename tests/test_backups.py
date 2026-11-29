@@ -166,9 +166,9 @@ def test_error_messages_for_backup_errors():
     assert sm.error_message(InsufficientDiskSpaceError("x")) == \
         "Not enough disk space"
     assert sm.error_message(UnsupportedArchiveVersionError("x")) == \
-        "This archive was created by a newer version of MCSC"
+        "This archive was created by a newer version of Crafty"
     assert sm.error_message(InvalidArchiveError("x")) == \
-        "This file is not a valid MCSC backup or export"
+        "This file is not a valid Crafty backup or export"
     assert sm.error_message(IncompatibleBackupError("x")) == \
         "This backup belongs to a different server type"
     assert sm.error_message(ServerBusyError("x")).startswith("Wait until")

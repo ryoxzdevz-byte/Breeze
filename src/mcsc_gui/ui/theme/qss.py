@@ -155,7 +155,8 @@ QPushButton:disabled {{
     border-bottom: {bev}px solid {p.surface_hover};
 }}
 QPushButton[variant="primary"] {{
-    background: {p.accent};
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                                stop:0 {p.accent_hover}, stop:1 {p.accent});
     border: {bw}px solid {p.accent};
     border-bottom: {bev}px solid {p.accent_shadow};
     color: {p.text_on_accent};
@@ -225,20 +226,50 @@ QPushButton[variant="nav"] {{
     min-height: 36px;
     background: transparent;
     border: {bw}px solid transparent;
+    border-radius: {r.control}px;
     color: {p.text_muted};
     font-weight: 500;
 }}
-QPushButton[variant="nav"]:hover {{ background: {p.surface_raised}; color: {p.text}; }}
+QPushButton[variant="nav"]:hover {{
+    background: {p.surface_raised}; border-color: {p.border}; color: {p.text};
+}}
 QPushButton[variant="nav"]:pressed {{ padding-top: {bw}px; }}
 QPushButton[variant="nav"]:checked {{
-    background: {p.surface_raised}; border-color: {p.border};
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                                stop:0 {p.surface_hover}, stop:1 {p.surface_raised});
+    border-color: {p.border};
     border-left: {bev}px solid {p.accent};
     color: {p.text}; font-weight: 600;
 }}
+QPushButton[variant="nav"]:checked:hover {{
+    background: {p.surface_hover}; border-color: {p.border_strong};
+    border-left: {bev}px solid {p.accent_hover};
+}}
+QPushButton[variant="nav"]:checked:focus {{
+    border-color: {p.accent}; border-left: {bev}px solid {p.accent};
+}}
 QPushButton[variant="nav"]:focus {{ border-color: {p.accent}; }}
 QPushButton[variant="nav"][highlight="true"] {{
-    background: #2e2516; border-color: {p.warning_shadow}; color: {p.warning_text};
+    background: {p.warning_soft}; border-color: {p.warning_shadow}; color: {p.warning_text};
 }}
+QPushButton[variant="nav"][highlight="true"]:hover {{
+    background: {p.warning_shadow}; color: {p.warning_text};
+}}
+QPushButton[variant="tab"] {{
+    min-height: {h - bw - bev}px;
+    padding: 0 {s.lg}px;
+    background: {p.surface_sunken};
+    border: {bw}px solid {p.border};
+    border-bottom: {bev}px solid {p.surface_hover};
+    border-radius: {r.control}px;
+    color: {p.text_muted}; font-weight: 600;
+}}
+QPushButton[variant="tab"]:hover {{ background: {p.surface_hover}; color: {p.text}; }}
+QPushButton[variant="tab"]:checked {{
+    background: {p.surface_raised}; border-color: {p.accent};
+    border-bottom: {bev}px solid {p.accent_shadow}; color: {p.accent_hover};
+}}
+QPushButton[variant="tab"]:focus {{ border-color: {p.accent}; }}
 
 /* -------------------------------------------------------------- inputs */
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{

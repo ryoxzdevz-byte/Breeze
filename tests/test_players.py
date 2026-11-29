@@ -38,7 +38,7 @@ def read_props(server):
 
 def test_missing_file_gets_a_minimal_one(server):
     assert players.ensure_query_enabled(server) is True
-    # No server.properties yet: the port registered in MCSC is used
+    # No server.properties yet: the port registered in Crafty is used
     assert server.read_properties() == {"enable-query": "true", "query.port": "25570"}
 
 

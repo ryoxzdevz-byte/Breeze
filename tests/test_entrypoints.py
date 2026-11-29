@@ -18,9 +18,12 @@ class EntryPointTests(unittest.TestCase):
         module = importlib.import_module("mcsc")
         self.assertTrue(hasattr(module, "ServerManager"))
 
-    def test_mcsc_command_starts_the_qt_app(self):
+    def test_crafty_command_starts_the_qt_app(self):
         project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-        self.assertEqual(project["scripts"], {"mcsc": "mcsc_gui.__main__:main"})
+        self.assertEqual(project["scripts"], {
+            "crafty": "mcsc_gui.__main__:main",
+            "mcsc": "mcsc_gui.__main__:main",
+        })
         module = importlib.import_module("mcsc_gui.qt_main")
         self.assertTrue(callable(module.main))
 

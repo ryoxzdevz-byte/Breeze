@@ -102,3 +102,21 @@ def test_filter_matches_nested_keys(qtbot, bridge, make_server):
     qtbot.waitUntil(lambda: page.view is not None, timeout=2000)
     page.search.setText("monsters")
     assert page.proxy.rowCount() == 1  # only "spawn-limits" (parent of the match)
+
+
+def test_editor_explains_settings_and_uses_switches_for_booleans(
+        qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(PROPERTIES, encoding="utf-8")
+    page = ConfigEditorPage(server, "server.properties")
+    qtbot.addWidget(page)
+    qtbot.waitUntil(lambda: page.view is not None, timeout=2000)
+
+    pvp = value_item(page.model, "pvp")
+    assert pvp.data(cm.TYPE_ROLE) == cm.BOOL
+    assert "players damage each other" in pvp.toolTip().lower()
+
+    motd = value_item(page.model, "motd")
+    assert "multiplayer list" in motd.toolTip().lower()
+    page.view.setCurrentIndex(page.proxy.index(0, 1))
+    assert "multiplayer list" in page.help_label.text().lower()

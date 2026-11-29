@@ -1,4 +1,4 @@
-; Inno Setup script of the Minecraft Server Creator installer.
+; Inno Setup script of the Crafty installer.
 ; Don't compile it directly: run `python installer/build_installer.py`, which
 ; prepares the private Python in build\installer\stage and passes AppVersion,
 ; StageDir and OutputDir to ISCC.
@@ -13,11 +13,11 @@
   #define OutputDir "..\dist\installer"
 #endif
 
-#define AppName "Minecraft Server Creator"
-#define AppUrl "https://github.com/ddavidel/minecraft-server-creator"
+#define AppName "Crafty"
+#define AppUrl "https://github.com/ryoxzdevz-byte/crafty"
 ; Same AppUserModelID as mcsc_gui.core.shortcuts: the taskbar groups the
 ; window with its shortcut and pinning it relaunches the app.
-#define AppUserModelId "mcsc.MinecraftServerCreator"
+#define AppUserModelId "crafty.Crafty"
 
 [Setup]
 ; Never change AppId: it's how a new installer recognises an older install.
@@ -25,7 +25,7 @@ AppId={{7F92D691-6470-4FC5-BEE3-FAA6B06D70D3}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=ddavidel
+AppPublisher=ryoxzdevz-byte
 AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
@@ -43,15 +43,15 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#OutputDir}
-OutputBaseFilename=mcsc-setup-{#AppVersion}
+OutputBaseFilename=crafty-setup-{#AppVersion}
 SetupIconFile=..\src\mcsc_gui\static\logo.ico
-UninstallDisplayIcon={app}\mcsc.ico
+UninstallDisplayIcon={app}\crafty.ico
 UninstallDisplayName={#AppName}
 WizardStyle=modern
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
-; Close a running MCSC (its Python holds the Qt DLLs) before replacing files
+; Close a running Crafty (its Python holds the Qt DLLs) before replacing files
 CloseApplications=yes
 RestartApplications=no
 ShowLanguageDialog=auto
@@ -75,22 +75,22 @@ Type: filesandordirs; Name: "{app}\python"
 
 [Files]
 Source: "{#StageDir}\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\src\mcsc_gui\static\logo.ico"; DestDir: "{app}"; DestName: "mcsc.ico"; Flags: ignoreversion
+Source: "..\src\mcsc_gui\static\logo.ico"; DestDir: "{app}"; DestName: "crafty.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\mcsc.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\mcsc.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\crafty.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\crafty.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
 ; Login autostart entry: created, updated and removed by the app itself
-; (mcsc_gui.core.autostart, Settings > Start MCSC when Windows starts). The
+; (mcsc_gui.core.autostart, Settings > Start Crafty when Windows starts). The
 ; installer writes nothing (ValueType: none) and only removes it on uninstall,
 ; together with the enabled/disabled state Task Manager keeps for it.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "MinecraftServerCreator"; Flags: uninsdeletevalue dontcreatekey
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "MinecraftServerCreator"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Crafty"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "Crafty"; Flags: uninsdeletevalue dontcreatekey
 
 [UninstallDelete]
 ; Files created after the install: bytecode caches, packages and launchers

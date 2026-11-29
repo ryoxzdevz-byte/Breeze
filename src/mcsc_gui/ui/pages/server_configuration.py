@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from mcsc import MinecraftServer
 
@@ -13,6 +13,7 @@ from mcsc_gui.ui.navigator import CONFIGURATION
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.theme.tokens import TOKENS
+from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.widgets.card import Card
 from mcsc_gui.ui.widgets.common import button, label
 
@@ -23,6 +24,10 @@ class ConfigFileRow(Card):
         self.filename = filename
         row = QHBoxLayout()
         row.setSpacing(TOKENS.spacing.md)
+        icon_label = QLabel()
+        icon_label.setPixmap(icon("file-cog-outline").pixmap(24, 24))
+        icon_label.setFixedWidth(24)
+        row.addWidget(icon_label, 0, Qt.AlignmentFlag.AlignVCenter)
         texts = QVBoxLayout()
         texts.setSpacing(2)
         texts.addWidget(label(config_file_title(filename), "title"))
@@ -58,7 +63,7 @@ class ServerConfigurationPage(ServerPage):
 
     def refresh(self) -> None:
         super().refresh()
-        files = visible_config_files(self.server)  # they appear after the first start
+        files = visible_config_files(self.server, include_missing=True)
         if [f for f, _e in files] != list(self.rows):
             for row in self.rows.values():
                 self._rows_layout.removeWidget(row)

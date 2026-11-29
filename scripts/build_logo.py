@@ -73,7 +73,7 @@ def render_lockup(renderer: QSvgRenderer) -> QImage:
     title.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 97)
     painter.setFont(title)
     painter.setPen(TEXT)
-    painter.drawText(QRectF(212, 18, width - 212, 110), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, "MCSC")
+    painter.drawText(QRectF(212, 18, width - 212, 110), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, "Crafty")
 
     subtitle = QFont("Segoe UI", 1, QFont.Weight.Medium)
     subtitle.setPixelSize(34)

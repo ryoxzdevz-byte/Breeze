@@ -44,9 +44,9 @@ def test_current_process_is_alive_and_dead_pid_is_not():
 
 
 def test_installed_version_from_pip_output():
-    output = ("Collecting minecraft-server-creator\n"
-              "Successfully installed minecraft_server_creator-2.2.0 pymcsc-0.2.0\n")
-    assert updater.installed_version(output, "minecraft-server-creator") == "2.2.0"
+    output = ("Collecting crafty\n"
+              "Successfully installed crafty-2.2.0 pymcsc-0.2.0\n")
+    assert updater.installed_version(output, "crafty") == "2.2.0"
     assert updater.installed_version("Requirement already satisfied", "x") is None
 
 
@@ -59,7 +59,7 @@ def test_translator_falls_back_to_english():
 
 def _args(**kw):
     return SimpleNamespace(**{"wait_pid": [], "python": sys.executable,
-                              "package": "minecraft-server-creator", **kw})
+                              "package": "crafty", "source": None, **kw})
 
 
 def _events(job):
@@ -72,21 +72,21 @@ def _events(job):
 def test_job_reports_success_with_version():
     job = updater.UpdateJob(_args(), updater.Translator("en"), updater.Log(None))
 
-    def fake_pip(_python, _package, on_line):
-        on_line("Successfully installed minecraft-server-creator-9.9.9")
+    def fake_pip(_python, _package, on_line, *, source=None):
+        on_line("Successfully installed crafty-9.9.9")
         return 0
 
     with mock.patch.object(updater, "run_pip", fake_pip):
         job.run()
     events = _events(job)
     assert events[-1] == ("done", "Version 9.9.9 is installed.")
-    assert ("line", "Successfully installed minecraft-server-creator-9.9.9") in events
+    assert ("line", "Successfully installed crafty-9.9.9") in events
 
 
 def test_job_reports_pip_failure_and_timeout(tmp_path):
     log = tmp_path / "updater.log"
     job = updater.UpdateJob(_args(), updater.Translator("en"), updater.Log(str(log)))
-    with mock.patch.object(updater, "run_pip", lambda *_a: 1):
+    with mock.patch.object(updater, "run_pip", lambda *_a, **_kw: 1):
         job.run()
     assert _events(job)[-1][0] == "failed"
     assert "pip exited with code 1" in log.read_text(encoding="utf-8")
@@ -126,7 +126,8 @@ def test_updater_command_waits_for_app_and_launcher():
     assert args.wait_pid == [11, 22]
     assert args.relaunch == ["py", "-m", "mcsc_gui"]
     assert args.lang == "it" and args.log == "l.log"
-    assert args.package == "minecraft-server-creator"
+    assert args.package == "crafty"
+    assert args.source.startswith("https://github.com/ryoxzdevz-byte/crafty/")
 
 
 def test_launch_updater_runs_a_copy(tmp_path):
@@ -177,12 +178,29 @@ def test_is_newer_ignores_prereleases_and_invalid_versions():
     assert not update.is_newer("3.3.0", "unknown")
 
 
-def test_check_for_updates_uses_pypi_version():
+def test_check_for_updates_uses_github_release():
     with mock.patch.object(update, "get_latest_version", return_value="3.10.0"), \
             mock.patch.object(update, "get_current_version", return_value="3.9.12"):
         assert update.check_for_updates()
     with mock.patch.object(update, "get_latest_version", return_value=None):
         assert not update.check_for_updates()
+
+
+def test_latest_release_uses_the_github_tag_and_its_source_archive():
+    response = mock.Mock(status_code=200)
+    response.json.return_value = {"tag_name": "v3.3.0"}
+    with mock.patch.object(update.requests, "get", return_value=response) as get:
+        assert update.get_latest_release() == (
+            "3.3.0",
+            "https://github.com/ryoxzdevz-byte/crafty/archive/refs/tags/v3.3.0.zip",
+        )
+    assert get.call_args.args[0] == update.GITHUB_API_LATEST_RELEASE
+
+
+def test_pip_command_installs_the_release_archive():
+    source = "https://github.com/ryoxzdevz-byte/crafty/archive/refs/tags/v3.3.0.zip"
+    assert updater.pip_command("py", "crafty", source)[-1] == source
+    assert updater.pip_command("py", "crafty")[-1] == "crafty"
 
 
 # ------------------------------------------------- automatic update
@@ -251,7 +269,7 @@ def test_silent_flag_reaches_the_updater():
 
 def test_headless_reopens_the_app_even_when_pip_fails():
     args = _args(relaunch=["py", "-m", "mcsc_gui", "--background"])
-    with mock.patch.object(updater, "run_pip", lambda *_a: 1), \
+    with mock.patch.object(updater, "run_pip", lambda *_a, **_kw: 1), \
             mock.patch.object(updater, "relaunch") as reopen:
         assert updater.run_headless(args, updater.Translator("en"), updater.Log(None)) == 1
     reopen.assert_called_once_with(["py", "-m", "mcsc_gui", "--background"])

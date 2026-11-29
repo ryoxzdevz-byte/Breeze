@@ -32,7 +32,7 @@ def pick_export_path(parent: QWidget, server: MinecraftServer) -> str | None:
     safe = _UNSAFE_FILE_CHARS.sub("_", server.name).strip(" .") or "server"
     path, _filter = QFileDialog.getSaveFileName(
         parent, _("Export server"), str(Path.home() / f"{safe}.zip"),
-        _("MCSC export") + " (*.zip)",
+        _("Crafty export") + " (*.zip)",
     )
     if not path:
         return None

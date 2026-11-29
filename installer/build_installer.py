@@ -1,4 +1,4 @@
-"""Build the Windows installer of Minecraft Server Creator.
+"""Build the Windows installer of Crafty.
 
     python installer/build_installer.py                 # build from this source tree
     python installer/build_installer.py --wheel X.whl   # use an already built wheel
@@ -8,7 +8,7 @@ What it does:
 
 1. downloads a private, relocatable Python (python-build-standalone, the same
    builds ``uv`` uses) and checks its SHA-256;
-2. installs MCSC and its dependencies into it with pip;
+2. installs Crafty and its dependencies into it with pip;
 3. compiles ``installer/mcsc.iss`` with Inno Setup (``ISCC.exe``).
 
 The installer copies that Python into ``%LOCALAPPDATA%\\Programs`` and starts the
@@ -18,7 +18,7 @@ and this Python has both pip and tkinter (the "embeddable" Python from
 python.org has neither).
 
 Windows only (the Python it bundles is a Windows build). Output:
-``dist/installer/mcsc-setup-<version>.exe``.
+``dist/installer/crafty-setup-<version>.exe``.
 """
 
 from __future__ import annotations
@@ -112,9 +112,17 @@ def build_wheel(python: Path) -> Path:
     wheel_dir = BUILD_DIR / "wheel"
     if wheel_dir.exists():
         shutil.rmtree(wheel_dir)
+    # setuptools reuses build/lib when it exists: without this, a source change
+    # can silently end up missing from the wheel (and from the installer).
+    for stale in (ROOT / "build" / "lib", ROOT / "build" / "bdist.win-amd64",
+                  ROOT / "build" / "temp"):
+        if stale.exists():
+            shutil.rmtree(stale, ignore_errors=True)
+    for info in (ROOT / "src").glob("*.egg-info"):
+        shutil.rmtree(info, ignore_errors=True)
     run([python, "-m", "pip", "wheel", "--no-deps", "--disable-pip-version-check",
          "--wheel-dir", wheel_dir, ROOT])
-    wheels = sorted(wheel_dir.glob("minecraft_server_creator-*.whl"))
+    wheels = sorted(wheel_dir.glob("crafty-*.whl"))
     if len(wheels) != 1:
         raise SystemExit(f"Expected one wheel in {wheel_dir}, found {len(wheels)}")
     return wheels[0]
@@ -152,7 +160,7 @@ def clean_stage(python_dir: Path) -> None:
 
 
 # Longest install folder we want to support: "C:\Users\<20 chars>\AppData\Local\
-# Programs\Minecraft Server Creator\" is about 80 characters.
+# Programs\Crafty\" is about 80 characters.
 INSTALL_DIR_BUDGET = 90
 MAX_PATH = 259
 
@@ -191,7 +199,7 @@ def compile_installer(version: str) -> Path:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     run([iscc, "/Q", f"/DAppVersion={version}", f"/DStageDir={STAGE_DIR}",
          f"/DOutputDir={OUTPUT_DIR}", ISS_FILE])
-    installer = OUTPUT_DIR / f"mcsc-setup-{version}.exe"
+    installer = OUTPUT_DIR / f"crafty-setup-{version}.exe"
     if not installer.exists():
         raise SystemExit(f"Inno Setup didn't produce {installer}")
     return installer

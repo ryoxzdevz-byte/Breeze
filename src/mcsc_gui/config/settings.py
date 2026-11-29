@@ -12,8 +12,11 @@ DATA_DIR_PATH = user_data_dir("mcsc")
 LOG_DIR_PATH = os.path.join(DATA_DIR_PATH, "logs")
 TELEMETRY_DIR_PATH = os.path.join(DATA_DIR_PATH, "telemetry")
 TELEMETRY_API = "https://mcscreator.altervista.org/telemetry/receiver.php"
-PACKAGE_NAME = "minecraft-server-creator"
-PYPI_PACKAGE_URL = f"https://pypi.org/pypi/{PACKAGE_NAME}/json"
+PACKAGE_NAME = "crafty"
+GITHUB_REPO = "ryoxzdevz-byte/crafty"
+GITHUB_API_LATEST_RELEASE = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
+UPDATE_SOURCE_URL = f"https://github.com/{GITHUB_REPO}/archive/refs/heads/main.zip"
 
 # DB
 BACKEND = "json"

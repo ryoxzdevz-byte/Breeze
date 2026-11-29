@@ -1,7 +1,7 @@
 """
-Repair the pymcsc library after an upgrade from MCSC 2.x.
+Repair the pymcsc library after an upgrade from Crafty 2.x.
 
-MCSC 2.x installed the app itself as the ``mcsc`` package, the same name pymcsc
+Crafty 2.x installed the app itself as the ``mcsc`` package, the same name pymcsc
 uses. When pip upgrades from 2.x it installs pymcsc first and then uninstalls
 the old app, deleting ``mcsc/__init__.py``, which by then belongs to pymcsc.
 ``mcsc`` is then left as a broken namespace package. This module detects that
@@ -16,8 +16,13 @@ import importlib
 import importlib.metadata
 import subprocess
 import sys
+from pathlib import Path
 
 REPAIR_HINT = "pip install --force-reinstall --no-deps pymcsc"
+
+# This app ships its own ``mcsc`` package (pymcsc plus the fork/CraftIP changes).
+# Never replace it with upstream pymcsc: that would silently remove those changes.
+VENDORED_MCSC = (Path(__file__).resolve().parent.parent / "mcsc" / "__init__.py").exists()
 
 
 def pymcsc_available() -> bool:
@@ -46,21 +51,21 @@ def _requirement() -> str:
 
 def ensure_pymcsc() -> None:
     """Make sure pymcsc can be imported, reinstalling it once if it's broken."""
-    if pymcsc_available():
+    if VENDORED_MCSC or pymcsc_available():
         return
 
     requirement = _requirement()
-    print(f"MCSC: the pymcsc library is damaged, reinstalling {requirement}...", file=sys.stderr)
+    print(f"Crafty: the pymcsc library is damaged, reinstalling {requirement}...", file=sys.stderr)
     try:
         subprocess.check_call(
             [sys.executable, "-m", "pip", "install", "--force-reinstall", "--no-deps", requirement]
         )
     except (OSError, subprocess.CalledProcessError) as e:
         raise RuntimeError(
-            f"Can't repair the pymcsc library ({e}). Run '{REPAIR_HINT}' and restart MCSC."
+            f"Can't repair the pymcsc library ({e}). Run '{REPAIR_HINT}' and restart Crafty."
         ) from e
 
     _forget_mcsc_modules()
     if not pymcsc_available():
-        raise RuntimeError(f"The pymcsc library is still broken. Run '{REPAIR_HINT}' and restart MCSC.")
-    print("MCSC: pymcsc repaired.", file=sys.stderr)
+        raise RuntimeError(f"The pymcsc library is still broken. Run '{REPAIR_HINT}' and restart Crafty.")
+    print("Crafty: pymcsc repaired.", file=sys.stderr)

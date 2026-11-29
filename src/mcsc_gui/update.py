@@ -1,5 +1,5 @@
 """
-Update module for MCSC
+Update module for Crafty
 """
 
 import json
@@ -17,13 +17,19 @@ import requests
 from packaging.version import InvalidVersion, Version
 
 from mcsc_gui.config.settings import (
+    GITHUB_API_LATEST_RELEASE,
+    GITHUB_REPO,
     LOG_DIR_PATH,
     PACKAGE_NAME,
-    PYPI_PACKAGE_URL,
+    UPDATE_SOURCE_URL,
 )
 from mcsc_gui.core.translations import current_language
 
 logger = logging.getLogger(__name__)
+
+# Filled by get_latest_release() so the updater installs the exact tagged source
+# that was just offered to the user, without a second network request.
+_LATEST_SOURCE: str | None = None
 
 
 def get_current_version() -> str:
@@ -51,13 +57,39 @@ def is_newer(latest: str, current: str) -> bool:
     return not latest_version.is_prerelease and latest_version > current_version
 
 
-def get_latest_version(timeout: float = 5) -> str | None:
-    """The latest version published on PyPI (None if PyPI doesn't answer)."""
-    response = requests.get(PYPI_PACKAGE_URL, timeout=timeout)
+def get_latest_release(timeout: float = 5) -> tuple[str, str] | None:
+    """Return ``(version, source_url)`` of the newest public GitHub release."""
+    global _LATEST_SOURCE  # pylint: disable=global-statement
+    try:
+        response = requests.get(
+            GITHUB_API_LATEST_RELEASE,
+            timeout=timeout,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": f"crafty/{get_current_version()}",
+            },
+        )
+    except requests.RequestException as exc:
+        logger.warning(f"Unable to check for updates: {exc}")
+        return None
     if response.status_code != 200:
         logger.warning(f"Unable to check for updates (HTTP {response.status_code})")
         return None
-    return str(response.json()["info"]["version"])
+
+    tag = str(response.json().get("tag_name") or "").strip()
+    version = tag[1:] if tag.startswith("v") else tag
+    if not version:
+        return None
+    source = (f"https://github.com/{GITHUB_REPO}/archive/refs/tags/{tag}.zip"
+              if tag else UPDATE_SOURCE_URL)
+    _LATEST_SOURCE = source
+    return version, source
+
+
+def get_latest_version(timeout: float = 5) -> str | None:
+    """The latest version published as a GitHub release (None if unreachable)."""
+    latest = get_latest_release(timeout)
+    return latest[0] if latest else None
 
 
 def check_for_updates() -> bool:
@@ -205,6 +237,7 @@ def updater_command(script: str, *, pid: int, launcher: int | None, lang: str,
                     relaunch: list[str], silent: bool = False) -> list[str]:
     command = [_windowless_python(), "-I", script,
                "--python", _console_python(), "--package", PACKAGE_NAME,
+               "--source", _LATEST_SOURCE or UPDATE_SOURCE_URL,
                "--wait-pid", str(pid), "--relaunch", json.dumps(relaunch), "--lang", lang]
     if launcher:
         command += ["--wait-pid", str(launcher)]

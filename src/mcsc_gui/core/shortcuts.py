@@ -25,12 +25,12 @@ from mcsc_gui.utils import get_static_path
 
 logger = logging.getLogger(__name__)
 
-SHORTCUT_NAME = "Minecraft Server Creator"
+SHORTCUT_NAME = "Crafty"
 SHORTCUT_COMMENT = "Create and manage Minecraft servers"
 # Windows taskbar identity: the running process and its shortcuts share it, so
-# the taskbar shows the MCSC icon and pinning the window relaunches the app.
-APP_USER_MODEL_ID = "mcsc.MinecraftServerCreator"
-LINUX_DESKTOP_FILE = "mcsc.desktop"
+# the taskbar shows the Crafty icon and pinning the window relaunches the app.
+APP_USER_MODEL_ID = "crafty.Crafty"
+LINUX_DESKTOP_FILE = "crafty.desktop"
 
 _CSIDL_PROGRAMS = 0x0002  # Start menu > Programs
 _CSIDL_DESKTOPDIRECTORY = 0x0010

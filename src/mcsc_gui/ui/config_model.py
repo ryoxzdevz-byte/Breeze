@@ -10,13 +10,29 @@ the editor (checkbox for booleans, validated input for numbers).
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import QModelIndex, QRegularExpression, Qt
-from PySide6.QtGui import QFont, QRegularExpressionValidator, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import QLineEdit, QStyledItemDelegate, QStyleOptionViewItem, QWidget
+from PySide6.QtCore import QModelIndex, QRect, QRegularExpression, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QPainter,
+    QRegularExpressionValidator,
+    QStandardItem,
+    QStandardItemModel,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QLineEdit,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QWidget,
+)
 
 from mcsc_gui.core.translations import translate as _
+from mcsc_gui.ui.theme.tokens import TOKENS
 
 TYPE_ROLE = Qt.ItemDataRole.UserRole + 1
 KEY_ROLE = Qt.ItemDataRole.UserRole + 2
@@ -69,9 +85,11 @@ def _value_text(value: Any) -> str:
     return str(value)
 
 
-def _make_value_item(value: Any) -> QStandardItem:
+def _make_value_item(value: Any, help_text: str = "") -> QStandardItem:
     kind = type_of(value)
     item = QStandardItem()
+    if help_text:
+        item.setToolTip(help_text)
     item.setData(kind, TYPE_ROLE)
     item.setData(value if kind not in (DICT, LIST) else None, ORIGINAL_ROLE)
     if kind == BOOL:
@@ -88,21 +106,29 @@ def _make_value_item(value: Any) -> QStandardItem:
     return item
 
 
-def _append(parent: QStandardItem, key: Any, value: Any) -> None:
-    key_item = QStandardItem(str(key) if not isinstance(key, int) else f"[{key}]")
+def _append(parent: QStandardItem, key: Any, value: Any, path: tuple[str, ...],
+            help_for: Callable[[str], str] | None = None) -> None:
+    part = f"[{key}]" if isinstance(key, int) else str(key)
+    child_path = path + (part,)
+    dotted = ".".join(p for p in child_path if not p.startswith("["))
+    key_item = QStandardItem(part)
     key_item.setEditable(False)
     key_item.setData(key, KEY_ROLE)
-    value_item = _make_value_item(value)
+    help_text = help_for(dotted) if help_for is not None else ""
+    if help_text:
+        key_item.setToolTip(help_text)
+    value_item = _make_value_item(value, help_text)
     if isinstance(value, dict):
         for k, v in value.items():
-            _append(key_item, k, v)
+            _append(key_item, k, v, child_path, help_for)
     elif isinstance(value, list):
         for i, v in enumerate(value):
-            _append(key_item, i, v)
+            _append(key_item, i, v, child_path, help_for)
     parent.appendRow([key_item, value_item])
 
 
-def build_model(data: Any, *, properties: bool = False) -> QStandardItemModel:
+def build_model(data: Any, *, properties: bool = False,
+                help_for: Callable[[str], str] | None = None) -> QStandardItemModel:
     """Model for ``data``; with ``properties=True`` string values get their inferred type."""
     model = QStandardItemModel()
     model.setHorizontalHeaderLabels([_("Key"), _("Value")])
@@ -111,7 +137,7 @@ def build_model(data: Any, *, properties: bool = False) -> QStandardItemModel:
         for key, value in data.items():
             if properties and isinstance(value, str):
                 value = infer_property(value)
-            _append(root, key, value)
+            _append(root, key, value, (), help_for)
     return model
 
 
@@ -180,7 +206,33 @@ def mark_dirty(item: QStandardItem, dirty: bool = True) -> None:
 
 
 class TypedDelegate(QStyledItemDelegate):
-    """Editors that only accept valid ints/floats; booleans use the checkbox."""
+    """Validated number editors and PlayHosting-style switches for booleans."""
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem,
+              index: QModelIndex) -> None:  # noqa: N802 - Qt API
+        if index.data(TYPE_ROLE) != BOOL:
+            super().paint(painter, option, index)
+            return
+
+        style_option = QStyleOptionViewItem(option)
+        self.initStyleOption(style_option, index)
+        style = style_option.widget.style() if style_option.widget else QApplication.style()
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, style_option, painter,
+                          style_option.widget)
+
+        rect = option.rect
+        switch = QRect(rect.left() + 12, rect.center().y() - 9, 34, 18)
+        checked = index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked
+        p = TOKENS.palette
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(p.accent if checked else p.text_disabled))
+        painter.drawRoundedRect(switch, 9, 9)
+        knob = QRect(switch.left() + (19 if checked else 3), switch.top() + 3, 12, 12)
+        painter.setBrush(QColor(p.text_on_accent if checked else p.surface_raised))
+        painter.drawEllipse(knob)
+        painter.restore()
 
     def createEditor(self, parent: QWidget, option: QStyleOptionViewItem,  # noqa: N802
                      index: QModelIndex) -> QWidget:

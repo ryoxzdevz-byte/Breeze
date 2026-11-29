@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from mcsc import (
+    BackupKind,
     EulaNotAcceptedError,
     ForgeServer,
     PaperServer,
@@ -19,6 +20,7 @@ from mcsc import (
     VanillaServer,
     VersionCatalog,
 )
+from mcsc.exceptions import DownloadError, ServerRunningError
 
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.notifier import NullNotifier, get_notifier, set_notifier
@@ -41,7 +43,7 @@ class CoreIsolationTests(unittest.TestCase):
 
 
 class LegacyRegistryTests(unittest.TestCase):
-    """servers.json written by MCSC < 3 must load with the same layout the app uses."""
+    """servers.json written by Crafty < 3 must load with the same layout the app uses."""
 
     def test_load_legacy_servers_json(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -225,6 +227,77 @@ class CreateServerTests(unittest.TestCase):
             create.assert_called_once_with("New", "1.21.4", ServerType.PAPER,
                                            accept_eula=True, ram_gb=2)
             self.assertEqual(sent, ["server_create"])
+
+
+class ChangeVersionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.manager = ServerManager(base / "servers", base / "servers.json",
+                                     backups_dir=base / "backups")
+        self.manager_patch = mock.patch.object(sm, "manager", self.manager)
+        self.manager_patch.start()
+        config = ServerConfig("Test", "1.21.4", ServerType.PAPER, ram_gb=2, id="ver",
+                              path=base / "ver")
+        self.server = self.manager.register(config)
+        self.server.server_dir.mkdir(parents=True, exist_ok=True)
+        (self.server.server_dir / "server.properties").write_text("motd=keep\n", encoding="utf-8")
+        self.server.accept_eula()
+        self.catalog = VersionCatalog(data={ServerType.PAPER: {
+            "1.21.4": "https://cdn.test/old.jar", "1.20.1": "https://cdn.test/new.jar",
+        }})
+        self.events = []
+        self.callback = lambda server: self.events.append(server.id)
+        sm.on_server_updated(self.callback)
+
+    def tearDown(self):
+        sm.remove_callback(self.callback)
+        self.manager_patch.stop()
+        self.tmp.cleanup()
+
+    def test_change_version_backs_up_reinstalls_and_keeps_config(self):
+        installed = []
+
+        def fake_install(url):
+            installed.append(url)
+            self.server.jar_path.write_bytes(b"new jar")
+
+        async def fake_send(_event, _details=None):
+            return None
+
+        with mock.patch.object(self.manager, "catalog", self.catalog), \
+                mock.patch.object(self.server, "install", fake_install), \
+                mock.patch.object(sm, "send_event_async", fake_send):
+            safety = asyncio.run(sm.change_server_version(self.server, "1.20.1"))
+
+        self.assertEqual(safety.kind, BackupKind.BEFORE_UPGRADE)
+        self.assertEqual(self.server.config.version, "1.20.1")
+        self.assertEqual(installed, ["https://cdn.test/new.jar"])
+        self.assertEqual((self.server.server_dir / "server.properties").read_text(
+            encoding="utf-8"), "motd=keep\n")
+        self.assertEqual([b.kind for b in self.manager.list_backups(self.server)],
+                         [BackupKind.BEFORE_UPGRADE])
+        self.assertEqual(self.events, ["ver"])
+
+    def test_failed_install_rolls_back_the_stored_version(self):
+        def broken_install(_url):
+            raise DownloadError("boom")
+
+        with mock.patch.object(self.manager, "catalog", self.catalog), \
+                mock.patch.object(self.server, "install", broken_install):
+            with self.assertRaises(DownloadError):
+                asyncio.run(sm.change_server_version(self.server, "1.20.1"))
+
+        self.assertEqual(self.server.config.version, "1.21.4")
+        self.assertEqual((self.server.server_dir / "server.properties").read_text(
+            encoding="utf-8"), "motd=keep\n")
+        self.assertIsNone(sm.server_operation(self.server))
+
+    def test_running_server_cannot_change_version(self):
+        self.server._state = ServerState.RUNNING  # pylint: disable=protected-access
+        with self.assertRaises(ServerRunningError):
+            asyncio.run(sm.change_server_version(self.server, "1.20.1"))
+        self.assertEqual(self.server.config.version, "1.21.4")
 
 
 if __name__ == "__main__":

@@ -11,8 +11,10 @@ from mcsc import Backup, BackupKind, ResourceUsage, ServerState, ServerType
 
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.server_prefs import ServerPrefs
+from mcsc_gui.ui.dialogs.change_server_version import ChangeServerVersionDialog
 from mcsc_gui.ui.dialogs.restore_backup import RestoreBackupDialog
 from mcsc_gui.ui.navigator import (
+    ADDONS,
     BACKUPS,
     CONFIGURATION,
     CONSOLE,
@@ -24,6 +26,7 @@ from mcsc_gui.ui.navigator import (
     Route,
     section_of,
 )
+from mcsc_gui.ui.pages.server_addons import ServerAddonsPage
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
 from mcsc_gui.ui.pages.server_console import ServerConsolePage
@@ -134,8 +137,8 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
     assert sidebar.server_name.text() == "Test"
     assert sidebar.section_buttons[BACKUPS].isChecked()
     assert not sidebar.section_buttons[SERVER].isChecked()
-    assert list(sidebar.section_buttons) == [SERVER, CONSOLE, CONFIGURATION, BACKUPS,
-                                             SERVER_SETTINGS]
+    assert list(sidebar.section_buttons) == [SERVER, CONSOLE, CONFIGURATION, ADDONS,
+                                             BACKUPS, SERVER_SETTINGS]
 
     with qtbot.waitSignal(sidebar.section_clicked) as blocker:
         sidebar.section_buttons[CONSOLE].click()
@@ -232,7 +235,12 @@ def test_configuration_lists_the_files(qtbot, server, events):
         (server.server_dir / "server.properties").write_text("motd=x\n", encoding="utf-8")
         (server.server_dir / "spigot.yml").write_text("a: 1\n", encoding="utf-8")
         page.refresh()
-        assert list(page.rows) == ["server.properties", "spigot.yml"]
+        # Fork-specific files are visible before the first start (disabled), so
+        # users can see which configs their server type supports.
+        assert list(page.rows) == list(server.CONFIG_FILES)
+        assert page.rows["server.properties"].edit_button.isEnabled()
+        assert not page.rows["paper.yml"].edit_button.isEnabled()
+        assert page.rows["spigot.yml"].edit_button.isEnabled()
         with qtbot.waitSignal(page.edit_file_requested) as blocker:
             page.rows["spigot.yml"].edit_button.click()
         assert blocker.args == [server.id, "spigot.yml"]
@@ -347,6 +355,33 @@ def test_settings_page_saves_auto_start(qtbot, bridge, server, events):
         page.dispose()
 
 
+def test_settings_page_changes_version_only_when_stopped(
+        qtbot, bridge, server, events, monkeypatch):
+    monkeypatch.setattr(sm, "get_versions", lambda _t: ["1.21.4", "1.20.1"])
+    page = open_page(qtbot, ServerSettingsPage(server, events))
+    try:
+        qtbot.waitUntil(lambda: page.version_combo.isEnabled(), timeout=2000)
+        assert page.version == "1.21.4"
+
+        server._state = ServerState.RUNNING  # pylint: disable=protected-access
+        page.refresh()
+        assert not page.version_combo.isEnabled()
+        server._state = ServerState.STOPPED  # pylint: disable=protected-access
+        page.refresh()
+        assert page.version_combo.isEnabled()
+
+        page.version_combo.setCurrentText("1.20.1")
+        with mock.patch.object(sm, "save_server_settings", new=mock.AsyncMock()) as save:
+            page.save()
+            dialog = page.findChild(ChangeServerVersionDialog)
+            assert dialog is not None
+            dialog.confirm_button.click()
+            qtbot.waitUntil(lambda: save.await_count == 1, timeout=2000)
+        assert save.call_args.args == (server, "Test", 2, "1.20.1", None, None, None, None)
+    finally:
+        page.dispose()
+
+
 def test_settings_page_keeps_ram_above_system_total(qtbot, server, events):
     server.config.ram_gb = 4096
     page = open_page(qtbot, ServerSettingsPage(server, events))
@@ -432,6 +467,11 @@ def test_main_window_sidebar_follows_server_pages(qtbot, bridge, tmp_path, make_
             assert isinstance(window.navigator.current_page, ServerBackupsPage)
             assert window.sidebar.section_buttons[BACKUPS].isChecked()
             assert window.title_bar.title_label.text() == "Test · Backups"
+
+            window.sidebar.section_buttons[ADDONS].click()
+            assert isinstance(window.navigator.current_page, ServerAddonsPage)
+            assert window.sidebar.section_buttons[ADDONS].isChecked()
+            assert window.title_bar.title_label.text() == "Test · Addons"
 
             window.navigator.to_editor(server.id, "server.properties")
             assert window.sidebar.section_buttons[CONFIGURATION].isChecked()

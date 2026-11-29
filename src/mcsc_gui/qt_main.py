@@ -35,6 +35,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from mcsc_gui.config import settings as mcssettings  # noqa: E402
 from mcsc_gui.core import server_manager as sm  # noqa: E402
 from mcsc_gui.core import autostart  # noqa: E402
+from mcsc_gui.core import craftip  # noqa: E402
 from mcsc_gui.core import session  # noqa: E402
 from mcsc_gui.core import stats_history  # noqa: E402
 from mcsc_gui.core.async_bridge import get_bridge  # noqa: E402
@@ -125,8 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     debug = "--debug" in argv or mcssettings.DEBUG
     background = autostart.BACKGROUND_ARG in argv
     setup_logging(debug=debug)
-    logger.info("Starting Minecraft Server Creator (Qt)%s", " in the background" if background else "")
-    set_windows_app_id()  # before any window: taskbar shows MCSC, not Python
+    logger.info("Starting Crafty (Qt)%s", " in the background" if background else "")
+    set_windows_app_id()  # before any window: taskbar shows Crafty, not Python
     hide_child_consoles()  # pythonw: java servers must not open a terminal
 
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
@@ -163,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
 
     bridge = get_bridge()
     bridge.start()
+    bridge.call(craftip.start_local_relay)
     events = ServerEvents()
     events.attach_all(sm.get_servers())
 
@@ -201,6 +203,7 @@ def main(argv: list[str] | None = None) -> int:
 
     wake.stop()
     emergency_stop(bridge)  # no-op after a normal close
+    craftip.stop_local_relay()
     bridge.shutdown()
     set_notifier(None)
     if tray is not None:

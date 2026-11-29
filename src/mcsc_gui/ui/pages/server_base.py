@@ -16,7 +16,7 @@ from mcsc import MinecraftServer
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
-from mcsc_gui.ui.navigator import BACKUPS, CONFIGURATION, CONSOLE, SERVER, SERVER_SETTINGS
+from mcsc_gui.ui.navigator import ADDONS, BACKUPS, CONFIGURATION, CONSOLE, SERVER, SERVER_SETTINGS
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.tasks import run_task
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -27,6 +27,7 @@ SECTION_TITLES: dict[str, str] = {
     SERVER: "Overview",
     CONSOLE: "Console",
     CONFIGURATION: "Configuration",
+    ADDONS: "Addons",
     BACKUPS: "Backups",
     SERVER_SETTINGS: "Settings",
 }

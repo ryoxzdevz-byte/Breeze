@@ -6,24 +6,27 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLineEdit, \
-    QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QCompleter, QGridLayout, QHBoxLayout, \
+    QLineEdit, QVBoxLayout, QWidget
 
-from mcsc import MinecraftServer, suggested_ram_gb, total_ram_gb
+from mcsc import MinecraftServer, ServerState, suggested_ram_gb, total_ram_gb
 
+from mcsc_gui.core import craftip
 from mcsc_gui.core import players
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui import backup_actions
+from mcsc_gui.ui.dialogs.change_server_version import ChangeServerVersionDialog
 from mcsc_gui.ui.dialogs.fields import Field, name_field, validate_name
 from mcsc_gui.ui.navigator import SERVER_SETTINGS
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.server_events import ServerEvents
-from mcsc_gui.ui.tasks import run_blocking
+from mcsc_gui.ui.tasks import run_blocking, run_task
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
 from mcsc_gui.ui.widgets.common import button, label, separator
 from mcsc_gui.ui.widgets.ram_slider import RamSlider
+from mcsc_gui.ui.widgets.spinner import Spinner
 
 ExportPicker = Callable[[QWidget, MinecraftServer], str | None]
 
@@ -38,6 +41,10 @@ class ServerSettingsPage(ServerPage):
         self._choose_export_path = choose_export_path
         config = server.config
         s = TOKENS.spacing
+        self._saved_version = config.version
+        self._versions_available = False
+        self._loading_versions = False
+        self._versions_request = 0
 
         grid = QGridLayout()
         grid.setSpacing(s.lg)
@@ -63,13 +70,44 @@ class ServerSettingsPage(ServerPage):
 
         row = QHBoxLayout()
         row.setSpacing(s.md)
-        for caption, value in ((_("Server Type"), config.server_type.label),
-                               (_("Server Version"), config.version)):
-            edit = QLineEdit(value)
-            edit.setReadOnly(True)
-            edit.setEnabled(False)
-            row.addWidget(Field(caption, edit), 1)
+        type_edit = QLineEdit(config.server_type.label)
+        type_edit.setReadOnly(True)
+        type_edit.setEnabled(False)
+        row.addWidget(Field(_("Server Type"), type_edit), 1)
+
+        # Same row as before, but the version can now be changed while stopped.
+        version_box = QWidget()
+        version_layout = QHBoxLayout(version_box)
+        version_layout.setContentsMargins(0, 0, 0, 0)
+        version_layout.setSpacing(s.sm)
+        self.version_combo = QComboBox()
+        self.version_combo.setEditable(True)
+        self.version_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.version_combo.addItem(config.version)
+        self.version_combo.setCurrentText(config.version)
+        self.version_combo.setToolTip(_(
+            "Choose another Minecraft version for this server. The server must "
+            "be stopped: worlds, addons and config files are kept, and a backup "
+            "is created first."))
+        completer = QCompleter(self.version_combo.model(), self.version_combo)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        completer.popup().setObjectName("CompleterPopup")
+        self.version_combo.setCompleter(completer)
+        version_layout.addWidget(self.version_combo, 1)
+        self.version_spinner = Spinner(18)
+        self.version_spinner.hide()
+        version_layout.addWidget(self.version_spinner)
+        self.version_field = Field(_("Server Version"), version_box)
+        self.version_field.caption.setBuddy(self.version_combo)
+        self.version_combo.setAccessibleName(_("Server Version"))
+        row.addWidget(self.version_field, 1)
         general.layout_.addLayout(row)
+        self.version_note = label(_(
+            "Stop the server to change its version. Its worlds and configs are kept."),
+            "caption", wrap=True)
+        general.layout_.addWidget(self.version_note)
 
         self.auto_backup = QComboBox()
         app_policy = _(sm.BACKUP_POLICY_LABELS[sm.app_backup_policy()])
@@ -91,16 +129,27 @@ class ServerSettingsPage(ServerPage):
         self._saved_player_tracking = sm.player_tracking_enabled(server)
         self.player_tracking.setChecked(self._saved_player_tracking)
         self.player_tracking.setToolTip(_(
-            "MCSC turns on the Query protocol (enable-query and query.port in "
+            "Crafty turns on the Query protocol (enable-query and query.port in "
             "server.properties) to read the online players. Query answers on UDP on the "
             "server port and shares the player names, the version and the plugins: it is "
-            "not reachable from the internet unless you forward UDP too. When off, MCSC "
+            "not reachable from the internet unless you forward UDP too. When off, Crafty "
             "leaves server.properties alone and shows only the player count."))
         self.player_tracking.toggled.connect(self._update_tracking_note)
         general.layout_.addWidget(self.player_tracking)
         self.tracking_note = label(_("The change applies at the next start."), "caption")
         self.tracking_note.hide()
         general.layout_.addWidget(self.tracking_note)
+
+        self.craftip_enabled = QCheckBox(_("Enable CraftIP tunnel"))
+        self._saved_craftip = craftip.server_config(server).enabled
+        self.craftip_enabled.setChecked(self._saved_craftip)
+        self.craftip_enabled.setToolTip(_(
+            "Players connect with the CraftIP address shown on the server overview."))
+        general.layout_.addWidget(self.craftip_enabled)
+        self.craftip_note = label(
+            _("The address is generated immediately and stays the same until the key is reset."),
+            "caption", wrap=True)
+        general.layout_.addWidget(self.craftip_note)
 
         save_row = QHBoxLayout()
         save_row.addWidget(label(_("RAM changes apply at the next start."), "muted"), 1)
@@ -141,7 +190,7 @@ class ServerSettingsPage(ServerPage):
         title.setStyleSheet(f"color: {TOKENS.palette.danger_text};")
         danger.layout_.addWidget(title)
         danger.layout_.addWidget(label(
-            _("Removes the server from MCSC. You choose whether to delete its folder and "
+            _("Removes the server from Crafty. You choose whether to delete its folder and "
               "its backups too."), "muted", wrap=True))
         self.delete_button = button(_("Delete server"), "delete", variant="danger")
         self.delete_button.clicked.connect(lambda: self.delete_requested.emit(self.server.id))
@@ -153,12 +202,68 @@ class ServerSettingsPage(ServerPage):
         self.body.addLayout(grid)
         self.body.addStretch(1)
         self.refresh()
+        self.reload_versions()
+
+    # ------------------------------------------------------------- versions
+
+    @property
+    def version(self) -> str:
+        return self.version_combo.currentText().strip()
+
+    @property
+    def versions(self) -> list[str]:
+        return [self.version_combo.itemText(i) for i in range(self.version_combo.count())]
+
+    def reload_versions(self) -> None:
+        """Load the versions available for this server's fork (never blocks the UI)."""
+        self._versions_request += 1
+        request = self._versions_request
+        self._loading_versions = True
+        self._versions_available = False
+        self.version_spinner.show()
+        self.version_combo.setEnabled(False)
+        self.version_field.set_error(None)
+
+        def loaded(versions: list[str]) -> None:
+            if request != self._versions_request:
+                return
+            self._loading_versions = False
+            self._versions_available = True
+            self.version_spinner.hide()
+            self.version_combo.clear()
+            self.version_combo.addItems(versions)
+            if self.version_combo.findText(self._saved_version) < 0:
+                self.version_combo.addItem(self._saved_version)
+            self.version_combo.setCurrentText(self._saved_version)
+            self.version_field.set_error(None)
+            self.refresh()
+
+        def failed(_error: Exception) -> None:
+            if request != self._versions_request:
+                return
+            self._loading_versions = False
+            self._versions_available = False
+            self.version_spinner.hide()
+            self.version_field.set_error(_("Can't load the versions list"))
+            self.refresh()
+
+        run_blocking(sm.get_versions, self.server.config.server_type,
+                     on_success=loaded, on_error=failed, show_errors=False)
+
+    # -------------------------------------------------------------- lifecycle
 
     def refresh(self) -> None:
         super().refresh()
         busy = sm.is_busy(self.server)
         self.save_button.setEnabled(not busy)
         self.delete_button.setEnabled(not busy)
+        can_change = (self._versions_available and not self._loading_versions and not busy
+                      and self.server.state is ServerState.STOPPED)
+        self.version_combo.setEnabled(can_change)
+        self.version_combo.setToolTip(_(
+            "Choose another Minecraft version for this server. The server must "
+            "be stopped: worlds, addons and config files are kept, and a backup "
+            "is created first.") if can_change else _("Stop the server to change its version."))
         reason = backup_actions.backup_block_reason(self.server)
         self.export_button.setEnabled(reason is None)
         self.export_button.setToolTip(reason or "")
@@ -180,20 +285,66 @@ class ServerSettingsPage(ServerPage):
         self.name.set_error(error)
         if error:
             return
+
+        new_version = self.version
+        if new_version != self._saved_version:
+            if not self.version_combo.isEnabled():
+                message = _("Stop the server to change its version.")
+            elif not self._versions_available or (self.versions
+                                                  and new_version not in self.versions):
+                message = _("Choose a version from the list")
+            else:
+                message = None
+            if message is not None:
+                self.version_field.set_error(message)
+                return
+            self.version_field.set_error(None)
+            dialog = ChangeServerVersionDialog(self, self.server, new_version)
+            dialog.accepted.connect(lambda: self._apply(new_version))
+            dialog.open()
+            return
+        self._apply(None)
+
+    def _apply(self, version: str | None) -> None:
+        """Persist the settings, reinstalling the jar when ``version`` changed."""
+        name = self.name.widget.text()
         policy = self.auto_backup.currentData()
         auto_start = self.auto_start.isChecked()
         tracking = self.player_tracking.isChecked()
+        craftip_enabled = self.craftip_enabled.isChecked()
 
         def done(_result) -> None:
             self._saved_policy = policy
             self._saved_auto_start = auto_start
             self._saved_player_tracking = tracking
+            self._saved_craftip = craftip_enabled
+            if version is not None:
+                self._saved_version = version
+                self.version_field.set_error(None)
+            self.refresh()
 
+        if version is not None:
+            coroutine = sm.save_server_settings(
+                self.server, name, self.ram.value(), version,
+                policy if policy != self._saved_policy else None,
+                auto_start if auto_start != self._saved_auto_start else None,
+                tracking if tracking != self._saved_player_tracking else None,
+                craftip_enabled if craftip_enabled != self._saved_craftip else None,
+            )
+            run_task(
+                coroutine,
+                progress=_("Changing the version of server '{name}'", name=self.server.name),
+                success=_("Version and settings saved!"),
+                disable=[self.save_button, self.version_combo],
+                on_success=done,
+            )
+            return
         run_blocking(
-            sm.update_server, self.server, self.name.widget.text(), self.ram.value(),
+            sm.update_server, self.server, name, self.ram.value(),
             policy if policy != self._saved_policy else None,
             auto_start if auto_start != self._saved_auto_start else None,
             tracking if tracking != self._saved_player_tracking else None,
+            craftip_enabled if craftip_enabled != self._saved_craftip else None,
             progress=_("Saving settings of server '{name}'", name=self.server.name),
             success=_("Settings saved!"),
             disable=[self.save_button],

@@ -23,7 +23,7 @@ from mcsc import MinecraftServer
 
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
-from mcsc_gui.ui.navigator import BACKUPS, CONFIGURATION, CONSOLE, SERVER, SERVER_SETTINGS
+from mcsc_gui.ui.navigator import ADDONS, BACKUPS, CONFIGURATION, CONSOLE, SERVER, SERVER_SETTINGS
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
@@ -37,6 +37,7 @@ SERVER_NAV: tuple[tuple[str, str, str], ...] = (
     (SERVER, "Overview", "view-dashboard-outline"),
     (CONSOLE, "Console", "terminal"),
     (CONFIGURATION, "Configuration", "file-cog-outline"),
+    (ADDONS, "Addons", "puzzle-outline"),
     (BACKUPS, "Backups", "archive-outline"),
     (SERVER_SETTINGS, "Settings", "tune"),
 )
@@ -51,8 +52,8 @@ class _Logo(QWidget):
         layout.setContentsMargins(TOKENS.spacing.sm, TOKENS.spacing.md, 0, TOKENS.spacing.md)
         layout.setSpacing(TOKENS.spacing.sm)
         logo = QLabel(self)
-        logo.setToolTip("Minecraft Server Creator")
-        logo.setAccessibleName("Minecraft Server Creator")
+        logo.setToolTip("Crafty")
+        logo.setAccessibleName("Crafty")
         pixmap = QPixmap(str(get_static_path("logo.png")))
         if not pixmap.isNull():
             dpr = self.devicePixelRatioF()
@@ -61,7 +62,7 @@ class _Logo(QWidget):
             scaled.setDevicePixelRatio(dpr)
             logo.setPixmap(scaled)
         else:
-            logo.setText("Minecraft Server Creator")
+            logo.setText("Crafty")
         layout.addWidget(logo)
         layout.addStretch(1)
 

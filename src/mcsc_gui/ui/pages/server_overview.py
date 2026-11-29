@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from mcsc import Backup, MinecraftServer, ServerState
 
 from mcsc_gui.config import settings as mcssettings
+from mcsc_gui.core import craftip
 from mcsc_gui.core import players
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
@@ -33,7 +34,7 @@ from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.usage import UsageHistory, usage_history
 from mcsc_gui.ui.widgets.backup_list import RecentBackups
 from mcsc_gui.ui.widgets.card import Card
-from mcsc_gui.ui.widgets.common import button, icon_button, label
+from mcsc_gui.ui.widgets.common import button, icon_button, label, separator
 from mcsc_gui.ui.widgets.console import ConsoleView
 from mcsc_gui.ui.widgets.player_list import PlayerList
 from mcsc_gui.ui.widgets.stat_tile import StatTile
@@ -125,6 +126,20 @@ class ServerOverviewPage(ServerPage):
         connection.layout_.addLayout(address_row)
         connection.layout_.addWidget(
             label(_("Players on your network join with this address."), "muted", wrap=True))
+        connection.layout_.addWidget(separator())
+        connection.layout_.addLayout(_card_title(_("CRAFTIP")))
+        craftip_address_row = QHBoxLayout()
+        craftip_address_row.setSpacing(s.sm)
+        self.craftip_address_label = label("", "title")
+        self.craftip_address_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        craftip_address_row.addWidget(self.craftip_address_label, 1)
+        self.craftip_copy_button = icon_button("content-copy", _("Copy CraftIP address"))
+        self.craftip_copy_button.clicked.connect(self.copy_craftip_address)
+        craftip_address_row.addWidget(self.craftip_copy_button)
+        connection.layout_.addLayout(craftip_address_row)
+        self.craftip_status_label = label("", "muted", wrap=True)
+        connection.layout_.addWidget(self.craftip_status_label)
         side.addWidget(connection)
 
         players_card = Card(padding=s.md)
@@ -195,6 +210,7 @@ class ServerOverviewPage(ServerPage):
     def refresh(self) -> None:
         super().refresh()
         self.address_label.setText(sm.connection_address(self.server))
+        self._refresh_craftip()
         reason = backup_actions.backup_block_reason(self.server)
         self.backup_button.setEnabled(reason is None)
         self.backup_button.setToolTip(reason or "")
@@ -202,6 +218,23 @@ class ServerOverviewPage(ServerPage):
             sm.BACKUP_POLICY_LABELS[sm.effective_backup_policy(self.server)])))
         self._refresh_files()
         self._show_players(players.status(self.server.id))
+
+    def _refresh_craftip(self) -> None:
+        details = craftip.info(self.server)
+        self.craftip_address_label.setText(details["address"] or _("Not generated yet"))
+        self.craftip_copy_button.setEnabled(bool(details["address"]))
+        if not details["enabled"]:
+            text = _("CraftIP tunnel disabled")
+        elif details["state"] == "connected":
+            clients = details["clients"]
+            text = _("Connected ({count} players)", count=clients)
+        elif details["state"] == "connecting":
+            text = _("Connecting to the relay…")
+        elif details["error"]:
+            text = _("Error: {error}", error=details["error"])
+        else:
+            text = _("Waiting for the server to start")
+        self.craftip_status_label.setText(text)
 
     def _show_players(self, status: players.PlayerStatus) -> None:
         running = self.server.state is ServerState.RUNNING
@@ -248,6 +281,15 @@ class ServerOverviewPage(ServerPage):
         if manager is not None:
             manager.success(_("Address copied"))
 
+    def copy_craftip_address(self) -> None:
+        address = self.craftip_address_label.text()
+        if not address:
+            return
+        QGuiApplication.clipboard().setText(address)
+        manager = toasts()
+        if manager is not None:
+            manager.success(_("CraftIP address copied"))
+
     # ----------------------------------------------------------------- hooks
 
     def on_state_changed(self, old: str, new: str) -> None:
@@ -271,6 +313,7 @@ class ServerOverviewPage(ServerPage):
         self.usage_timer.stop()
 
     def _sample_usage(self) -> None:
+        self._refresh_craftip()
         status = players.status(self.server.id)
         running = self.server.state is ServerState.RUNNING
         usage = self._history.sample(self.server, status.online if running else None)

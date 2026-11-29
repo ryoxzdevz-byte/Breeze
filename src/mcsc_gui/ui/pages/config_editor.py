@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import PurePosixPath
 from typing import Any
 
-from PySide6.QtCore import QSortFilterProxyModel, Qt, Signal
+from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -24,7 +24,7 @@ from mcsc import MinecraftServer
 
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
-from mcsc_gui.ui import config_model as cm
+from mcsc_gui.ui import config_help, config_model as cm
 from mcsc_gui.ui.tasks import run_blocking
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -82,11 +82,16 @@ class ConfigEditorPage(QWidget):
 
         # Player tracking rewrites these keys at every start: say so
         self.managed_hint = label(
-            _("MCSC manages enable-query and query.port to show the online players: they are "
+            _("Crafty manages enable-query and query.port to show the online players: they are "
               "turned back on at every start. Turn off \"Track online players\" in the server "
               "settings to change them."), "muted", wrap=True)
         self.managed_hint.setVisible(sm.manages_query_keys(server, filename))
         root.addWidget(self.managed_hint)
+
+        self.help_label = label(
+            _("Select a setting to see what it does. Booleans are switches."),
+            "caption", wrap=True)
+        root.addWidget(self.help_label)
 
         self.proxy = QSortFilterProxyModel(self)
         self.proxy.setRecursiveFilteringEnabled(True)
@@ -128,7 +133,10 @@ class ConfigEditorPage(QWidget):
         set_prop(self.status_label, "role", "error")
 
     def _set_data(self, data: dict[str, Any]) -> None:
-        self.model = cm.build_model(data, properties=self.properties)
+        self.model = cm.build_model(
+            data, properties=self.properties,
+            help_for=lambda path: config_help.description(
+                self.filename, path, self.server.config.server_type))
         self.model.itemChanged.connect(self._on_item_changed)
         self.proxy.setSourceModel(self.model)
         flat = cm.is_flat(data)
@@ -153,6 +161,7 @@ class ConfigEditorPage(QWidget):
         header.setStretchLastSection(True)
         header.resizeSection(0, 320)
         view.setAccessibleName(self.filename)
+        view.selectionModel().currentChanged.connect(self._on_selection_changed)
         if self.view is not None:
             self._content.removeWidget(self.view)
             self.view.deleteLater()
@@ -163,6 +172,23 @@ class ConfigEditorPage(QWidget):
         self._set_dirty(False)
 
     # ------------------------------------------------------------------ edits
+
+    def _on_selection_changed(self, current: QModelIndex,
+                              _previous: QModelIndex | None = None) -> None:
+        """Explain the selected key, just like a guided hosting control panel."""
+        index = self.proxy.mapToSource(current)
+        if not index.isValid():
+            self.help_label.setText(_("Select a setting to see what it does. Booleans are switches."))
+            return
+        key_item = self.model.itemFromIndex(index.siblingAtColumn(0))
+        parts: list[str] = []
+        while key_item is not None:
+            key = key_item.data(cm.KEY_ROLE)
+            parts.insert(0, f"[{key}]" if isinstance(key, int) else str(key))
+            key_item = key_item.parent()
+        path = ".".join(p for p in parts if not p.startswith("["))
+        self.help_label.setText(config_help.description(
+            self.filename, path, self.server.config.server_type))
 
     def _on_item_changed(self, item: QStandardItem) -> None:
         self.model.blockSignals(True)  # the changes below must not re-trigger this slot

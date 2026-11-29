@@ -1,4 +1,4 @@
-"""Public package interface for the Minecraft Server Creator."""
+"""Public package interface for the Crafty."""
 
 from ._pymcsc_check import ensure_pymcsc
 

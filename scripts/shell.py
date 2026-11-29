@@ -1,5 +1,5 @@
 """
-MCSC Shell. Not sure if i need this.
+Crafty Shell. Not sure if i need this.
 """
 
 import sys
@@ -15,6 +15,6 @@ locals = {name: getattr(mcsc, name) for name in dir(mcsc) if not name.startswith
 locals.update({name: getattr(mcsc_gui, name) for name in dir(mcsc_gui) if not name.startswith("_")})
 
 code.interact(
-    banner="Welcome to the MCSC shell!",
+    banner="Welcome to the Crafty shell!",
     local=locals
 )

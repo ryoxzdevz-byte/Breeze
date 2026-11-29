@@ -32,6 +32,7 @@ from shiboken6 import isValid
 from mcsc_gui.config import settings as mcssettings
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core import session
+from mcsc_gui.core import craftip
 from mcsc_gui.core.async_bridge import AsyncBridge
 from mcsc_gui.core.changelog import load_changelog
 from mcsc_gui.core.translations import current_language, set_language
@@ -53,6 +54,7 @@ from mcsc_gui.ui.dialogs.update_app import (
 )
 from mcsc_gui.ui.dialogs.whats_new import WhatsNewDialog, mark_seen, startup_notes
 from mcsc_gui.ui.navigator import (
+    ADDONS,
     BACKUPS,
     CONFIGURATION,
     CONSOLE,
@@ -66,6 +68,7 @@ from mcsc_gui.ui.navigator import (
 )
 from mcsc_gui.ui.pages.config_editor import ConfigEditorPage
 from mcsc_gui.ui.pages.dashboard import DashboardPage
+from mcsc_gui.ui.pages.server_addons import ServerAddonsPage
 from mcsc_gui.ui.pages.server_backups import ServerBackupsPage
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
@@ -83,11 +86,12 @@ from mcsc_gui.utils import get_static_path
 
 logger = logging.getLogger(__name__)
 
-APP_TITLE = "Minecraft Server Creator"
+APP_TITLE = "Crafty"
 SERVER_PAGES: dict[str, type[ServerPage]] = {
     SERVER: ServerOverviewPage,
     CONSOLE: ServerConsolePage,
     CONFIGURATION: ServerConfigurationPage,
+    ADDONS: ServerAddonsPage,
     BACKUPS: ServerBackupsPage,
     SERVER_SETTINGS: ServerSettingsPage,
 }
@@ -268,6 +272,7 @@ class MainWindow(QMainWindow):
         native = bool(values.get("native_title_bar", self.native_title_bar))
         language_changed = language != current_language()
         title_bar_changed = native != self.native_title_bar
+        self._apply_craftip_settings(values)
         if language_changed:
             set_language(language)
             if self.tray is not None:
@@ -276,6 +281,18 @@ class MainWindow(QMainWindow):
             self._set_native_title_bar(native)
         if language_changed or title_bar_changed:
             self.rebuild_ui()
+
+    def _apply_craftip_settings(self, values: dict) -> None:
+        """Restart the local relay when its saved settings change."""
+        if not any(key.startswith("craftip_") for key in values):
+            return
+
+        async def restart() -> None:
+            craftip.stop_local_relay()
+            if values.get("craftip_local_relay", True):
+                await asyncio.to_thread(craftip.start_local_relay)
+
+        run_task(restart(), show_errors=False)
 
     def _set_native_title_bar(self, native: bool) -> None:
         self.native_title_bar = native
@@ -615,7 +632,7 @@ class MainWindow(QMainWindow):
             logger.exception("Can't save the tray hint flag")
             return
         if self.tray is not None:
-            self.tray.notify(_("Minecraft Server Creator is still running in the tray. "
+            self.tray.notify(_("Crafty is still running in the tray. "
                                "Right-click the icon to quit."))
 
     def stop_all_servers(self) -> None:

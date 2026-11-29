@@ -63,7 +63,7 @@ translations = {
     "No updates available": "Nessun aggiornamento disponibile",
     "Checking for updates...": "Controllo aggiornamenti...",
     "Something went wrong": "Qualcosa è andato storto",
-    "MCSC Settings": "Impostazioni MCSC",
+    "Crafty Settings": "Impostazioni Crafty",
     "Coming soon": "Prossimamente",
     "Version: {version}": "Versione: {version}",
     "Update Now": "Aggiorna Ora",
@@ -132,7 +132,7 @@ translations = {
     "Creating shortcut": "Creazione collegamento",
     "Shortcut added to the desktop and the {menu}": "Collegamento aggiunto al desktop e al {menu}",
     "Add a desktop shortcut?": "Aggiungere un collegamento sul desktop?",
-    "Do you want to add a Minecraft Server Creator shortcut to your desktop and to the {menu}? You can also do it later from the app settings.": "Vuoi aggiungere un collegamento a Minecraft Server Creator sul desktop e nel {menu}? Puoi farlo anche più tardi dalle impostazioni dell'app.",
+    "Do you want to add a Crafty shortcut to your desktop and to the {menu}? You can also do it later from the app settings.": "Vuoi aggiungere un collegamento a Crafty sul desktop e nel {menu}? Puoi farlo anche più tardi dalle impostazioni dell'app.",
     "Yes, add it": "Sì, aggiungilo",
     "No, thanks": "No, grazie",
     "Open the app from the desktop and the {menu}.": "Apri l'app dal desktop e dal {menu}.",
@@ -154,8 +154,8 @@ translations = {
     "Busy…": "Occupato…",
     "Wait until the current operation on this server is finished": "Attendi la fine dell'operazione in corso su questo server",
     "Not enough disk space": "Spazio su disco insufficiente",
-    "This archive was created by a newer version of MCSC": "Questo archivio è stato creato da una versione più recente di MCSC",
-    "This file is not a valid MCSC backup or export": "Questo file non è un backup o un'esportazione di MCSC valida",
+    "This archive was created by a newer version of Crafty": "Questo archivio è stato creato da una versione più recente di Crafty",
+    "This file is not a valid Crafty backup or export": "Questo file non è un backup o un'esportazione di Crafty valida",
     "This backup belongs to a different server type": "Questo backup appartiene a un tipo di server diverso",
     "This folder doesn't look like a Minecraft server": "Questa cartella non sembra un server Minecraft",
     "The backup operation failed": "L'operazione di backup non è riuscita",
@@ -171,7 +171,7 @@ translations = {
     "Delete backup?": "Eliminare il backup?",
     "The backup of {date} will be deleted. This can't be undone.": "Il backup del {date} verrà eliminato. L'operazione non può essere annullata.",
     "Export server": "Esporta server",
-    "MCSC export": "Esportazione MCSC",
+    "Crafty export": "Esportazione Crafty",
     "Stop the server to back it up or restore a backup": "Ferma il server per eseguire o ripristinare un backup",
     "Stop the server to export it": "Ferma il server per esportarlo",
     "Backing up server {name}": "Backup del server {name}",
@@ -182,7 +182,7 @@ translations = {
     "Exporting server {name}": "Esportazione del server {name}",
     "Server exported": "Server esportato",
     "Import server": "Importa server",
-    "Import a server exported from MCSC, or an existing server folder (it is copied, never moved).": "Importa un server esportato da MCSC o la cartella di un server esistente (viene copiata, mai spostata).",
+    "Import a server exported from Crafty, or an existing server folder (it is copied, never moved).": "Importa un server esportato da Crafty o la cartella di un server esistente (viene copiata, mai spostata).",
     "Export file (.zip)": "File esportato (.zip)",
     "Server folder": "Cartella del server",
     "files": "file",
@@ -202,7 +202,25 @@ translations = {
     "SERVER": "SERVER",
     "Overview": "Panoramica",
     "Configuration": "Configurazione",
+    "Addons": "Addon",
     "Backups": "Backup",
+    "Search plugins and mods": "Cerca plugin e mod",
+    "Search Modrinth": "Cerca su Modrinth",
+    "Search Modrinth for plugins and mods compatible with this server.": "Cerca su Modrinth plugin e mod compatibili con questo server.",
+    "Find plugins and mods for this server.": "Trova plugin e mod per questo server.",
+    "Enter a name to search": "Inserisci un nome da cercare",
+    "Searching Modrinth...": "Ricerca su Modrinth...",
+    "Loading addon versions...": "Caricamento delle versioni degli addon...",
+    "Installing {name}": "Installazione di {name}",
+    "Addon installed": "Addon installato",
+    "RESULTS": "RISULTATI",
+    "INSTALLED": "INSTALLA",
+    "Install": "Installa",
+    "Open folder": "Apri cartella",
+    "Downloads: {count}": "Download: {count}",
+    "No addons found": "Nessun addon trovato",
+    "No compatible version found": "Nessuna versione compatibile trovata",
+    "No addons installed.": "Nessun addon installato.",
     "CONNECTION": "CONNESSIONE",
     "Copy address": "Copia indirizzo",
     "Players on your network join with this address.": "I giocatori della tua rete si collegano con questo indirizzo.",
@@ -234,7 +252,7 @@ translations = {
     "MOVE THE SERVER": "SPOSTA IL SERVER",
     "Export the whole server to a single .zip, to keep it or import it on another PC.": "Esporta l'intero server in un unico .zip, per conservarlo o importarlo su un altro PC.",
     "DANGER ZONE": "ZONA PERICOLOSA",
-    "Removes the server from MCSC. You choose whether to delete its folder and its backups too.": "Rimuove il server da MCSC. Scegli tu se eliminare anche la sua cartella e i suoi backup.",
+    "Removes the server from Crafty. You choose whether to delete its folder and its backups too.": "Rimuove il server da Crafty. Scegli tu se eliminare anche la sua cartella e i suoi backup.",
     "A backup saves the whole server: world, settings and plugins. Use \"Back up now\", or turn on automatic backups.": "Un backup salva l'intero server: mondo, impostazioni e plugin. Usa \"Esegui backup ora\" o attiva i backup automatici.",
     # Clone server
     "Clone": "Clona",
@@ -265,11 +283,11 @@ translations = {
     "No servers running": "Nessun server in esecuzione",
     "Stop all servers": "Ferma tutti i server",
     "Quit": "Esci",
-    "Minecraft Server Creator is still running in the tray. Right-click the icon to quit.": "Minecraft Server Creator è ancora in esecuzione nell'area di notifica. Fai clic destro sull'icona per uscire.",
+    "Crafty is still running in the tray. Right-click the icon to quit.": "Crafty è ancora in esecuzione nell'area di notifica. Fai clic destro sull'icona per uscire.",
     "Stopping all servers...": "Arresto di tutti i server...",
     "All servers stopped": "Tutti i server sono stati fermati",
-    "Start MCSC when Windows starts": "Avvia MCSC all'avvio di Windows",
-    "Start MCSC when you log in": "Avvia MCSC all'accesso",
+    "Start Crafty when Windows starts": "Avvia Crafty all'avvio di Windows",
+    "Start Crafty when you log in": "Avvia Crafty all'accesso",
     "Starts in the system tray, without opening the window.": "Si avvia nell'area di notifica, senza aprire la finestra.",
     "Turned off from Task Manager: check the box to turn it back on.": "Disattivato da Gestione attività: seleziona la casella per riattivarlo.",
     "Keep running in the system tray when the window is closed": "Resta attivo nell'area di notifica quando chiudi la finestra",
@@ -288,9 +306,9 @@ translations = {
     "and {count} more": "e altri {count}",
     "Only some names are available: turn on player tracking in the server settings.": "Sono disponibili solo alcuni nomi: attiva il monitoraggio dei giocatori nelle impostazioni del server.",
     "Track online players": "Monitora i giocatori online",
-    "MCSC turns on the Query protocol (enable-query and query.port in server.properties) to read the online players. Query answers on UDP on the server port and shares the player names, the version and the plugins: it is not reachable from the internet unless you forward UDP too. When off, MCSC leaves server.properties alone and shows only the player count.": "MCSC attiva il protocollo Query (enable-query e query.port in server.properties) per leggere i giocatori online. Query risponde in UDP sulla porta del server e condivide i nomi dei giocatori, la versione e i plugin: non è raggiungibile da internet a meno che tu non apra anche la porta UDP. Se disattivato, MCSC non modifica server.properties e mostra solo il numero di giocatori.",
+    "Crafty turns on the Query protocol (enable-query and query.port in server.properties) to read the online players. Query answers on UDP on the server port and shares the player names, the version and the plugins: it is not reachable from the internet unless you forward UDP too. When off, Crafty leaves server.properties alone and shows only the player count.": "Crafty attiva il protocollo Query (enable-query e query.port in server.properties) per leggere i giocatori online. Query risponde in UDP sulla porta del server e condivide i nomi dei giocatori, la versione e i plugin: non è raggiungibile da internet a meno che tu non apra anche la porta UDP. Se disattivato, Crafty non modifica server.properties e mostra solo il numero di giocatori.",
     "The change applies at the next start.": "La modifica vale dal prossimo avvio.",
-    "MCSC manages enable-query and query.port to show the online players: they are turned back on at every start. Turn off \"Track online players\" in the server settings to change them.": "MCSC gestisce enable-query e query.port per mostrare i giocatori online: vengono riattivati a ogni avvio. Disattiva \"Monitora i giocatori online\" nelle impostazioni del server per modificarli.",
+    "Crafty manages enable-query and query.port to show the online players: they are turned back on at every start. Turn off \"Track online players\" in the server settings to change them.": "Crafty gestisce enable-query e query.port per mostrare i giocatori online: vengono riattivati a ogni avvio. Disattiva \"Monitora i giocatori online\" nelle impostazioni del server per modificarli.",
     "Stats history": "Storico statistiche",
     "History": "Storico",
     "LIVE STATS": "STATISTICHE IN TEMPO REALE",
@@ -308,4 +326,248 @@ translations = {
     "Online players": "Giocatori online",
     "Peak: {value}": "Picco: {value}",
     "No data in this period": "Nessun dato in questo periodo",
+    # CraftIP
+    "Port must be between 1 and 65535": "La porta deve essere tra 1 e 65535",
+    "Enable CraftIP tunnel": "Attiva il tunnel CraftIP",
+    "Players connect with the CraftIP address shown on the server overview.":
+        "I giocatori si connettono con l'indirizzo CraftIP mostrato nella panoramica del server.",
+    "Relay host": "Host del relay",
+    "Relay port": "Porta del relay",
+    "CraftIP suffix": "Suffisso CraftIP",
+    "Bandwidth limit (KB/s)": "Limite di banda (KB/s)",
+    "The CraftIP address is generated as soon as the server is created.":
+        "L'indirizzo CraftIP viene generato subito dopo la creazione del server.",
+    "Relay host can't be empty": "L'host del relay non può essere vuoto",
+    "CraftIP suffix can't be empty": "Il suffisso CraftIP non può essere vuoto",
+    "Run a local CraftIP relay": "Esegui un relay CraftIP locale",
+    "Accept CraftIP tunnels on this computer. Turn it off if you use a public relay.":
+        "Accetta i tunnel CraftIP su questo computer. Disattiva se usi un relay pubblico.",
+    "CraftIP relay host": "Host del relay CraftIP",
+    "CraftIP relay port": "Porta del relay CraftIP",
+    "A public .t.craftip.net address needs an external relay with wildcard DNS.":
+        "Un indirizzo pubblico .t.craftip.net richiede un relay esterno con DNS wildcard.",
+    "The address is generated immediately and stays the same until the key is reset.":
+        "L'indirizzo viene generato subito e resta invariato finché la chiave non viene reimpostata.",
+    "CRAFTIP": "CRAFTIP",
+    "Copy CraftIP address": "Copia l'indirizzo CraftIP",
+    "CraftIP address copied": "Indirizzo CraftIP copiato",
+    "Not generated yet": "Non ancora generato",
+    "CraftIP tunnel disabled": "Tunnel CraftIP disattivato",
+    "Connected ({count} players)": "Connesso ({count} giocatori)",
+    "Connecting to the relay…": "Connessione al relay…",
+    "Error: {error}": "Errore: {error}",
+    "Waiting for the server to start": "In attesa dell'avvio del server",
+    # Config editor: guided explanations (PlayHosting-style)
+    "Select a setting to see what it does. Booleans are switches.":
+        "Seleziona un'impostazione per vedere cosa fa. I valori booleani sono interruttori.",
+    "Controls {name}. Leave the default unless you know what it changes.":
+        "Controlla {name}. Lascia il valore predefinito se non sai cosa cambia.",
+    "Controls {name}. {hint}": "Controlla {name}. {hint}",
+    "The message shown under the server name in the multiplayer list. Use & for colors.":
+        "Il messaggio mostrato sotto il nome del server nella lista multigiocatore. Usa & per i colori.",
+    "The TCP port players connect to. It must match the port set in Crafty.":
+        "La porta TCP a cui si collegano i giocatori. Deve corrispondere alla porta impostata in Crafty.",
+    "Maximum number of players allowed online at the same time.":
+        "Numero massimo di giocatori online contemporaneamente.",
+    "Lets players damage each other. Turn it off for a peaceful/build server.":
+        "Permette ai giocatori di danneggiarsi. Disattivalo per un server pacifico o di costruzione.",
+    "How hard the world is: peaceful, easy, normal or hard.":
+        "Difficoltà del mondo: pacifica, facile, normale o difficile.",
+    "The game mode given to new players: survival, creative, adventure or spectator.":
+        "Modalità di gioco data ai nuovi giocatori: sopravvivenza, creativa, avventura o spettatore.",
+    "The world generation seed. Leave it empty for a random world.":
+        "Seme di generazione del mondo. Lascialo vuoto per un mondo casuale.",
+    "The kind of world generated (default, flat, large biomes, abandoned).":
+        "Tipo di mondo generato (predefinito, piatto, biomi estesi, abbandonato).",
+    "Radius around spawn where only operators can build. 0 disables it.":
+        "Raggio attorno allo spawn in cui solo gli operatori possono costruire. 0 lo disattiva.",
+    "How many chunks are sent around each player. Higher values use more RAM and CPU.":
+        "Quanti chunk vengono inviati attorno a ogni giocatore. Valori più alti usano più RAM e CPU.",
+    "How far from players mobs and redstone keep working. Lower values save CPU.":
+        "A che distanza dai giocatori mostri e redstone continuano a funzionare. Valori più bassi risparmiano CPU.",
+    "Checks player accounts with Mojang. Keep it on for public servers.":
+        "Verifica gli account dei giocatori con Mojang. Lascialo attivo per i server pubblici.",
+    "Allows flying without a plugin; may let players bypass anti-cheat checks.":
+        "Consente di volare senza plugin; può permettere di aggirare l'anti-cheat.",
+    "Lets command blocks run. Needed only if you use command blocks.":
+        "Consente l'esecuzione dei blocchi comando. Serve solo se usi blocchi comando.",
+    "Crafty turns this on to read the online players. See the note above.":
+        "Crafty lo attiva per leggere i giocatori online. Vedi la nota qui sopra.",
+    "UDP port used by the Query protocol. Crafty manages it for player tracking.":
+        "Porta UDP usata dal protocollo Query. Crafty la gestisce per il conteggio dei giocatori.",
+    "Generates villages, temples and other structures in new chunks.":
+        "Genera villaggi, templi e altre strutture nei nuovi chunk.",
+    "Whether animals spawn naturally.": "Se gli animali appaiono naturalmente.",
+    "Whether hostile mobs spawn at night or in dark places.":
+        "Se i mostri appaiono di notte o nei luoghi bui.",
+    "Whether villagers spawn in generated villages.":
+        "Se gli abitanti del villaggio appaiono nei villaggi generati.",
+    "Enables travel to and from the Nether.": "Abilita il viaggio da e verso il Nether.",
+    "Hard difficulty with one life; death puts the player in spectator mode.":
+        "Difficoltà difficile con una sola vita; la morte mette il giocatore in modalità spettatore.",
+    "Only players on the whitelist may join. Use the console to manage it.":
+        "Solo i giocatori nella whitelist possono entrare. Gestiscila dalla console.",
+    "Kicks players who are already online but no longer on the whitelist.":
+        "Espelle i giocatori già online che non sono più nella whitelist.",
+    "URL of a resource pack automatically offered to players.":
+        "URL di un pacchetto risorse offerto automaticamente ai giocatori.",
+    "Message shown when players are asked to use the resource pack.":
+        "Messaggio mostrato quando ai giocatori viene chiesto di usare il pacchetto risorse.",
+    "Disconnects players who refuse the resource pack.":
+        "Disconnette i giocatori che rifiutano il pacchetto risorse.",
+    "Packets larger than this are compressed. -1 disables compression.":
+        "I pacchetti più grandi di questo valore vengono compressi. -1 disattiva la compressione.",
+    "Milliseconds a tick may take before the server is stopped as unresponsive.":
+        "Millisecondi che un tick può impiegare prima che il server venga fermato come non rispondente.",
+    "Writes chunks synchronously; safer but can cause slowdowns.":
+        "Scrive i chunk in modo sincrono; più sicuro ma può causare rallentamenti.",
+    "Uses an optimized networking backend on supported systems.":
+        "Usa un backend di rete ottimizzato sui sistemi supportati.",
+    "Scales how far entity updates are sent. Lower values save bandwidth.":
+        "Regola la distanza a cui vengono inviati gli aggiornamenti delle entità. Valori più bassi risparmiano banda.",
+    "Blocks connections through proxies and VPNs.":
+        "Blocca le connessioni tramite proxy e VPN.",
+    "Maximum number of messages a player may send before being kicked.":
+        "Numero massimo di messaggi che un giocatore può inviare prima di essere espulso.",
+    "Enables the End dimension and its portal.": "Abilita la dimensione End e il suo portale.",
+    "Warns the console when the server can't keep up with ticks.":
+        "Avvisa la console quando il server non riesce a tenere il passo dei tick.",
+    "Marks the server as behind a proxy. Only enable with BungeeCord/Velocity.":
+        "Indica che il server è dietro un proxy. Attiva solo con BungeeCord/Velocity.",
+    "Maximum number of monsters kept alive by Spigot per world.":
+        "Numero massimo di mostri tenuti attivi da Spigot per mondo.",
+    "Maximum number of passive animals kept alive by Spigot.":
+        "Numero massimo di animali passivi tenuti attivi da Spigot.",
+    "Maximum number of water mobs kept alive by Spigot.":
+        "Numero massimo di mostri acquatici tenuti attivi da Spigot.",
+    "Per-world mob caps handled by Bukkit.": "Limiti dei mostri per mondo gestiti da Bukkit.",
+    "How much detail Paper writes about world-gen optimizations.":
+        "Quanto dettaglio Paper scrive sulle ottimizzazioni della generazione del mondo.",
+    "Despawns mobs sooner using Paper's optimized logic.":
+        "Rimuove i mostri prima usando la logica ottimizzata di Paper.",
+    "Purpur's alternative mob despawn distance.":
+        "Distanza alternativa di rimozione dei mostri di Purpur.",
+    "Global Purpur tuning that applies to every world.":
+        "Regolazioni globali di Purpur che valgono per ogni mondo.",
+    "Default Purpur settings applied to each world.":
+        "Impostazioni predefinite di Purpur applicate a ogni mondo.",
+    "Pufferfish performance options, mostly related to AI and ticking.":
+        "Opzioni di prestazione di Pufferfish, soprattutto legate all'IA e ai tick.",
+    "Leaves-specific performance and gameplay tweaks.":
+        "Modifiche specifiche di Leaves a prestazioni e gameplay.",
+    "Global Folia settings for its region-based scheduler.":
+        "Impostazioni globali di Folia per il suo scheduler a regioni.",
+    "Default Folia settings applied to each region/world.":
+        "Impostazioni predefinite di Folia applicate a ogni regione/mondo.",
+    "Forge Mod Loader options (screen, catalog and early loading).":
+        "Opzioni di Forge Mod Loader (schermata, catalogo e caricamento iniziale).",
+    "Shared Forge settings used by all mods.":
+        "Impostazioni comuni di Forge usate da tutte le mod.",
+    "Shared NeoForge settings used by all mods.":
+        "Impostazioni comuni di NeoForge usate da tutte le mod.",
+    "Magma-specific options for its Forge + Bukkit bridge.":
+        "Opzioni specifiche di Magma per il suo ponte Forge + Bukkit.",
+    "Fabric Loader settings such as the entrypoint and game jar path.":
+        "Impostazioni di Fabric Loader come il punto d'ingresso e il percorso del jar di gioco.",
+    "Quilt Loader options for this server.": "Opzioni di Quilt Loader per questo server.",
+    "Turns this feature on or off.": "Attiva o disattiva questa funzione.",
+    "How long the server waits before giving up (in milliseconds unless noted).":
+        "Quanto tempo il server attende prima di arrendersi (in millisecondi salvo indicazione diversa).",
+    "Sets an upper bound; lowering it usually saves resources.":
+        "Imposta un limite massimo; abbassarlo di solito risparmia risorse.",
+    "Controls how far this effect reaches, in blocks or chunks.":
+        "Controlla la portata di questo effetto, in blocchi o chunk.",
+    "Sets a waiting time before the action happens.":
+        "Imposta un tempo di attesa prima che l'azione avvenga.",
+    "Adds extra diagnostic output; useful only while troubleshooting.":
+        "Aggiunge output diagnostico extra; utile solo durante la risoluzione dei problemi.",
+    "Controls temporary storage used to speed things up.":
+        "Controlla l'archiviazione temporanea usata per accelerare le operazioni.",
+    "Controls how many background workers are used.":
+        "Controlla quanti processi in background vengono usati.",
+    "Controls where or whether entities appear.":
+        "Controlla dove o se le entità appaiono.",
+    "Relates to the 16x16 blocks sections loaded around players.":
+        "Riguarda le sezioni 16x16 blocchi caricate attorno ai giocatori.",
+    "Relates to the server's 20 updates per second.":
+        "Riguarda i 20 aggiornamenti al secondo del server.",
+    "Controls what is written to the console and log files.":
+        "Controlla cosa viene scritto nella console e nei file di log.",
+    "Controls the text shown to players.": "Controlla il testo mostrato ai giocatori.",
+    "The network port used for this service.": "La porta di rete usata per questo servizio.",
+    "Controls how much network data is compressed.":
+        "Controlla quanto viene compresso il traffico di rete.",
+    # Config file names and editor buttons
+    "Purpur": "Purpur",
+    "Purpur global": "Purpur globale",
+    "Purpur world defaults": "Impostazioni mondi Purpur",
+    "Pufferfish": "Pufferfish",
+    "Leaves": "Leaves",
+    "Folia global": "Folia globale",
+    "Folia world defaults": "Impostazioni mondi Folia",
+    "Forge": "Forge",
+    "Forge loader": "Loader Forge",
+    "NeoForge": "NeoForge",
+    "Magma": "Magma",
+    "Fabric loader": "Loader Fabric",
+    "Quilt": "Quilt",
+    "Paper global": "Paper globale",
+    "Edit purpur properties": "Modifica le proprietà di Purpur",
+    "Edit purpur world defaults": "Modifica le impostazioni mondi Purpur",
+    "Edit pufferfish properties": "Modifica le proprietà di Pufferfish",
+    "Edit leaves properties": "Modifica le proprietà di Leaves",
+    "Edit folia properties": "Modifica le proprietà di Folia",
+    "Edit folia world defaults": "Modifica le impostazioni mondi Folia",
+    "Edit Forge loader settings": "Modifica le impostazioni del loader Forge",
+    "Edit Forge settings": "Modifica le impostazioni di Forge",
+    "Edit NeoForge settings": "Modifica le impostazioni di NeoForge",
+    "Edit Magma settings": "Modifica le impostazioni di Magma",
+    "Edit Fabric loader settings": "Modifica le impostazioni del loader Fabric",
+    "Edit Quilt settings": "Modifica le impostazioni di Quilt",
+    # Addons: split mods/plugins, icons and popular results
+    "Browse Modrinth for addons already compatible with this server.":
+        "Sfoglia Modrinth per gli addon già compatibili con questo server.",
+    "Mods": "Mod",
+    "Plugins": "Plugin",
+    "MOD": "MOD",
+    "PLUGIN": "PLUGIN",
+    "mods": "mod",
+    "plugins": "plugin",
+    "Loading the most popular {kind}...": "Caricamento dei {kind} più popolari...",
+    "Showing only {kind} with a file for Minecraft {version} and this server type.":
+        "Mostro solo {kind} con un file per Minecraft {version} e questo tipo di server.",
+    "Showing popular {kind} for Minecraft {version}":
+        "Mostro i {kind} più popolari per Minecraft {version}",
+    "No compatible {kind} found for this server.":
+        "Nessun {kind} compatibile trovato per questo server.",
+    "No addons can be installed on this server type.":
+        "Non è possibile installare addon su questo tipo di server.",
+    "This server type cannot load plugins or mods.":
+        "Questo tipo di server non può caricare plugin o mod.",
+    # Change the server version while it is stopped
+    "Change server version?": "Cambiare la versione del server?",
+    "Change version": "Cambia versione",
+    "Changing the version of server '{name}'": "Cambio della versione del server '{name}'",
+    "Choose a different server version": "Scegli una versione diversa del server",
+    "Choose a version from the list": "Scegli una versione dall'elenco",
+    "Choose another Minecraft version for this server. The server must "
+    "be stopped: worlds, addons and config files are kept, and a backup "
+    "is created first.":
+        "Scegli un'altra versione di Minecraft per questo server. Il server deve "
+        "essere spento: mondi, addon e file di configurazione vengono conservati "
+        "e viene creato prima un backup.",
+    "Stop the server to change its version.":
+        "Ferma il server per cambiare la sua versione.",
+    "Stop the server to change its version":
+        "Ferma il server per cambiare la sua versione",
+    "Stop the server to change its version. Its worlds and configs are kept.":
+        "Ferma il server per cambiare la sua versione. Mondi e configurazioni vengono conservati.",
+    "The server version will change from {old} to {new}.\n\n"
+    "Worlds, plugins, mods and config files are kept. A \"Before upgrade\" "
+    "backup is created first, so you can go back to the old version.":
+        "La versione del server passerà da {old} a {new}.\n\n"
+        "Mondi, plugin, mod e file di configurazione vengono conservati. Viene "
+        "creato prima un backup \"Prima dell'aggiornamento\", così puoi tornare "
+        "alla versione precedente.",
+    "Version and settings saved!": "Versione e impostazioni salvate!",
 }

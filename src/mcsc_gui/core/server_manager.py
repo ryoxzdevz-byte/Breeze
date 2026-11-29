@@ -150,6 +150,7 @@ OPERATION_LABELS: dict[str, str] = {
     "delete": "Deleting…",
     "delete backup": "Deleting…",
     "clone": "Cloning…",
+    "version change": "Changing version…",
 }
 
 
@@ -171,8 +172,8 @@ ERROR_MESSAGES: tuple[tuple[type[MCSCError], str], ...] = (
     (DownloadError, "Download failed. Check your internet connection"),
     (InstallError, "Server installation failed"),
     (InsufficientDiskSpaceError, "Not enough disk space"),
-    (UnsupportedArchiveVersionError, "This archive was created by a newer version of MCSC"),
-    (InvalidArchiveError, "This file is not a valid MCSC backup or export"),
+    (UnsupportedArchiveVersionError, "This archive was created by a newer version of Crafty"),
+    (InvalidArchiveError, "This file is not a valid Crafty backup or export"),
     (IncompatibleBackupError, "This backup belongs to a different server type"),
     (CloneNotSupportedError, "This server can't be cloned"),
     (InvalidServerFolderError, "This folder doesn't look like a Minecraft server"),
@@ -358,6 +359,13 @@ async def _send_event(event: str, details: dict[str, Any]) -> None:
         logger.warning(f"Can't send telemetry event {event}: {e}")
 
 
+def _craftip():
+    """CraftIP facade, imported lazily to avoid a module import cycle."""
+    from mcsc_gui.core import craftip  # pylint: disable=import-outside-toplevel
+
+    return craftip
+
+
 # --------------------------------------------------------------- lifecycle
 
 
@@ -475,13 +483,32 @@ async def create_server(
     server_type: int | ServerType,
     ram_gb: int,
     accept_eula: bool,
+    *,
+    port: int | None = None,
+    craftip_enabled: bool = False,
+    craftip_relay_host: str | None = None,
+    craftip_relay_port: int | None = None,
+    craftip_suffix: str | None = None,
+    craftip_bandwidth_kbps: int | None = None,
 ) -> MinecraftServer:
-    """Download, install and register a new server without blocking the UI."""
+    """Download, install and register a new server without blocking the UI.
+
+    ``port`` is the Minecraft port chosen by the user; CraftIP options are saved
+    in the server preferences and the tunnel address is generated immediately,
+    before the server is started for the first time.
+    """
     name = (name or "").strip()
     if not name:
         raise ValueError(_("Server name can't be empty"))
     if not version:
         raise ValueError(_("Server version can't be empty"))
+
+    config_options: dict[str, Any] = {}
+    if port is not None:
+        port = int(port)
+        if not 1 <= port <= 65535:
+            raise ValueError(_("Port must be between 1 and 65535"))
+        config_options["port"] = port
 
     logger.info(f"Creating server {name!r} ({version})...")
     server = await manager.create_async(
@@ -490,7 +517,19 @@ async def create_server(
         ServerType(server_type),
         accept_eula=accept_eula,
         ram_gb=int(ram_gb),
+        **config_options,
     )
+    if craftip_enabled:
+        craftip = _craftip()
+        craftip.configure_server(
+            server,
+            enabled=True,
+            relay_host=craftip_relay_host,
+            relay_port=craftip_relay_port,
+            suffix=craftip_suffix,
+            bandwidth_kbps=craftip_bandwidth_kbps,
+        )
+        craftip.ensure_address(server)
     _attach(server)
     _fire(_added_callbacks, server)
     await send_event_async("server_create", details=telemetry_details(server))
@@ -499,13 +538,15 @@ async def create_server(
 
 def update_server(server: MinecraftServer, name: str, ram_gb: int,
                   auto_backup: str | None = None, auto_start: bool | None = None,
-                  player_tracking: bool | None = None) -> None:
+                  player_tracking: bool | None = None,
+                  craftip_enabled: bool | None = None) -> None:
     """Change a server's editable settings and persist them.
 
     ``auto_backup`` (one of :data:`SERVER_BACKUP_POLICIES`) is the server's
     automatic backup override, ``auto_start`` whether it starts when the app
     opens and ``player_tracking`` whether the app turns Query on to read the
-    online players; ``None`` leaves them unchanged.
+    online players; ``craftip_enabled`` turns the CraftIP tunnel on or off.
+    ``None`` leaves a setting unchanged.
     """
     name = (name or "").strip()
     if not name:
@@ -516,16 +557,83 @@ def update_server(server: MinecraftServer, name: str, ram_gb: int,
         prefs.set(server.id, AUTO_START_PREF, True if auto_start else None)
     if player_tracking is not None:
         prefs.set(server.id, PLAYER_TRACKING_PREF, None if player_tracking else False)
+    if craftip_enabled is not None:
+        craftip = _craftip()
+        craftip.configure_server(server, enabled=craftip_enabled)
+        if craftip_enabled:
+            craftip.ensure_address(server)
     server.config.name = name
     server.config.ram_gb = int(ram_gb)
     manager.save()
     _fire(_updated_callbacks, server)
 
 
+async def change_server_version(server: MinecraftServer, version: str) -> Backup:
+    """Change a stopped server's Minecraft version, reinstalling it safely.
+
+    The old state is saved as a ``Before upgrade`` backup first. Only the
+    server jar/install files are replaced: worlds, plugins, mods and config
+    files stay in their folder. If the download or installer fails, the stored
+    version is rolled back and a ``ServerBusyError``/installation error is
+    raised.
+    """
+    version = (version or "").strip()
+    if not version:
+        raise ValueError(_("Server version can't be empty"))
+    if version == server.config.version:
+        raise ValueError(_("Choose a different server version"))
+    if server.state is not ServerState.STOPPED:
+        raise ServerRunningError(_("Stop the server to change its version"))
+    _check_idle(server)
+
+    # Validate against the same catalog used by the Create dialog before any
+    # file is touched (raises VersionNotFoundError for an unknown version).
+    download_url = manager.catalog.download_url(server.config.server_type, version)
+
+    with _operation(server, "version change"):
+        safety = await manager.backup_async(server, BackupKind.BEFORE_UPGRADE)
+        old_version = server.config.version
+        server.config.version = version
+        try:
+            await asyncio.to_thread(server.install, download_url)
+        except BaseException:
+            server.config.version = old_version
+            manager.save()
+            raise
+        manager.save()
+
+    logger.info(f"Changed version of server {server.id}: {old_version} -> {version}")
+    _fire(_backups_callbacks, server)
+    _fire(_updated_callbacks, server)
+    await _send_event("server_version_change", {
+        **telemetry_details(server), "from": old_version, "to": version,
+    })
+    return safety
+
+
+async def save_server_settings(server: MinecraftServer, name: str, ram_gb: int,
+                               version: str | None = None,
+                               auto_backup: str | None = None,
+                               auto_start: bool | None = None,
+                               player_tracking: bool | None = None,
+                               craftip_enabled: bool | None = None) -> None:
+    """Save the Settings page, reinstalling the server when the version changed."""
+    name = (name or "").strip()
+    if not name:
+        raise ValueError(_("Server name can't be empty"))
+    if version and version != server.config.version:
+        await change_server_version(server, version)
+    await asyncio.to_thread(
+        update_server, server, name, ram_gb, auto_backup, auto_start,
+        player_tracking, craftip_enabled,
+    )
+
+
 async def delete_server(server: MinecraftServer, delete_files: bool,
                         delete_backups: bool = False) -> None:
     """Unregister a stopped server, optionally deleting its folder and its backups."""
     _check_idle(server)
+    await _craftip().stop_tunnel(server)
     details = telemetry_details(server)
     manager.delete(server, delete_files=delete_files, delete_backups=delete_backups)
     prefs.remove(server.id)
@@ -561,10 +669,14 @@ async def start_server(server: MinecraftServer) -> None:
     except MCSCError as e:
         logger.error(f"Can't start server {server.id}: {e}")
         notify_error(e)
+        return
+    if _craftip().server_config(server).enabled:
+        await _craftip().start_tunnel(server)
 
 
 async def stop_server(server: MinecraftServer) -> None:
     """Gracefully stop a server (killed after the timeout), notifying the user on failure."""
+    await _craftip().stop_tunnel(server)
     if not server.is_active:
         return
     try:
@@ -589,8 +701,9 @@ async def send_command(server: MinecraftServer, command: str) -> None:
 
 
 async def stop_all_servers() -> None:
-    """Stop every running server, then wait for their "on stop" automatic backups."""
+    """Stop every running server and tunnel, then wait for "on stop" backups."""
     logger.info("Stopping all servers...")
+    await _craftip().stop_all_tunnels()
     await manager.stop_all(mcssettings.SERVER_STOP_TIMEOUT)
     await asyncio.sleep(0)  # let the state listeners schedule the post-stop backups
     await wait_pending_backups()
@@ -854,7 +967,7 @@ async def export_server(server: MinecraftServer, dest: str | os.PathLike[str], *
 
 
 def inspect_archive(archive: str | os.PathLike[str]) -> ArchiveInfo:
-    """Preview of an MCSC export/backup before importing it. Blocking."""
+    """Preview of an Crafty export/backup before importing it. Blocking."""
     return manager.inspect_archive(archive)
 
 
@@ -873,11 +986,12 @@ def _check_name(name: str) -> str:
 async def import_server(archive: str | os.PathLike[str], name: str, ram_gb: int,
                         accept_eula: bool, *,
                         progress: Callable[[int, int], Any] | None = None) -> MinecraftServer:
-    """Create a new server (new id and folder) from an MCSC export/backup."""
+    """Create a new server (new id and folder) from an Crafty export/backup."""
     name = _check_name(name)
     server = await manager.import_archive_async(
         archive, name=name, ram_gb=int(ram_gb), accept_eula=accept_eula, progress=progress
     )
+    _craftip().reset_identity(server)
     _attach(server)
     _fire(_added_callbacks, server)
     await _send_event("server_import", {**telemetry_details(server), "source": "archive"})
@@ -896,6 +1010,7 @@ async def import_server_folder(folder: str | os.PathLike[str], server_type: int 
         folder, ServerType(server_type), version, name=name, ram_gb=int(ram_gb),
         accept_eula=accept_eula, jar=jar,
     )
+    _craftip().reset_identity(server)
     _attach(server)
     _fire(_added_callbacks, server)
     await _send_event("server_import", {**telemetry_details(server), "source": "folder"})
@@ -958,6 +1073,7 @@ async def clone_server(source: MinecraftServer, name: str, ram_gb: int,
         set_server_backup_policy(server, policy)
     if not player_tracking_enabled(source):
         prefs.set(server.id, PLAYER_TRACKING_PREF, False)
+    _craftip().copy_config(source, server)
     logger.info(f"Cloned server {source.id} into {server.id}")
     _attach(server)
     _fire(_added_callbacks, server)
