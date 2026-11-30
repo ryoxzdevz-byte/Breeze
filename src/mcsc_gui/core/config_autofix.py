@@ -40,6 +40,11 @@ _ENUM = re.compile(
     r"Invalid enum constant provided, expected one of \[([^\]]+)\], "
     r"but got (\[[^\]]*\])")
 _KEY = re.compile(r"Could not create a key from (\[[^\]]*\])")
+# A YAML value kept as text (e.g. "['Spawns a <mob>']") makes Bukkit's
+# getList() return null. Paper/Purpur then crash on the following .forEach().
+_NULL_LIST = re.compile(
+    r'because the return value of "?[\w.]+\.getList\(String, Object\)"? is null',
+    re.IGNORECASE)
 _REINSTALL = re.compile(
     r"(?:ZipException|InvalidJar|UnsupportedClassVersionError|"
     r"Could not load server jar|Error loading server)", re.IGNORECASE)
@@ -251,6 +256,9 @@ def analyze(lines: Iterable[str]) -> tuple[Issue, ...]:
         if match:
             add(Issue("key", "Invalid registry key " + match.group(1),
                       literal=match.group(1).strip()))
+        if _NULL_LIST.search(line):
+            add(Issue("null-list", "A config list is stored as text: the server's "
+                                   "getList() returned null"))
         if _REINSTALL.search(line):
             add(Issue("reinstall", "The server files look incomplete or corrupt"))
     return tuple(issues)
@@ -299,7 +307,8 @@ def _enum_choice(value: Any, issues: tuple[Issue, ...]) -> str | None:
 
 
 def _replacement(value: Any, path: tuple[str, ...],
-                 issues: tuple[Issue, ...], *, scan_all: bool = True) -> Any | None:
+                 issues: tuple[Issue, ...], *, scan_all: bool = True,
+                 fix_all_lists: bool = False) -> Any | None:
     """Return the safe value to write, or ``None`` when there is no proof."""
     items = _literal_items(value)
     if items is None:
@@ -307,6 +316,11 @@ def _replacement(value: Any, path: tuple[str, ...],
     scalar = _enum_choice(value, issues)
     if scalar is not None:
         return scalar
+    if fix_all_lists:
+        # The log proved getList() returned null, so every textified list is a
+        # candidate - including free-text values like "['Spawns a <mob>']"
+        # that the registry-key check would otherwise leave as a string.
+        return items
     if scan_all and _wanted_list(value) is not None:
         return items
     if any(issue.kind in ("serialization", "key")
@@ -327,7 +341,8 @@ def _render(value: Any) -> str:
 
 
 def _fix_yaml(path: Path, filename: str, issues: tuple[Issue, ...] = (), *,
-              scan_all: bool = True) -> tuple[list[Fix], dict[str, Any] | None]:
+              scan_all: bool = True,
+              fix_all_lists: bool = False) -> tuple[list[Fix], dict[str, Any] | None]:
     """Repair one YAML config by splicing only the broken value tokens.
 
     ``safe_dump`` would discard every comment in a generated Paper/Purpur file,
@@ -351,7 +366,8 @@ def _fix_yaml(path: Path, filename: str, issues: tuple[Issue, ...] = (), *,
     edits: list[tuple[int, int, str]] = []
     expected = copy.deepcopy(data)
     for key_path, value in list(_walk(data)):
-        replacement = _replacement(value, key_path, issues, scan_all=scan_all)
+        replacement = _replacement(value, key_path, issues, scan_all=scan_all,
+                                   fix_all_lists=fix_all_lists)
         if replacement is None:
             continue
         node = _node_at(root, key_path)
@@ -450,13 +466,17 @@ def repair(server, *, issues: tuple[Issue, ...] = (), scan_all: bool = True) -> 
     """Repair known-bad values in one server. Never raises to the caller."""
     fixes: list[Fix] = []
     root = Path(server.server_dir)
+    # A getList() null proves that textified lists are being read as scalars.
+    # That is wider than the registry-key scan and needs no user setting.
+    fix_all_lists = any(issue.kind == "null-list" for issue in issues)
     for filename in server.CONFIG_FILES:
         path = server.config_file_path(filename)
         if not path.is_file():
             continue
         try:
             if path.suffix.lower() in (".yml", ".yaml"):
-                repaired, _ = _fix_yaml(path, filename, issues, scan_all=scan_all)
+                repaired, _ = _fix_yaml(path, filename, issues, scan_all=scan_all,
+                                        fix_all_lists=fix_all_lists)
                 fixes.extend(repaired)
             elif path.suffix.lower() == ".properties":
                 fixes.extend(_fix_properties(path, filename, server))

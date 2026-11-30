@@ -198,6 +198,41 @@ def test_guided_search_uses_cached_text_and_builds_only_matching_rows(
         events.close()
 
 
+def test_guided_search_hides_whole_cards_without_matches(qtbot, bridge, make_server):
+    """Empty groups must not stay in the layout as empty rectangles."""
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        "enable-rcon=false\nrcon.password=secret\nwhite-list=true\n",
+        encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerGuidedConfigPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        qtbot.waitUntil(lambda: page._loaded, timeout=5000)
+        assert all(not card.isHidden() for card in page.section_cards.values())
+
+        page.search.setText("whitelist")
+        qtbot.waitUntil(
+            lambda: any(card.isHidden() for card in page.section_cards.values()),
+            timeout=5000)
+        option = next(o for o in page.options if o.key == "whitelist")
+        hidden = {sid for sid, card in page.section_cards.items() if card.isHidden()}
+        assert hidden
+        assert option.section not in hidden
+        assert not page.section_cards[option.section].isHidden()
+        assert all(page.section_headers[sid].isHidden() for sid in hidden)
+        assert all(page.section_bodies[sid].isHidden() for sid in hidden)
+        assert not any(row.isVisible()
+                       for sid in hidden for _option, row in page.section_rows.get(sid, ()))
+
+        page.search.clear()
+        qtbot.waitUntil(lambda: all(not card.isHidden()
+                                    for card in page.section_cards.values()), timeout=5000)
+    finally:
+        page.dispose()
+        events.close()
+
+
 def test_guided_groups_start_closed_and_build_rows_once(qtbot, bridge, make_server):
     server = make_server()
     (server.server_dir / "server.properties").write_text(

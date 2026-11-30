@@ -7,7 +7,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from mcsc import PaperServer, ServerConfig, ServerRunningError, ServerState, ServerType
+from mcsc import (
+    PaperServer, PurpurServer, ServerConfig, ServerRunningError, ServerState,
+    ServerType,
+)
 
 from mcsc_gui.core import config_autofix as autofix
 from mcsc_gui.core import server_manager as sm
@@ -51,6 +54,12 @@ CRASH_LOG = """\
 [22:59:51 ERROR]: [EnumValueSerializer] Invalid enum constant provided, expected one of [PEACEFUL, EASY, NORMAL, HARD], but got ['HARD']
 [22:59:51 ERROR]: [EnumValueSerializer] Invalid enum constant provided, expected one of [PEACEFUL, EASY, NORMAL, HARD], but got ['NORMAL', 'HARD']
 org.spongepowered.configurate.serialize.SerializationException: [entities, spawning, filtered-entity-tag-nbt-paths] of type NbtPath: com.mojang.brigadier.exceptions.CommandSyntaxException: Expected integer at position 1: [<--[HERE]
+"""
+
+NULL_LIST_LOG = """\
+[15:23:29 ERROR]: Encountered an unexpected exception
+java.lang.NullPointerException: Cannot invoke "java.util.List.forEach(java.util.function.Consumer)" because the return value of "org.purpurmc.purpur.PurpurWorldConfig.getList(String, Object)" is null
+\tat org.purpurmc.purpur.PurpurWorldConfig.silkTouchSettings(PurpurWorldConfig.java:532)
 """
 
 
@@ -256,6 +265,50 @@ def test_report_with_fix_keeps_diagnosis_and_reinstall_flag():
     assert len(updated.applied) == 1
     assert updated.diagnoses == ("issue",)
     assert updated.needs_reinstall
+
+
+def test_auto_fix_repairs_textified_lists_after_getlist_null(tmp_path):
+    """Purpur's silk-touch crash is a list saved as text, not a registry key."""
+    folder = tmp_path / "srv"
+    folder.mkdir(parents=True, exist_ok=True)
+    server = PurpurServer(ServerConfig(
+        "Purpur", "1.21.11", ServerType.PURPUR, ram_gb=2, id="srv", path=folder))
+    path = server.config_file_path("purpur.yml")
+    original = (
+        "world-settings:\n"
+        "  default:\n"
+        "    gameplay-mechanics:\n"
+        "      silk-touch:\n"
+        "        enabled: false\n"
+        "        spawner-lore: '[''Spawns a <mob>'']'\n"
+        "        tools: '[''minecraft:iron_pickaxe'']'\n"
+        "      other:\n"
+        "        note: plain text\n"
+    )
+    path.write_text(original, encoding="utf-8")
+
+    issues = autofix.analyze(NULL_LIST_LOG.splitlines())
+    assert [issue.kind for issue in issues] == ["null-list"]
+
+    report = autofix.auto_fix(server, console_lines=NULL_LIST_LOG.splitlines())
+
+    assert len(report.applied) == 2
+    assert not report.skipped
+    assert any("getList()" in line for line in report.diagnoses)
+    mechanics = yaml.safe_load(path.read_text(encoding="utf-8"))[
+        "world-settings"]["default"]["gameplay-mechanics"]
+    assert mechanics["silk-touch"]["spawner-lore"] == ["Spawns a <mob>"]
+    assert mechanics["silk-touch"]["tools"] == ["minecraft:iron_pickaxe"]
+    assert mechanics["silk-touch"]["enabled"] is False
+    assert mechanics["other"]["note"] == "plain text"
+
+    updated = path.read_text(encoding="utf-8")
+    backups = list(path.parent.glob(f"{path.name}.{autofix.BACKUP_TAG}-*.bak"))
+    assert len(backups) == 1
+    assert backups[0].read_text(encoding="utf-8") == original
+    assert "spawner-lore: '[''Spawns a <mob>'']'" not in updated
+    assert not autofix.auto_fix(
+        server, console_lines=NULL_LIST_LOG.splitlines()).changed
 
 
 @pytest.mark.asyncio

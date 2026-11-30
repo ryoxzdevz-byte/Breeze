@@ -387,6 +387,9 @@ class ServerGuidedConfigPage(ServerPage):
             else:
                 matches = options
             header = self.section_headers[section_id]
+            # Hide the whole card, not just its header: a card with no matches
+            # would otherwise stay in the layout as an empty rectangle.
+            self.section_cards[section_id].setVisible(bool(matches))
             header.setVisible(bool(matches))
             header.count_label.setText(_(
                 "{count} matches", count=len(matches)) if query else _(

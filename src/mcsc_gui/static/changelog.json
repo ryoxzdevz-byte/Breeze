@@ -2,6 +2,28 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.5.4",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Cleaner settings search and Purpur list crash fix",
+        "it": "Ricerca impostazioni più pulita e fix del crash liste Purpur"
+      },
+      "highlights": {
+        "en": [
+          "Searching the guided settings now hides whole empty groups instead of leaving blank section boxes on the page",
+          "Auto fix recognizes the Purpur getList() null crash and repairs textified lists such as silk-touch spawner-lore, which the previous scan skipped",
+          "The wider list repair only runs when that crash is actually present in latest.log or the console, and still saves a backup next to every edited file",
+          "Comments, unrelated settings, worlds, plugins and mods stay untouched"
+        ],
+        "it": [
+          "Cercare nelle impostazioni guidate ora nasconde interi gruppi vuoti invece di lasciare riquadri di sezione vuoti nella pagina",
+          "Auto fix riconosce il crash Purpur getList() null e corregge le liste salvate come testo, come silk-touch spawner-lore, che la scansione precedente saltava",
+          "La correzione estesa delle liste parte solo quando quel crash è davvero presente nella latest.log o nella console, e salva comunque un backup accanto a ogni file modificato",
+          "Commenti, impostazioni non correlate, world, plugin e mod restano intatti"
+        ]
+      }
+    },
+    {
       "version": "3.5.3",
       "date": "2026-11-30",
       "title": {
