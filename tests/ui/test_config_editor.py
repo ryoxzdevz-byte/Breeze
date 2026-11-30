@@ -118,7 +118,9 @@ def test_filter_matches_nested_keys(qtbot, bridge, make_server):
     page = ConfigEditorPage(server, "bukkit.yml")
     qtbot.addWidget(page)
     qtbot.waitUntil(lambda: page.view is not None, timeout=2000)
+    assert page._filter_timer.interval() == 140  # pylint: disable=protected-access
     page.search.setText("monsters")
+    qtbot.waitUntil(lambda: page.proxy.rowCount() == 1, timeout=2000)
     assert page.proxy.rowCount() == 1  # only "spawn-limits" (parent of the match)
 
 
@@ -185,10 +187,12 @@ def test_switches_and_combos_are_rebuilt_after_search_filter(qtbot, bridge, make
     qtbot.addWidget(page)
     qtbot.waitUntil(lambda: page.view is not None, timeout=2000)
 
+    page.search.setText("difficulty")
+    qtbot.waitUntil(lambda: page.proxy.rowCount() == 1, timeout=2000)
+    page.search.clear()
+    qtbot.waitUntil(lambda: page.proxy.rowCount() == page.model.rowCount(), timeout=2000)
     pvp_index = proxy_value_index(page, "pvp")
     difficulty_index = proxy_value_index(page, "difficulty")
-    page.search.setText("difficulty")
-    page.search.clear()
     pvp_switch = page.view.indexWidget(pvp_index)
     combo = page.view.indexWidget(difficulty_index)
     assert isinstance(pvp_switch, ToggleSwitch)
@@ -220,7 +224,10 @@ def test_nested_switch_saves_and_survives_nested_filter(qtbot, bridge, make_serv
     assert switch.isChecked()
 
     page.search.setText("allow-end")
+    qtbot.waitUntil(lambda: page.proxy.rowCount() == 1, timeout=2000)
     page.search.clear()
+    qtbot.waitUntil(lambda: page.proxy.rowCount() == page.model.rowCount(), timeout=2000)
+    allow_end_index = proxy_value_index(page, "settings", "allow-end")
     switch = page.view.indexWidget(allow_end_index)
     assert isinstance(switch, ToggleSwitch)
     switch.click()

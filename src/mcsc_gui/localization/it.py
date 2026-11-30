@@ -813,4 +813,35 @@ translations = {
     "See the app log.":
         "Crafty ha trovato problemi di configurazione non correggibili in {name}: "
         "{count} ignorati. Controlla il log dell'app.",
+    # v3.5.3: manual Auto fix button
+    "Auto fix": "Auto fix",
+    "Auto fix…": "Auto fix…",
+    "Reads the latest log and the console, then repairs the server "
+    "without changing its settings":
+        "Legge la latest.log e la console, poi ripara il server senza cambiare "
+        "le sue impostazioni",
+    "Stop the server to use Auto fix": "Spegni il server per usare Auto fix",
+    "Analyzing logs and repairing the server…":
+        "Analisi dei log e riparazione del server…",
+    "Crafty fixed {count} issues in {name}; {failed} could not be fixed. "
+    "Backups were saved next to the edited files.":
+        "Crafty ha corretto {count} problemi in {name}; {failed} non sono stati "
+        "corretti. I backup sono stati salvati accanto ai file modificati.",
+    "Crafty fixed {count} issues in {name}. Backups were saved next to the edited files.":
+        "Crafty ha corretto {count} problemi in {name}. I backup sono stati "
+        "salvati accanto ai file modificati.",
+    "Crafty could not fix {count} issues in {name}. See the app log.":
+        "Crafty non è riuscito a correggere {count} problemi in {name}. "
+        "Controlla il log dell'app.",
+    "Crafty checked the errors reported by {name}. They are already fixed or need no change.":
+        "Crafty ha controllato gli errori segnalati da {name}. Sono già corretti "
+        "oppure non richiedono modifiche.",
+    "No known startup error found in the latest log or console of {name}.":
+        "Nessun errore di avvio noto trovato nella latest.log o nella console di {name}.",
+    "Scan every config with Auto fix": "Controlla tutte le config con Auto fix",
+    "When Auto fix runs, also check every config file for broken values "
+    "saved as text, such as YAML lists that make Paper and Purpur crash.":
+        "Quando Auto fix è in esecuzione, controlla anche tutti i file di "
+        "configurazione per valori danneggiati salvati come testo, come le liste "
+        "YAML che fanno crashare Paper e Purpur.",
 }

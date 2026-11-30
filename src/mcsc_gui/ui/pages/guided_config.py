@@ -176,7 +176,8 @@ class ServerGuidedConfigPage(ServerPage):
         self.section_headers: dict[str, SectionHeader] = {}
         self.section_rows: dict[str, list[tuple[cs.GuidedOption, QWidget]]] = {}
         self.expanded: set[str] = set()
-        self._row_search: dict[QWidget, str] = {}
+        self._built_rows: dict[str, set[tuple[str, tuple[str, ...]]]] = {}
+        self._option_search: dict[tuple[str, tuple[str, ...]], str] = {}
         self._help_cache: dict[tuple[str, tuple[str, ...]], str] = {}
         self._dirty = False
         self._initial_motd = ""
@@ -214,13 +215,17 @@ class ServerGuidedConfigPage(ServerPage):
         self.section_options.clear()
         self.section_rows.clear()
         self.expanded.clear()
-        self._row_search.clear()
+        self._built_rows.clear()
+        self._option_search.clear()
         self._help_cache.clear()
         _clear_layout(self.sections_layout)
 
         grouped: dict[str, list[cs.GuidedOption]] = {}
         for option in self.options:
             grouped.setdefault(option.section, []).append(option)
+            # Help text (already cached) and the casefolded join are expensive
+            # across ~1,800 options: compute them once, not on every keystroke.
+            self._option_search[(option.filename, option.path)] = self._search_text(option)
 
         for section_id, title, icon_name in cs.SECTIONS:
             options = grouped.get(section_id, [])
@@ -278,16 +283,22 @@ class ServerGuidedConfigPage(ServerPage):
         self._filter()
 
     def _build_section(self, section_id: str) -> None:
-        if section_id in self.section_rows:
-            return  # already built: never pay the cost twice
+        """Build every row of a group (used when a user opens it by hand)."""
+        self._ensure_rows(section_id, self.section_options.get(section_id, ()))
+
+    def _ensure_rows(self, section_id: str, options) -> None:
+        """Create only the row widgets that do not exist yet, once each."""
+        built = self._built_rows.setdefault(section_id, set())
         body_layout = self.section_layouts[section_id]
-        rows: list[tuple[cs.GuidedOption, QWidget]] = []
-        for option in self.section_options.get(section_id, ()):
+        rows = self.section_rows.setdefault(section_id, [])
+        for option in options:
+            identity = (option.filename, option.path)
+            if identity in built:
+                continue
             row = self._option_row(option)
             body_layout.addWidget(row)
             rows.append((option, row))
-            self._row_search[row] = self._search_text(option)
-        self.section_rows[section_id] = rows
+            built.add(identity)
 
     def _help(self, option: cs.GuidedOption) -> str:
         key = (option.filename, option.path)
@@ -364,31 +375,48 @@ class ServerGuidedConfigPage(ServerPage):
     # -------------------------------------------------------------- filtering
 
     def _filter(self) -> None:
-        """Show only groups/rows matching the query; no widget rebuilding here."""
+        """Show only groups/rows matching the query; never rebuild existing rows."""
         if not self._loaded:
             return
         query = self.search.text().strip().casefold()
         for section_id, options in self.section_options.items():
-            matches = sum(1 for option in options
-                          if not query or query in self._search_text(option))
+            if query:
+                matches = [option for option in options
+                           if query in self._option_search.get(
+                               (option.filename, option.path), "")]
+            else:
+                matches = options
             header = self.section_headers[section_id]
-            header.setVisible(matches > 0)
+            header.setVisible(bool(matches))
             header.count_label.setText(_(
-                "{count} matches", count=matches) if query else _(
+                "{count} matches", count=len(matches)) if query else _(
                 "{count} options", count=len(options)))
-            if matches == 0:
+            if not matches:
                 if section_id in self.expanded:
                     self.expanded.discard(section_id)
                     self.section_bodies[section_id].setVisible(False)
                     header.set_expanded(False)
                 continue
-            if query and section_id not in self.expanded:
-                self.expanded.add(section_id)
-                self._build_section(section_id)
-                self.section_bodies[section_id].setVisible(True)
-                header.set_expanded(True)
-            for _option, row in self.section_rows.get(section_id, ()):
-                row.setVisible(not query or query in self._row_search.get(row, ""))
+            if query:
+                # Only matching rows are created while searching: a broad query
+                # no longer builds every option in the page at once.
+                self._ensure_rows(section_id, matches)
+                if section_id not in self.expanded:
+                    self.expanded.add(section_id)
+                    self.section_bodies[section_id].setVisible(True)
+                    header.set_expanded(True)
+                visible = {(option.filename, option.path) for option in matches}
+            else:
+                # A group opened by a search is completed only when the user
+                # clears the query, not on every keystroke.
+                if section_id in self.expanded:
+                    self._ensure_rows(section_id, options)
+                visible = None
+            for option, row in self.section_rows.get(section_id, ()):
+                want = True if visible is None else (
+                    (option.filename, option.path) in visible)
+                if row.isVisible() != want:
+                    row.setVisible(want)
 
     # ----------------------------------------------------------------- saving
 

@@ -41,6 +41,13 @@ SECTION_TITLES = {key: title for key, title, _icon in SECTIONS}
 REDSTONE_CHOICES: tuple[str, ...] = ("VANILLA", "ALT", "EIGENCRAFT")
 RCON_FILE = "server.properties"
 
+# Legacy spellings that control the same setting. Only the modern key is shown
+# in the guided editor; the raw file still keeps both keys untouched.
+# The canonical spelling matches player_records.whitelist_enabled().
+KEY_ALIASES: dict[str, dict[str, str]] = {
+    RCON_FILE: {"white-list": "whitelist"},
+}
+
 # Keys offered even before the server has generated the file. They cover the
 # requests that cannot be guessed from an empty config: RCON, whitelist and the
 # vanilla-redstone switch on Paper/Purpur.
@@ -149,6 +156,16 @@ def classify(filename: str, path: tuple[str, ...]) -> str:
     return "GENERAL"
 
 
+def canonical_path(filename: str, path: tuple[str, ...]) -> tuple[str, ...]:
+    """Modern spelling of ``path``, so aliases never produce a second row."""
+    if not path:
+        return path
+    canonical = KEY_ALIASES.get(filename, {}).get(path[-1])
+    if canonical is None:
+        return path
+    return path[:-1] + (canonical,)
+
+
 def is_editable_scalar(value: Any) -> bool:
     """Only values with a lossless single-line control belong in the editor."""
     return isinstance(value, (bool, int, float, str))
@@ -174,7 +191,11 @@ def flatten(data: Any, prefix: tuple[str, ...] = (), *, properties: bool = False
 
 
 def collect(server: MinecraftServer) -> tuple[list[GuidedOption], dict[str, Any]]:
-    """Read all editable files and return flattened options plus raw data by file."""
+    """Read all editable files and return flattened options plus raw data by file.
+
+    Known legacy aliases (``white-list``/``whitelist``) are collapsed into one
+    modern option, while the returned raw data still contains every original key.
+    """
     raw: dict[str, Any] = {}
     for filename in server.CONFIG_FILES:
         if not config_file_exists(server, filename):
@@ -184,16 +205,26 @@ def collect(server: MinecraftServer) -> tuple[list[GuidedOption], dict[str, Any]
         except (OSError, ValueError):
             continue
 
-    found: dict[tuple[str, tuple[str, ...]], GuidedOption] = {}
+    # Priority: 0 = real modern key, 1 = real legacy alias, 2 = seeded default.
+    # A real value always wins over a seed, and the modern spelling always wins
+    # over its legacy alias regardless of the order in the file.
+    found: dict[tuple[str, tuple[str, ...]], tuple[int, GuidedOption]] = {}
     for filename, data in raw.items():
         for path, value in flatten(data, properties=filename.endswith(".properties")):
             if path[-1] in MANAGED_KEYS:
                 # Server Settings / MOTD card / Crafty integration own these.
                 continue
+            canonical = canonical_path(filename, path)
+            if canonical[-1] in MANAGED_KEYS:
+                continue
             option = GuidedOption(
-                filename=filename, path=path, value=value,
-                section=classify(filename, path), kind=type_of(value))
-            found[(filename, path)] = option
+                filename=filename, path=canonical, value=value,
+                section=classify(filename, canonical), kind=type_of(value))
+            identity = (filename, canonical)
+            priority = 0 if canonical == path else 1
+            previous = found.get(identity)
+            if previous is None or priority < previous[0]:
+                found[identity] = (priority, option)
 
     for option in _seed_options(server):
         identity = (option.filename, option.path)
@@ -201,9 +232,9 @@ def collect(server: MinecraftServer) -> tuple[list[GuidedOption], dict[str, Any]
             # The file may exist with other keys but not this one. Offer the
             # documented default so RCON, whitelist and vanilla redstone are
             # always reachable, even before the server generates the file.
-            found[identity] = option
+            found[identity] = (2, option)
 
-    options = sorted(found.values(), key=lambda o: (
+    options = sorted((option for _priority, option in found.values()), key=lambda o: (
         [s[0] for s in SECTIONS].index(o.section), o.source, o.dotted.casefold()))
     return options, raw
 

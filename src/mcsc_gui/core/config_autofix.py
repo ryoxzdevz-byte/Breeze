@@ -1,11 +1,10 @@
-"""Automatic, allowlisted repair of known-bad server config values before start.
+"""Manual server Auto fix: read the logs, diagnose the crash, repair the server.
 
-The guided editor used to stringify YAML lists (``str([])`` -> ``"[]"``). Paper
-and Purpur try to read those strings as sets of registry keys and crash during
-``initializeGlobalConfiguration``. This module repairs that class of damage
-before the process is launched: it backs up the file, writes a valid value and
-verifies the result. It only touches values that look exactly like a Python
-list literal of registry keys, so it never invents settings or deletes config.
+The button collects the lines from ``logs/latest.log`` and from the live console,
+extracts the known startup errors and applies only the narrow fixes those errors
+point at. Config files are patched value by value (comments are preserved), with
+a backup next to each edited file. Nothing is dumped wholesale and no server
+setting is rewritten by this module.
 
 No Qt imports: this runs in the asyncio bridge thread.
 """
@@ -13,7 +12,6 @@ No Qt imports: this runs in the asyncio bridge thread.
 from __future__ import annotations
 
 import ast
-import asyncio
 import copy
 import datetime
 import logging
@@ -21,22 +19,58 @@ import os
 import re
 import shutil
 import zipfile
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from mcsc_gui.core.notifier import notify_warning
-from mcsc_gui.core.translations import translate as _
 from mcsc_gui.core.user_settings import DEFAULT_AUTO_CONFIG_FIX, UserSettings
 
 logger = logging.getLogger(__name__)
 
 BACKUP_TAG = "crafty-autofix"
 MAX_BACKUPS = 5
+LOG_LINES = 4000
 _RESOURCE_KEY = re.compile(r"^[a-z0-9_.-]+:[a-z0-9_/.-]+$")
-_PLAIN_KEY = re.compile(r"^[a-z0-9_.-]+$")
+_PLAIN_KEY = re.compile(r"^[A-Za-z0-9_.-]+$")
+_SERIALIZATION = re.compile(r"SerializationException:\s*\[([^\]]+)\]")
+_ENUM = re.compile(
+    r"Invalid enum constant provided, expected one of \[([^\]]+)\], "
+    r"but got (\[[^\]]*\])")
+_KEY = re.compile(r"Could not create a key from (\[[^\]]*\])")
+_REINSTALL = re.compile(
+    r"(?:ZipException|InvalidJar|UnsupportedClassVersionError|"
+    r"Could not load server jar|Error loading server)", re.IGNORECASE)
+
+
+def autofix_enabled() -> bool:
+    """False when the full config scan was turned off in App Settings."""
+    value = UserSettings().user_settings.get("auto_config_fix", DEFAULT_AUTO_CONFIG_FIX)
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return bool(value)
+
+
+@dataclass(frozen=True)
+class Issue:
+    """One error recognized in the latest log or in the live console."""
+
+    kind: str
+    detail: str
+    path: tuple[str, ...] = ()
+    literal: str = ""
+    choices: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """The two sources the Auto fix button reads."""
+
+    latest_path: Path | None
+    latest_lines: tuple[str, ...]
+    console_lines: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -53,9 +87,12 @@ class Fix:
 
 @dataclass(frozen=True)
 class Report:
-    """Result of a pre-start repair pass."""
+    """Result of one Auto fix pass."""
 
     fixes: tuple[Fix, ...] = ()
+    diagnoses: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+    needs_reinstall: bool = False
 
     @property
     def applied(self) -> tuple[Fix, ...]:
@@ -69,16 +106,20 @@ class Report:
     def changed(self) -> bool:
         return bool(self.applied)
 
+    def with_fix(self, fix: Fix) -> Report:
+        """Return a copy of the report with one more applied fix."""
+        return replace(self, fixes=self.fixes + (fix,))
 
-def _wanted_list(value: Any) -> list[str] | None:
-    """Return the list hidden in a stringified/list-wrapped literal, if safe."""
+
+def _literal_items(value: Any) -> list[str] | None:
+    """Return the strings hidden in a stringified Python list, if it is one."""
     candidate = value
     if isinstance(candidate, list) and len(candidate) == 1:
         candidate = candidate[0]
     if not isinstance(candidate, str):
         return None
     text = candidate.strip()
-    if not (text.startswith("[") and text.endswith("]")):
+    if len(text) < 2 or not (text.startswith("[") and text.endswith("]")):
         return None
     try:
         parsed = ast.literal_eval(text)
@@ -86,12 +127,34 @@ def _wanted_list(value: Any) -> list[str] | None:
         return None
     if not isinstance(parsed, (list, tuple)):
         return None
-    items = list(parsed)
-    if not all(isinstance(item, str)
-               and (_RESOURCE_KEY.match(item) or _PLAIN_KEY.match(item))
+    items: list[str] = []
+    for item in parsed:
+        if not isinstance(item, str):
+            return None
+        item = item.strip()
+        if not item or any(char in item for char in "[]\r\n"):
+            return None
+        items.append(item)
+    return items
+
+
+def _wanted_list(value: Any) -> list[str] | None:
+    """Return a stringified list whose entries are safe config scalars."""
+    items = _literal_items(value)
+    if items is None:
+        return None
+    if not all(_RESOURCE_KEY.match(item) or _PLAIN_KEY.match(item)
                for item in items):
         return None
     return items
+
+
+def _value_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list) and len(value) == 1 and isinstance(value[0], str):
+        return value[0].strip()
+    return ""
 
 
 def _walk(data: dict[str, Any], prefix: tuple[str, ...] = ()):
@@ -152,7 +215,119 @@ def _atomic_write(path: Path, text: str) -> None:
             temporary.unlink()
 
 
-def _fix_yaml(path: Path, filename: str) -> tuple[list[Fix], dict[str, Any] | None]:
+def _path_parts(text: str) -> tuple[str, ...]:
+    return tuple(part.strip().strip("'\"") for part in text.split(",")
+                 if part.strip())
+
+
+def _path_matches(found: tuple[str, ...], wanted: tuple[str, ...]) -> bool:
+    return bool(wanted) and found[:len(wanted)] == wanted
+
+
+def analyze(lines: Iterable[str]) -> tuple[Issue, ...]:
+    """Recognize the startup errors Crafty knows how to repair."""
+    issues: list[Issue] = []
+    seen: set[tuple[Any, ...]] = set()
+
+    def add(issue: Issue) -> None:
+        key = (issue.kind, issue.path, issue.literal, issue.detail)
+        if key not in seen:
+            seen.add(key)
+            issues.append(issue)
+
+    for raw in lines:
+        line = str(raw)
+        match = _SERIALIZATION.search(line)
+        if match:
+            path = _path_parts(match.group(1))
+            add(Issue("serialization", "Invalid value at " + ".".join(path), path=path))
+        match = _ENUM.search(line)
+        if match:
+            add(Issue(
+                "enum", "Invalid enum value " + match.group(2),
+                literal=match.group(2).strip(),
+                choices=_path_parts(match.group(1))))
+        match = _KEY.search(line)
+        if match:
+            add(Issue("key", "Invalid registry key " + match.group(1),
+                      literal=match.group(1).strip()))
+        if _REINSTALL.search(line):
+            add(Issue("reinstall", "The server files look incomplete or corrupt"))
+    return tuple(issues)
+
+
+def collect_evidence(server, console_lines: Iterable[str] | None = None) -> Evidence:
+    """Read the latest log and the console output of one server."""
+    latest = Path(server.server_dir) / "logs" / "latest.log"
+    latest_lines: tuple[str, ...] = ()
+    if latest.is_file():
+        try:
+            latest_lines = tuple(
+                latest.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_LINES:])
+        except OSError as exc:
+            logger.warning("Auto fix couldn't read %s: %s", latest, exc)
+    source = console_lines if console_lines is not None else getattr(server, "output", ())
+    console = tuple(str(line).rstrip("\r\n") for line in source)[-LOG_LINES:]
+    return Evidence(latest if latest_lines else None, latest_lines, console)
+
+
+def _describe(evidence: Evidence, issues: tuple[Issue, ...]) -> tuple[str, ...]:
+    if not issues:
+        return ("No known startup error found in the latest log or console.",)
+    diagnoses = [
+        f"Read {len(evidence.latest_lines)} lines from latest.log and "
+        f"{len(evidence.console_lines)} from the console."
+    ]
+    diagnoses.extend(issue.detail for issue in issues)
+    return tuple(diagnoses)
+
+
+def _enum_choice(value: Any, issues: tuple[Issue, ...]) -> str | None:
+    """The scalar an enum setting should have, if a log line proves it is broken."""
+    text = _value_text(value)
+    if not text:
+        return None
+    for issue in issues:
+        if issue.kind != "enum" or issue.literal.strip() != text:
+            continue
+        items = _literal_items(value) or []
+        wanted = [choice for choice in issue.choices if choice in items]
+        if wanted:
+            return wanted[0]
+        return items[0] if items else None
+    return None
+
+
+def _replacement(value: Any, path: tuple[str, ...],
+                 issues: tuple[Issue, ...], *, scan_all: bool = True) -> Any | None:
+    """Return the safe value to write, or ``None`` when there is no proof."""
+    items = _literal_items(value)
+    if items is None:
+        return None
+    scalar = _enum_choice(value, issues)
+    if scalar is not None:
+        return scalar
+    if scan_all and _wanted_list(value) is not None:
+        return items
+    if any(issue.kind in ("serialization", "key")
+           and _path_matches(path, issue.path) for issue in issues):
+        return items
+    if any(issue.literal and _value_text(value) == issue.literal.strip()
+           for issue in issues):
+        return items
+    return None
+
+
+def _render(value: Any) -> str:
+    text = yaml.safe_dump(value, default_flow_style=True, allow_unicode=True).strip()
+    # PyYAML adds an explicit document end marker for plain scalar strings.
+    if text.endswith("\n..."):
+        text = text[:-4].rstrip()
+    return text
+
+
+def _fix_yaml(path: Path, filename: str, issues: tuple[Issue, ...] = (), *,
+              scan_all: bool = True) -> tuple[list[Fix], dict[str, Any] | None]:
     """Repair one YAML config by splicing only the broken value tokens.
 
     ``safe_dump`` would discard every comment in a generated Paper/Purpur file,
@@ -176,18 +351,16 @@ def _fix_yaml(path: Path, filename: str) -> tuple[list[Fix], dict[str, Any] | No
     edits: list[tuple[int, int, str]] = []
     expected = copy.deepcopy(data)
     for key_path, value in list(_walk(data)):
-        wanted = _wanted_list(value)
-        if wanted is None:
+        replacement = _replacement(value, key_path, issues, scan_all=scan_all)
+        if replacement is None:
             continue
         node = _node_at(root, key_path)
         if node is None:
             continue
-        replacement = yaml.safe_dump(
-            wanted, default_flow_style=True, allow_unicode=True).strip()
-        edits.append((node.start_mark.index, node.end_mark.index, replacement))
-        _set_path(expected, key_path, wanted)
+        edits.append((node.start_mark.index, node.end_mark.index, _render(replacement)))
+        _set_path(expected, key_path, replacement)
         fixes.append(Fix(
-            filename, f"Fixed {'.'.join(key_path)}", before=value, after=wanted))
+            filename, f"Fixed {'.'.join(key_path)}", before=value, after=replacement))
     if not fixes:
         return [], None
 
@@ -273,15 +446,7 @@ def _fix_stale_jars(root: Path, server) -> list[Fix]:
     return fixes
 
 
-def autofix_enabled() -> bool:
-    """False when the user turned automatic config repair off in App Settings."""
-    value = UserSettings().user_settings.get("auto_config_fix", DEFAULT_AUTO_CONFIG_FIX)
-    if isinstance(value, str):
-        return value.strip().lower() in {"1", "true", "yes", "on"}
-    return bool(value)
-
-
-def repair(server) -> Report:
+def repair(server, *, issues: tuple[Issue, ...] = (), scan_all: bool = True) -> Report:
     """Repair known-bad values in one server. Never raises to the caller."""
     fixes: list[Fix] = []
     root = Path(server.server_dir)
@@ -291,7 +456,7 @@ def repair(server) -> Report:
             continue
         try:
             if path.suffix.lower() in (".yml", ".yaml"):
-                repaired, _ = _fix_yaml(path, filename)
+                repaired, _ = _fix_yaml(path, filename, issues, scan_all=scan_all)
                 fixes.extend(repaired)
             elif path.suffix.lower() == ".properties":
                 fixes.extend(_fix_properties(path, filename, server))
@@ -305,36 +470,25 @@ def repair(server) -> Report:
         fixes.append(Fix("server folder", f"Skipped: {exc}", skipped=True))
     for fix in fixes:
         (logger.warning if fix.skipped else logger.info)(
-            "[config-autofix] %s: %s", fix.filename, fix.message)
+            "[auto-fix] %s: %s", fix.filename, fix.message)
     return Report(tuple(fixes))
 
 
-async def autofix_before_start(server) -> Report:
-    """Run the repair off the event loop and report it without blocking start."""
-    if not autofix_enabled():
-        return Report()
-    try:
-        report = await asyncio.to_thread(repair, server)
-    except Exception as exc:  # pylint: disable=broad-exception-caught
-        logger.exception("Autofix failed for server %s", server.id)
-        notify_warning(_("Crafty could not check the server config: {error}",
-                         error=str(exc)))
-        return Report()
-    applied = len(report.applied)
-    skipped = len(report.skipped)
-    if applied or skipped:
-        if applied and skipped:
-            message = _("Crafty fixed config issues in {name} before start: {count} "
-                        "fixed, {failed} could not be fixed. Backups were saved next "
-                        "to the edited files.", count=applied, name=server.config.name,
-                        failed=skipped)
-        elif applied:
-            message = _("Crafty fixed config issues in {name} before start: {count} "
-                        "fixed. Backups were saved next to the edited files.",
-                        count=applied, name=server.config.name)
-        else:
-            message = _("Crafty found config issues it could not fix in {name}: "
-                        "{count} skipped. See the app log.", count=skipped,
-                        name=server.config.name)
-        notify_warning(message)
-    return report
+def auto_fix(server, console_lines: Iterable[str] | None = None) -> Report:
+    """Run the whole button action: read both sources, diagnose and repair."""
+    evidence = collect_evidence(server, console_lines)
+    issues = analyze((*evidence.latest_lines, *evidence.console_lines))
+    diagnoses = _describe(evidence, issues)
+    sources = []
+    if evidence.latest_lines:
+        sources.append("latest.log")
+    if evidence.console_lines:
+        sources.append("console")
+    report = repair(server, issues=issues, scan_all=autofix_enabled())
+    for diagnosis in diagnoses:
+        logger.info("[auto-fix] %s: %s", getattr(server.config, "name", server.id), diagnosis)
+    return replace(
+        report,
+        diagnoses=diagnoses,
+        sources=tuple(sources),
+        needs_reinstall=any(issue.kind == "reinstall" for issue in issues))

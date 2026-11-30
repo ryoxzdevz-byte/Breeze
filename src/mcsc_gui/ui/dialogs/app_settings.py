@@ -136,12 +136,12 @@ class AppSettingsDialog(OverlayDialog):
         backups.addWidget(Field(_("Automatic backups to keep"), self.backup_retention), 1)
         self.body.addLayout(backups)
 
-        self.auto_config_fix = QCheckBox(_("Repair server configs automatically"))
+        self.auto_config_fix = QCheckBox(_("Scan every config with Auto fix"))
         self.auto_config_fix.setChecked(bool(current.get(
             "auto_config_fix", DEFAULT_AUTO_CONFIG_FIX)))
         self.auto_config_fix.setToolTip(_(
-            "Fix broken values before start (with a backup), for example YAML lists "
-            "saved as text that make Paper and Purpur crash."))
+            "When Auto fix runs, also check every config file for broken values "
+            "saved as text, such as YAML lists that make Paper and Purpur crash."))
         self.body.addWidget(self.auto_config_fix)
 
         # CraftIP defaults used by new servers and by the optional local relay

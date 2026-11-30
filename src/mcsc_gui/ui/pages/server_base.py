@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from mcsc import MinecraftServer
 
 from mcsc_gui.core import server_manager as sm
+from mcsc_gui.core.notifier import get_notifier
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
@@ -43,7 +44,7 @@ SECTION_TITLES: dict[str, str] = {
 
 
 class ServerHeader(QWidget):
-    """Name, state, "open folder" and Start/Stop of a server."""
+    """Name, state, Auto fix, "open folder" and Start/Stop of a server."""
 
     def __init__(self, server: MinecraftServer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -67,6 +68,12 @@ class ServerHeader(QWidget):
         self.folder_button = icon_button("folder", _("Open server folder"))
         self.folder_button.clicked.connect(lambda: open_file_explorer(self.server.path))
         row.addWidget(self.folder_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.auto_fix_button = button(_("Auto fix"), "wrench")
+        self.auto_fix_button.setToolTip(_(
+            "Reads the latest log and the console, then repairs the server "
+            "without changing its settings"))
+        self.auto_fix_button.clicked.connect(self.auto_fix)
+        row.addWidget(self.auto_fix_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.start_button = button(_("Start"), "play_arrow", variant="primary")
         self.restart_button = button(_("Restart"), "restart")
         self.stop_button = button(_("Stop"), "stop")
@@ -84,9 +91,43 @@ class ServerHeader(QWidget):
         self.name_label.setText(config.name)
         self.badge.set_state(server.state)
         self.badge.set_activity(sm.activity_label(server))
+        self.auto_fix_button.setEnabled(sm.can_auto_fix(server))
         self.start_button.setEnabled(sm.can_start(server))
         self.restart_button.setEnabled(sm.can_restart(server))
         self.stop_button.setEnabled(sm.can_stop(server))
+        self.auto_fix_button.setToolTip(_(
+            "Reads the latest log and the console, then repairs the server "
+            "without changing its settings") if sm.can_auto_fix(server) else _(
+            "Stop the server to use Auto fix"))
+
+    def auto_fix(self) -> None:
+        run_task(
+            sm.auto_fix_server(self.server, list(self.server.output)),
+            progress=_("Analyzing logs and repairing the server…"),
+            disable=[self.auto_fix_button],
+            on_success=self._show_auto_fix_result,
+        )
+
+    def _show_auto_fix_result(self, report) -> None:
+        name = self.server.config.name
+        if report.changed and report.skipped:
+            message = _("Crafty fixed {count} issues in {name}; {failed} could not "
+                        "be fixed. Backups were saved next to the edited files.",
+                        count=len(report.applied), failed=len(report.skipped), name=name)
+        elif report.changed:
+            message = _("Crafty fixed {count} issues in {name}. "
+                        "Backups were saved next to the edited files.",
+                        count=len(report.applied), name=name)
+        elif report.skipped:
+            message = _("Crafty could not fix {count} issues in {name}. "
+                        "See the app log.", count=len(report.skipped), name=name)
+        elif report.diagnoses and len(report.diagnoses) > 1:
+            message = _("Crafty checked the errors reported by {name}. "
+                        "They are already fixed or need no change.", name=name)
+        else:
+            message = _("No known startup error found in the latest log or "
+                        "console of {name}.", name=name)
+        get_notifier().success(message)
 
     def start(self) -> None:
         run_task(sm.start_server(self.server), disable=[self.start_button],

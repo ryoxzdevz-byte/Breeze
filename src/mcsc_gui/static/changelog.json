@@ -2,6 +2,32 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.5.3",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Manual Auto fix and faster settings search",
+        "it": "Auto fix manuale e ricerca impostazioni più veloce"
+      },
+      "highlights": {
+        "en": [
+          "Auto fix is now a button on every server: it reads latest.log and the live console, identifies the startup error and repairs only the values that error points to",
+          "Each repair keeps comments and unrelated settings intact, saves a backup next to the file, and reinstalls the server jar only when the log shows an incomplete or corrupt install",
+          "The automatic config rewrite before every start is gone: Crafty no longer changes server settings unless you press Auto fix",
+          "The guided settings search precomputes its index and creates only matching rows, so large option lists stay responsive",
+          "The advanced Configuration search is debounced, and legacy white-list / whitelist aliases now appear once in the guided editor",
+          "App Settings now controls the optional full config scan performed when Auto fix runs"
+        ],
+        "it": [
+          "Auto fix è ora un pulsante su ogni server: legge la latest.log e la console attuale, individua l'errore di avvio e corregge solo i valori indicati da quell'errore",
+          "Ogni correzione conserva commenti e impostazioni non correlate, salva un backup accanto al file e reinstalla la jar solo quando il log mostra un'installazione incompleta o corrotta",
+          "La riscrittura automatica della configurazione prima di ogni avvio è stata rimossa: Crafty non cambia più le impostazioni del server senza che tu prema Auto fix",
+          "La ricerca dell'editor configurazioni guidato precalcola l'indice e crea solo le righe corrispondenti, così le liste lunghe restano fluide",
+          "La ricerca nella Configurazione avanzata è ora ritardata di 140 ms e i vecchi alias white-list / whitelist compaiono una sola volta nell'editor guidato",
+          "Le Impostazioni app controllano ora l'eventuale scansione completa della configurazione eseguita da Auto fix"
+        ]
+      }
+    },
+    {
       "version": "3.5.2",
       "date": "2026-11-29",
       "title": {

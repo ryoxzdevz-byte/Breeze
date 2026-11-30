@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import PurePosixPath
 from typing import Any
 
-from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -99,10 +99,13 @@ class ConfigEditorPage(QWidget):
         self.proxy.setRecursiveFilteringEnabled(True)
         self.proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.proxy.setFilterKeyColumn(-1)
-        self.search.textChanged.connect(self.proxy.setFilterFixedString)
-        # Filtering removes rows (and Qt deletes their index widgets); rebuild
-        # them instead of trying to sync controls that no longer exist.
-        self.search.textChanged.connect(lambda: self._refresh_value_widgets())
+        # Filtering recreates an index widget for every surviving value cell,
+        # so debounce: one pass after the user stops typing, not per keystroke.
+        self._filter_timer = QTimer(self)
+        self._filter_timer.setSingleShot(True)
+        self._filter_timer.setInterval(140)
+        self._filter_timer.timeout.connect(self._apply_search)
+        self.search.textChanged.connect(self._filter_timer.start)
 
         self._content = QStackedLayout()
         loading = QWidget()
@@ -258,6 +261,11 @@ class ConfigEditorPage(QWidget):
                     lambda current, target=value_item, combo=control_combo:
                     self._on_combo_changed(target, combo, current))
                 self.view.setIndexWidget(proxy_index, control_combo)
+
+    def _apply_search(self) -> None:
+        """Run the debounced filter, then repair the widgets Qt just replaced."""
+        self.proxy.setFilterFixedString(self.search.text())
+        self._refresh_value_widgets()
 
     def _refresh_value_widgets(self) -> None:
         """Rebuild widgets for rows that filtering brought back, then sync them."""

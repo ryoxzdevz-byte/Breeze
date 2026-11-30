@@ -136,6 +136,68 @@ def test_guided_options_are_not_duplicated_from_other_sections(make_server):
         assert key in raw["server.properties"]
 
 
+def test_whitelist_aliases_are_shown_once(make_server):
+    """Legacy `white-list` and modern `whitelist` are one guided setting."""
+    server = make_server()
+    properties = server.server_dir / "server.properties"
+
+    properties.write_text("white-list=true\nenable-rcon=false\n", encoding="utf-8")
+    options, raw = cs.collect(server)
+    aliases = [option for option in options
+               if option.key in {"whitelist", "white-list"}]
+    assert len(aliases) == 1
+    assert aliases[0].key == "whitelist"
+    assert aliases[0].value is True  # legacy value is not lost
+    assert raw["server.properties"]["white-list"] == "true"
+
+    # When both keys exist, the modern key wins, as it does at runtime.
+    properties.write_text("white-list=true\nwhitelist=false\n", encoding="utf-8")
+    options, raw = cs.collect(server)
+    aliases = [option for option in options
+               if option.key in {"whitelist", "white-list"}]
+    assert len(aliases) == 1
+    assert aliases[0].key == "whitelist"
+    assert aliases[0].value is False
+    assert raw["server.properties"] == {"white-list": "true", "whitelist": "false"}
+
+
+def test_guided_search_uses_cached_text_and_builds_only_matching_rows(
+        qtbot, bridge, make_server):
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        "enable-rcon=false\nrcon.password=secret\nview-distance=10\n"
+        "level-type=FLAT\nwhite-list=true\n",
+        encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerGuidedConfigPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        qtbot.waitUntil(lambda: page._loaded, timeout=5000)
+        assert page._filter_timer.interval() == 140
+        assert len(page._option_search) == len(page.options)
+        assert not page.section_rows
+
+        searches = []
+        page._search_text = lambda option: searches.append(option) or ""
+
+        page.search.setText("rcon")
+        qtbot.waitUntil(lambda: "RCON" in page.expanded, timeout=5000)
+        assert set(page.section_rows) == {"RCON"}
+
+        page.search.setText("white")
+        qtbot.waitUntil(
+            lambda: any(option.key == "whitelist"
+                        for option, _row in page.section_rows.get("ANTICHEAT", ())),
+            timeout=5000)
+        whitelist_row = next(row for option, row in page.section_rows["ANTICHEAT"]
+                             if option.key == "whitelist")
+        assert not whitelist_row.isHidden()
+        assert searches == []  # no repeated join/casefold per keystroke
+    finally:
+        page.dispose()
+        events.close()
+
+
 def test_guided_groups_start_closed_and_build_rows_once(qtbot, bridge, make_server):
     server = make_server()
     (server.server_dir / "server.properties").write_text(

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QLabel, QScrollArea, QStackedWidget, QVBoxLayout, 
 
 from mcsc import Backup, BackupKind, ResourceUsage, ServerState, ServerType
 
+from mcsc_gui.core import config_autofix
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.server_prefs import ServerPrefs
 from mcsc_gui.ui.dialogs.change_server_version import ChangeServerVersionDialog
@@ -127,6 +128,37 @@ def test_logs_route_is_not_a_server_section(qtbot):
     assert navigator.current_route == Route(LOGS)
     navigator.back()
     assert navigator.current_route == Route(DASHBOARD)
+
+
+def test_header_auto_fix_button_follows_state(qtbot, server, events):
+    page = open_page(qtbot, ServerConsolePage(server, events))
+    try:
+        fix_button = page.header.auto_fix_button
+        assert fix_button.isEnabled()
+        assert "latest log" in fix_button.toolTip()
+        with qtbot.waitSignal(events.state_changed, timeout=1000):
+            server._set_state(ServerState.RUNNING)  # pylint: disable=protected-access
+        assert not fix_button.isEnabled()
+        assert "Stop the server" in fix_button.toolTip()
+    finally:
+        page.dispose()
+
+
+def test_header_auto_fix_button_reads_console_and_reports_result(
+        qtbot, bridge, server, events, monkeypatch):
+    page = open_page(qtbot, ServerConsolePage(server, events))
+    report = config_autofix.Report(fixes=(config_autofix.Fix("file.yml", "Fixed"),))
+    seen = []
+    monkeypatch.setattr(
+        sm, "auto_fix_server",
+        mock.AsyncMock(side_effect=lambda target, lines: seen.append((target, list(lines)))
+                       or report))
+    try:
+        page.header.auto_fix_button.click()
+        qtbot.waitUntil(lambda: len(seen) == 1, timeout=2000)
+        assert seen == [(server, list(server.output))]
+    finally:
+        page.dispose()
 
 
 def test_opening_a_page_always_resets_scroll_to_top(qtbot):

@@ -22,6 +22,7 @@ from mcsc import (
 )
 from mcsc.exceptions import DownloadError, ServerRunningError
 
+from mcsc_gui.core import config_autofix
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.notifier import NullNotifier, get_notifier, set_notifier
 
@@ -299,6 +300,73 @@ class ChangeVersionTests(unittest.TestCase):
         with self.assertRaises(ServerRunningError):
             asyncio.run(sm.change_server_version(self.server, "1.20.1"))
         self.assertEqual(self.server.config.version, "1.21.4")
+
+
+class AutoFixTests(unittest.TestCase):
+    """The button runs on demand and only reinstalls files when the log asks for it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        config = ServerConfig("Test", "1.21.4", ServerType.PAPER, ram_gb=2, id="fix",
+                              path=Path(self.tmp.name))
+        self.server = PaperServer(config)
+        self.server.server_dir.mkdir(parents=True, exist_ok=True)
+        (self.server.server_dir / "server.properties").write_text("motd=keep\n", encoding="utf-8")
+
+    def tearDown(self):
+        sm._operations.clear()  # pylint: disable=protected-access
+        self.tmp.cleanup()
+
+    def test_auto_fix_button_state_follows_server_and_busy_flags(self):
+        self.assertTrue(sm.can_auto_fix(self.server))
+        self.server._state = ServerState.RUNNING  # pylint: disable=protected-access
+        self.assertFalse(sm.can_auto_fix(self.server))
+        self.server._state = ServerState.STOPPED  # pylint: disable=protected-access
+        sm._operations[self.server.id] = "backup"  # pylint: disable=protected-access
+        self.assertFalse(sm.can_auto_fix(self.server))
+
+    def test_auto_fix_server_passes_console_lines_and_marks_the_operation(self):
+        seen = []
+        report = config_autofix.Report(diagnoses=("checked",))
+
+        def fake_auto_fix(server, console_lines):
+            seen.append((server, list(console_lines), sm.server_operation(server)))
+            return report
+
+        with mock.patch.object(config_autofix, "auto_fix", fake_auto_fix):
+            result = asyncio.run(sm.auto_fix_server(self.server, ["a line"]))
+
+        self.assertIs(result, report)
+        self.assertEqual(seen, [(self.server, ["a line"], "auto fix")])
+        self.assertIsNone(sm.server_operation(self.server))
+
+    def test_reinstall_uses_the_current_version_and_keeps_user_files(self):
+        catalog = mock.Mock()
+        catalog.download_url.return_value = "https://cdn.test/1.21.4.jar"
+        installed = []
+        report = config_autofix.Report(needs_reinstall=True)
+        settings = (self.server.config.name, self.server.config.version,
+                    self.server.config.ram_gb)
+
+        with mock.patch.object(sm.manager, "catalog", catalog), \
+                mock.patch.object(self.server, "install",
+                                  lambda url: installed.append(url)), \
+                mock.patch.object(config_autofix, "auto_fix", return_value=report):
+            result = asyncio.run(sm.auto_fix_server(self.server))
+
+        catalog.download_url.assert_called_once_with(ServerType.PAPER, "1.21.4")
+        self.assertEqual(installed, ["https://cdn.test/1.21.4.jar"])
+        self.assertEqual(len(result.applied), 1)
+        self.assertEqual(result.applied[0].filename, "server.jar")
+        self.assertEqual((self.server.config.name, self.server.config.version,
+                          self.server.config.ram_gb), settings)
+        self.assertEqual((self.server.server_dir / "server.properties").read_text(
+            encoding="utf-8"), "motd=keep\n")
+
+    def test_running_server_cannot_be_auto_fixed(self):
+        self.server._state = ServerState.RUNNING  # pylint: disable=protected-access
+        with self.assertRaises(ServerRunningError):
+            asyncio.run(sm.auto_fix_server(self.server))
 
 
 class RestartTests(unittest.TestCase):

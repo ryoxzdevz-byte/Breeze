@@ -27,8 +27,9 @@ import importlib.metadata
 import logging
 import os
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -151,6 +152,7 @@ OPERATION_LABELS: dict[str, str] = {
     "delete backup": "Deleting…",
     "clone": "Cloning…",
     "version change": "Changing version…",
+    "auto fix": "Auto fix…",
 }
 
 
@@ -303,6 +305,11 @@ def can_restart(server: MinecraftServer) -> bool:
 
 def can_backup(server: MinecraftServer) -> bool:
     """True when backup, export and restore are possible (stopped and idle server)."""
+    return server.state is ServerState.STOPPED and not is_busy(server)
+
+
+def can_auto_fix(server: MinecraftServer) -> bool:
+    """True when the Auto fix button can run (stopped and idle server)."""
     return server.state is ServerState.STOPPED and not is_busy(server)
 
 
@@ -690,9 +697,6 @@ async def start_server(server: MinecraftServer) -> None:
     if operation is not None:
         notify_error(ServerBusyError(f"Server {server.name!r} is busy ({operation} in progress)"))
         return
-    # Repair known-bad config values before the backup/query/start steps. The
-    # fixer is best-effort: it never raises and never blocks a startable server.
-    await config_autofix.autofix_before_start(server)
     if not server.is_active and not is_busy(server) \
             and effective_backup_policy(server) == "on_start":
         await auto_backup(server)
@@ -706,6 +710,29 @@ async def start_server(server: MinecraftServer) -> None:
         return
     if _craftip().server_config(server).enabled:
         await _craftip().start_tunnel(server)
+
+
+async def auto_fix_server(server: MinecraftServer,
+                          console_lines: Iterable[str] | None = None) -> config_autofix.Report:
+    """Analyze the latest log and console, then repair the server on demand.
+
+    Only the values backed by a recognized error are edited, with a backup next
+    to each file. If the log points at an incomplete install, the server files
+    are redownloaded at the same version: the server's config, worlds, plugins,
+    mods and Crafty settings are left alone.
+    """
+    _check_idle(server)
+    if server.state is not ServerState.STOPPED:
+        raise ServerRunningError(_("Stop the server to use Auto fix"))
+    with _operation(server, "auto fix"):
+        report = await asyncio.to_thread(config_autofix.auto_fix, server, console_lines)
+        if report.needs_reinstall:
+            url = manager.catalog.download_url(
+                server.config.server_type, server.config.version)
+            await asyncio.to_thread(server.install, url)
+            report = report.with_fix(config_autofix.Fix(
+                "server.jar", "Reinstalled the server files at the same version"))
+    return report
 
 
 async def stop_server(server: MinecraftServer) -> None:

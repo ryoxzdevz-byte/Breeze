@@ -1,34 +1,17 @@
-"""Pre-start repair of config values that the guided editor used to stringify."""
+"""Manual Auto fix: log analysis and narrowly backed-up config repairs."""
 
 import json
 import zipfile
 from pathlib import Path
 
+import pytest
 import yaml
 
-from mcsc import PaperServer, ServerConfig, ServerType
+from mcsc import PaperServer, ServerConfig, ServerRunningError, ServerState, ServerType
 
 from mcsc_gui.core import config_autofix as autofix
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core import user_settings
-from mcsc_gui.core.notifier import set_notifier
-
-
-class Recorder:
-    def __init__(self):
-        self.messages = []
-
-    def info(self, message):
-        self.messages.append(("info", message))
-
-    def success(self, message):
-        self.messages.append(("success", message))
-
-    def warning(self, message):
-        self.messages.append(("warning", message))
-
-    def error(self, message):
-        self.messages.append(("error", message))
 
 
 def make_server(tmp_path: Path) -> PaperServer:
@@ -44,7 +27,34 @@ def global_config(server: PaperServer) -> Path:
     return path
 
 
-def test_setting_round_trips_as_a_boolean():
+def world_config(server: PaperServer) -> Path:
+    path = server.config_file_path("config/paper-world-defaults.yml")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def build_settings(tmp_path: Path, *, enabled: bool, monkeypatch) -> None:
+    settings = tmp_path / "user_settings.json"
+    settings.write_text(json.dumps({"auto_config_fix": enabled}), encoding="utf-8")
+    monkeypatch.setattr(user_settings, "USER_SETTINGS_PATH", str(settings))
+
+
+def write_latest_log(server: PaperServer, text: str) -> Path:
+    logs = Path(server.server_dir) / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    path = logs / "latest.log"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+CRASH_LOG = """\
+[22:59:51 ERROR]: [EnumValueSerializer] Invalid enum constant provided, expected one of [PEACEFUL, EASY, NORMAL, HARD], but got ['HARD']
+[22:59:51 ERROR]: [EnumValueSerializer] Invalid enum constant provided, expected one of [PEACEFUL, EASY, NORMAL, HARD], but got ['NORMAL', 'HARD']
+org.spongepowered.configurate.serialize.SerializationException: [entities, spawning, filtered-entity-tag-nbt-paths] of type NbtPath: com.mojang.brigadier.exceptions.CommandSyntaxException: Expected integer at position 1: [<--[HERE]
+"""
+
+
+def test_setting_still_controls_the_full_scan():
     assert "auto_config_fix" in user_settings.KNOWN_SETTINGS
     assert user_settings.TYPES_CONVERTION["auto_config_fix"]("false") is False
     assert user_settings.TYPES_CONVERTION["auto_config_fix"]("true") is True
@@ -91,7 +101,7 @@ def test_repairs_stringified_registry_lists_and_keeps_comments(tmp_path):
     assert len(backups) == 1
     assert backups[0].read_text(encoding="utf-8") == original
 
-    # A second start is a no-op: no rewrite, no extra backup, no user report.
+    # A second pass is a no-op: no rewrite, no extra backup, no user report.
     assert not autofix.repair(server).changed
     assert len(list(path.parent.glob(f"{path.name}.{autofix.BACKUP_TAG}-*.bak"))) == 1
 
@@ -136,76 +146,121 @@ def test_empty_yaml_is_normalized_and_stale_jar_is_recovered(tmp_path):
     assert not incomplete.exists()
 
 
-def build_settings(tmp_path: Path, *, enabled: bool, monkeypatch) -> None:
-    settings = tmp_path / "user_settings.json"
-    settings.write_text(json.dumps({"auto_config_fix": enabled}), encoding="utf-8")
-    monkeypatch.setattr(user_settings, "USER_SETTINGS_PATH", str(settings))
+def test_analyze_extracts_paths_enum_literals_and_reinstall_hint():
+    issues = autofix.analyze(CRASH_LOG.splitlines())
+    kinds = [issue.kind for issue in issues]
+    assert kinds == ["enum", "enum", "serialization"]
+    assert issues[0].literal == "['HARD']"
+    assert issues[0].choices == ("PEACEFUL", "EASY", "NORMAL", "HARD")
+    assert issues[2].path == ("entities", "spawning", "filtered-entity-tag-nbt-paths")
+    assert any(issue.kind == "reinstall" for issue in autofix.analyze([
+        "java.util.zip.ZipException: invalid CEN header",
+    ]))
 
 
-async def test_autofix_notifies_once_and_can_be_disabled(tmp_path, monkeypatch):
+def test_auto_fix_reads_latest_log_and_repairs_the_reported_crash(tmp_path):
+    server = make_server(tmp_path)
+    path = world_config(server)
+    path.write_text(
+        "entities:\n"
+        "  behavior:\n"
+        "    door-breaking-difficulty:\n"
+        "      husk: '[''HARD'']'\n"
+        "      vindicator: '[''NORMAL'', ''HARD'']'\n"
+        "  spawning:\n"
+        "    filtered-entity-tag-nbt-paths: '[''Pos'', ''Motion'', ''sleeping_pos'']'\n",
+        encoding="utf-8")
+    latest = write_latest_log(server, CRASH_LOG)
+
+    report = autofix.auto_fix(server)
+
+    assert report.sources == ("latest.log",)
+    assert len(report.applied) == 3
+    assert not report.needs_reinstall
+    assert len([line for line in report.diagnoses if "Invalid" in line]) == 3
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    difficulties = data["entities"]["behavior"]["door-breaking-difficulty"]
+    assert difficulties == {"husk": "HARD", "vindicator": "NORMAL"}
+    assert data["entities"]["spawning"]["filtered-entity-tag-nbt-paths"] == [
+        "Pos", "Motion", "sleeping_pos"]
+    backups = list(path.parent.glob(f"{path.name}.{autofix.BACKUP_TAG}-*.bak"))
+    assert len(backups) == 1
+    assert "'[''HARD'']'" in backups[0].read_text(encoding="utf-8")
+    # The log stays untouched: the fixer reads it, it doesn't rewrite history.
+    assert latest.read_text(encoding="utf-8") == CRASH_LOG
+    assert not autofix.auto_fix(server).changed
+
+
+def test_auto_fix_accepts_console_lines_when_no_log_file_exists(tmp_path):
+    server = make_server(tmp_path)
+    path = world_config(server)
+    path.write_text(
+        "entities:\n"
+        "  spawning:\n"
+        "    filtered-entity-tag-nbt-paths: '[''Pos'', ''Motion'']'\n",
+        encoding="utf-8")
+
+    report = autofix.auto_fix(server, console_lines=CRASH_LOG.splitlines())
+
+    assert report.sources == ("console",)
+    assert len(report.applied) == 1
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))[
+        "entities"]["spawning"]["filtered-entity-tag-nbt-paths"] == ["Pos", "Motion"]
+
+
+def test_auto_fix_without_known_errors_keeps_unknown_lists(tmp_path):
     server = make_server(tmp_path)
     path = global_config(server)
-    broken = "unsupported-settings:\n  list: '[''minecraft:damage'']'\n"
-    recorder = Recorder()
-    set_notifier(recorder)
-    try:
-        build_settings(tmp_path, enabled=True, monkeypatch=monkeypatch)
-        path.write_text(broken, encoding="utf-8")
-        report = await autofix.autofix_before_start(server)
-        assert len(report.applied) == 1
-        assert len(recorder.messages) == 1
-        assert recorder.messages[0][0] == "warning"
-        assert "Crafty fixed config issues in Test before start: 1 fixed" in \
-            recorder.messages[0][1]
-        assert "minecraft:damage" in path.read_text(encoding="utf-8")
+    original = "a: '[''not a registry key'']'\n"
+    path.write_text(original, encoding="utf-8")
 
-        recorder.messages.clear()
-        build_settings(tmp_path, enabled=False, monkeypatch=monkeypatch)
-        path.write_text(broken, encoding="utf-8")
-        assert not (await autofix.autofix_before_start(server)).changed
-        assert not recorder.messages
-        assert path.read_text(encoding="utf-8") == broken
-    finally:
-        set_notifier(None)
+    report = autofix.auto_fix(server, console_lines=["no errors here"])
+
+    assert not report.changed
+    assert path.read_text(encoding="utf-8") == original
+    assert report.diagnoses == (
+        "No known startup error found in the latest log or console.",)
 
 
-async def test_autofix_failure_does_not_break_start(tmp_path, monkeypatch):
+def test_auto_fix_flags_incomplete_install_for_reinstall(tmp_path):
     server = make_server(tmp_path)
-    recorder = Recorder()
-    set_notifier(recorder)
-
-    def broken_repair(_server):
-        raise RuntimeError("disk on fire")
-
-    monkeypatch.setattr(autofix, "repair", broken_repair)
-    try:
-        build_settings(tmp_path, enabled=True, monkeypatch=monkeypatch)
-        report = await autofix.autofix_before_start(server)
-        assert not report.fixes
-        assert len(recorder.messages) == 1
-        assert "could not check the server config" in recorder.messages[0][1]
-    finally:
-        set_notifier(None)
+    report = autofix.auto_fix(server, console_lines=[
+        "java.util.zip.ZipException: invalid CEN header (bad signature)",
+    ])
+    assert report.needs_reinstall
+    assert any("files look incomplete" in line for line in report.diagnoses)
 
 
-async def test_start_server_runs_autofix_before_launch(tmp_path, monkeypatch):
+def test_full_config_scan_can_be_disabled_but_reported_errors_still_fixed(
+        tmp_path, monkeypatch):
     server = make_server(tmp_path)
-    calls = []
+    path = global_config(server)
+    reported = "anticheat:\n  list: '[''minecraft:damage'']'\n"
+    extra = "other:\n  list: '[''minecraft:lodestone_tracker'']'\n"
+    path.write_text(reported + extra, encoding="utf-8")
+    write_latest_log(server, "org.spongepowered.configurate.serialize."
+                             "SerializationException: [anticheat, list] of type X\n")
+    build_settings(tmp_path, enabled=False, monkeypatch=monkeypatch)
 
-    async def fake_autofix(target):
-        calls.append(("fix", target.id))
+    report = autofix.auto_fix(server)
 
-    async def fake_start():
-        calls.append(("start", server.id))
+    assert len(report.applied) == 1
+    updated = path.read_text(encoding="utf-8")
+    assert "minecraft:damage" in updated
+    assert "'[''minecraft:lodestone_tracker'']'" in updated
 
-    async def fake_tunnel(_server):
-        return None
 
-    monkeypatch.setattr(sm, "effective_backup_policy", lambda _server: "never")
-    monkeypatch.setattr(sm, "player_tracking_enabled", lambda _server: False)
-    monkeypatch.setattr(autofix, "autofix_before_start", fake_autofix)
-    monkeypatch.setattr(sm._craftip(), "start_tunnel", fake_tunnel)  # pylint: disable=protected-access
-    monkeypatch.setattr(server, "start", fake_start)
+def test_report_with_fix_keeps_diagnosis_and_reinstall_flag():
+    report = autofix.Report(diagnoses=("issue",), needs_reinstall=True)
+    updated = report.with_fix(autofix.Fix("server.jar", "Reinstalled"))
+    assert len(updated.applied) == 1
+    assert updated.diagnoses == ("issue",)
+    assert updated.needs_reinstall
 
-    await sm.start_server(server)
-    assert calls == [("fix", server.id), ("start", server.id)]
+
+@pytest.mark.asyncio
+async def test_auto_fix_server_requires_a_stopped_server(tmp_path):
+    server = make_server(tmp_path)
+    server._set_state(ServerState.RUNNING)  # pylint: disable=protected-access
+    with pytest.raises(ServerRunningError, match="Stop the server"):
+        await sm.auto_fix_server(server)
