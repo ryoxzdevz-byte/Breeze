@@ -27,9 +27,10 @@ import requests
 from mcsc import MinecraftServer, ServerType
 from mcsc.download import download_file
 from mcsc.exceptions import DownloadError
+from mcsc.versions import minecraft_version
 
 API_BASE = "https://api.modrinth.com/v2"
-USER_AGENT = "ryoxzdevz-byte/crafty/3.5.4 (CraftIP fusion)"
+USER_AGENT = "ryoxzdevz-byte/crafty/3.5.5 (CraftIP fusion)"
 
 # Sidecars written next to an addon. A removal leaves the jar alone until the
 # server restarts; an install is downloaded and verified up front, then applied
@@ -207,6 +208,17 @@ def _gallery_image(hit: dict) -> str | None:
     return None
 
 
+def _game_version(server_type: int | ServerType | str, version: str) -> str:
+    """Minecraft version Modrinth understands.
+
+    Modded catalogs store combined ids such as ``1.20.1-47.3.0`` (Minecraft
+    plus the mod loader build). Modrinth only knows the Minecraft part.
+    """
+    if version and _server_type(server_type) in MODDED_TYPES:
+        return minecraft_version(version)
+    return version
+
+
 def _facets(kind: str, version: str, loaders: tuple[str, ...]) -> str:
     facets: list[list[str]] = [[f"project_type:{kind}"]]
     if version:
@@ -224,6 +236,7 @@ def search(query: str, server_type: int | ServerType | str, version: str, *,
     loaders = loaders_for(server_type, kind)
     if not loaders:
         return []
+    version = _game_version(server_type, version)
 
     params: dict = {
         "limit": max(1, min(limit, 100)),
@@ -289,6 +302,7 @@ def versions(project_id: str, server_type: int | ServerType | str, version: str,
     allowed = loaders_for(server_type, kind)
     if not allowed:
         return []
+    version = _game_version(server_type, version)
     params: dict = {"loaders": _array(list(allowed))}
     if version:
         params["game_versions"] = _array([version])

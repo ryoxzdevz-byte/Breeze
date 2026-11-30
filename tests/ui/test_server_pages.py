@@ -783,7 +783,7 @@ def test_main_window_switches_title_bar_without_restart(qtbot, bridge, tmp_path,
         window.show()
         try:
             assert not window.title_bar.close_button.isVisibleTo(window)
-            assert window.minimumSize() == window.maximumSize() == QSize(1240, 900)
+            assert window.minimumSize() == window.maximumSize() == QSize(1240, 760)
             assert not window.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint
             assert window.title_bar.maximize_button.isHidden()
             window.toggle_maximized()
@@ -794,6 +794,6 @@ def test_main_window_switches_title_bar_without_restart(qtbot, bridge, tmp_path,
             assert not window.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint
             assert window.title_bar.maximize_button.isHidden()
             assert window.title_bar.close_button.isVisibleTo(window)
-            assert window.size() == QSize(1240, 900)
+            assert window.size() == QSize(1240, 760)
         finally:
             events.close()

@@ -2,6 +2,28 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.5.5",
+      "date": "2026-11-30",
+      "title": {
+        "en": "Discord bot controls, encrypted token and Forge mod browsing",
+        "it": "Controlli Discord, token crittografato e browse mod Forge"
+      },
+      "highlights": {
+        "en": [
+          "Server Settings now has a masked Discord bot token stored encrypted on this PC; the bot stays online while Crafty runs, including tray-only starts",
+          "The info command shows an embedded status card with image, colored name, description and live player count, plus Start/Stop and Restart buttons",
+          "Forge servers now browse mods correctly: combined ids such as 1.20.1-47.3.0 are translated to the Minecraft version Modrinth understands",
+          "The fixed app window is 140 px shorter, so it fits better on smaller screens"
+        ],
+        "it": [
+          "In Server Settings c'è ora un token bot Discord mascherato e salvato crittografato su questo PC; il bot resta online mentre Crafty è in esecuzione, anche solo nel tray",
+          "Il comando info mostra una card incorporata con immagine, nome colorato, descrizione e conteggio giocatori in tempo reale, più i pulsanti Start/Stop e Restart",
+          "I server Forge ora mostrano le mod correttamente: gli id combinati come 1.20.1-47.3.0 vengono convertiti nella versione Minecraft che Modrinth capisce",
+          "La finestra fissa è più bassa di 140 px e si adatta meglio agli schermi piccoli"
+        ]
+      }
+    },
+    {
       "version": "3.5.4",
       "date": "2026-11-30",
       "title": {

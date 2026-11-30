@@ -36,6 +36,7 @@ from mcsc_gui.config import settings as mcssettings  # noqa: E402
 from mcsc_gui.core import server_manager as sm  # noqa: E402
 from mcsc_gui.core import autostart  # noqa: E402
 from mcsc_gui.core import craftip  # noqa: E402
+from mcsc_gui.core import discord_bot  # noqa: E402
 from mcsc_gui.core import session  # noqa: E402
 from mcsc_gui.core import stats_history  # noqa: E402
 from mcsc_gui.core.async_bridge import get_bridge  # noqa: E402
@@ -210,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     bridge.call(sm.preload_versions)
     bridge.call(stats_history.prune_old)
     window.auto_start_future = bridge.submit(_auto_start_servers())
+    # Discord bots stay online while the app runs, including tray-only starts.
+    window.bot_future = bridge.submit(discord_bot.manager.run())
     bridge.call(_send_app_start, previous_unclean)
     window.start_update_check()
 

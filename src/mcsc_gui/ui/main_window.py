@@ -116,7 +116,7 @@ SERVER_PAGES: dict[str, type[ServerPage]] = {
     SERVER_LOGS: ServerLogsPage,
     SERVER_SETTINGS: ServerSettingsPage,
 }
-WINDOW_SIZE = (1240, 900)
+WINDOW_SIZE = (1240, 760)
 TELEMETRY_CLOSE_TIMEOUT = 6  # seconds
 BACKUP_CLOSE_TIMEOUT = 600  # extra seconds to quit when servers are backed up on stop
 STARTUP_PROMPTS_DELAY_MS = 800
@@ -160,6 +160,8 @@ class MainWindow(QMainWindow):
         self.tray = None  # TrayIcon, see attach_tray
         # Servers started automatically at startup: cancelled when the app quits
         self.auto_start_future = None
+        # Long-lived Discord bots, also cancelled on shutdown
+        self.bot_future = None
 
         self._rebuild_pending = False  # the current page has unsaved changes
         self.setWindowTitle(APP_TITLE)
@@ -729,6 +731,8 @@ class MainWindow(QMainWindow):
         logger.info("Shutting down the app...")
         if self.auto_start_future is not None:
             self.auto_start_future.cancel()  # don't start more servers while quitting
+        if self.bot_future is not None:
+            self.bot_future.cancel()  # closes every Discord bot in its finally block
         # "On stop" automatic backups run after the servers stop: wait for them too
         backing_up = sm.pending_backups() > 0 or any(
             sm.effective_backup_policy(s) == "on_stop" for s in sm.manager.active_servers)

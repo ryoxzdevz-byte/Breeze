@@ -4,9 +4,11 @@ from unittest import mock
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel, QLineEdit
 
+from mcsc_gui.core import discord_bot, secure_store
 from mcsc_gui.core import server_manager as sm
+from mcsc_gui.core.server_prefs import ServerPrefs
 from mcsc_gui.ui import config_help
 from mcsc_gui.ui.pages.server_settings import ServerSettingsPage
 from mcsc_gui.ui.server_events import ServerEvents
@@ -156,5 +158,26 @@ def test_legacy_version_save_arguments_are_unchanged(qtbot, bridge, server, even
             page._apply("1.20.1")  # pylint: disable=protected-access
             qtbot.waitUntil(lambda: save.await_count == 1, timeout=2000)
         assert save.call_args.args == (server, "Test", 2, "1.20.1", None, None, None, None)
+    finally:
+        page.dispose()
+
+
+def test_discord_token_is_masked_and_saved_encrypted(
+        qtbot, bridge, server, events, tmp_path, monkeypatch):
+    prefs = ServerPrefs(tmp_path / "prefs.json")
+    monkeypatch.setattr(sm, "prefs", prefs)
+    monkeypatch.setattr(secure_store, "_default_key_path", lambda: tmp_path / ".secret.key")
+    page = open_page(qtbot, server, events)
+    try:
+        assert page.discord_token.echoMode() == QLineEdit.EchoMode.Password
+        page.discord_token.setText("discord-secret")
+        with mock.patch.object(sm, "update_server") as update, \
+                mock.patch.object(discord_bot.manager, "reload", new=mock.AsyncMock()):
+            page.save()
+            qtbot.waitUntil(lambda: update.called, timeout=2000)
+
+        blob = prefs.get(server.id, discord_bot.TOKEN_PREF)
+        assert blob and "discord-secret" not in blob
+        assert discord_bot.get_token(server) == "discord-secret"
     finally:
         page.dispose()

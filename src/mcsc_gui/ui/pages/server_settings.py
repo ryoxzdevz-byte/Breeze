@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QCompleter, QFrame, QGridLay
 from mcsc import MinecraftServer, ServerState, suggested_ram_gb, total_ram_gb
 
 from mcsc_gui.core import craftip
+from mcsc_gui.core import discord_bot
 from mcsc_gui.core import players
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
@@ -26,7 +27,7 @@ from mcsc_gui.ui.server_setting_specs import BOOL, CHOICE, INT, GROUPS, SettingS
 from mcsc_gui.ui.tasks import run_blocking, run_task
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
-from mcsc_gui.ui.widgets.common import button, label, separator
+from mcsc_gui.ui.widgets.common import button, icon_button, label, separator
 from mcsc_gui.ui.widgets.ram_slider import RamSlider
 from mcsc_gui.ui.widgets.spinner import Spinner
 
@@ -291,6 +292,24 @@ class ServerSettingsPage(ServerPage):
             _("The address is generated immediately and stays the same until the key is reset."),
             "caption", wrap=True)
         crafty_card.layout_.addWidget(self.craftip_note)
+
+        self._saved_discord_token = discord_bot.get_token(server) or ""
+        self.discord_token = QLineEdit(self._saved_discord_token)
+        self.discord_token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.discord_token.setPlaceholderText(_("Paste a Discord bot token"))
+        self.discord_token.setToolTip(_(
+            "Stored encrypted on this PC. The bot is online while Crafty runs."))
+        token_row = QHBoxLayout()
+        token_row.setSpacing(s.sm)
+        token_row.addWidget(Field(_("Discord bot token"), self.discord_token), 1)
+        self.remove_token = icon_button("delete", _("Remove token"))
+        self.remove_token.setObjectName("RemoveDiscordTokenButton")
+        self.remove_token.clicked.connect(self.discord_token.clear)
+        token_row.addWidget(self.remove_token)
+        crafty_card.layout_.addLayout(token_row)
+        crafty_card.layout_.addWidget(label(_(
+            "Stored encrypted on this PC. The bot is online while Crafty runs."),
+            "caption", wrap=True))
         left.addWidget(crafty_card)
         self.cards["CRAFTY INTEGRATION"] = crafty_card
 
@@ -528,12 +547,18 @@ class ServerSettingsPage(ServerPage):
         auto_start = self.auto_start.isChecked()
         tracking = self.player_tracking.isChecked()
         craftip_enabled = self.craftip_enabled.isChecked()
+        token = self.discord_token.text().strip()
+        token_changed = token != self._saved_discord_token
 
         def done(_result) -> None:
             self._saved_policy = policy
             self._saved_auto_start = auto_start
             self._saved_player_tracking = tracking
             self._saved_craftip = craftip_enabled
+            if token_changed:
+                discord_bot.set_token(self.server, token)
+                self._saved_discord_token = token
+                run_task(discord_bot.manager.reload(self.server), show_errors=False)
             if version is not None:
                 self._saved_version = version
                 self.version_field.set_error(None)

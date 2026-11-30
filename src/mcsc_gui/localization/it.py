@@ -383,6 +383,20 @@ translations = {
     "Connecting to the relay…": "Connessione al relay…",
     "Error: {error}": "Errore: {error}",
     "Waiting for the server to start": "In attesa dell'avvio del server",
+    # Discord bot
+    "Discord bot token": "Token del bot Discord",
+    "Paste a Discord bot token": "Incolla il token di un bot Discord",
+    "Stored encrypted on this PC. The bot is online while Crafty runs.":
+        "Salvato crittografato su questo PC. Il bot è online mentre Crafty è in esecuzione.",
+    "Remove token": "Rimuovi token",
+    "No description set.": "Nessuna descrizione impostata.",
+    "Online": "Online",
+    "Offline": "Offline",
+    "Status": "Stato",
+    "Managed by Crafty": "Gestito da Crafty",
+    "The server is busy. Try again in a moment.":
+        "Il server è occupato. Riprova tra un momento.",
+    "Show the server status and controls": "Mostra lo stato del server e i comandi",
     # Config editor: guided explanations (PlayHosting-style)
     "Select a setting to see what it does. Booleans are switches.":
         "Seleziona un'impostazione per vedere cosa fa. I valori booleani sono interruttori.",

@@ -79,6 +79,30 @@ def test_search_uses_facets_and_filters_by_real_version_files(monkeypatch):
     assert all(json.loads(params["game_versions"]) == ["1.21.4"] for params in version_calls)
 
 
+def test_forge_combined_version_is_normalized_for_modrinth(monkeypatch):
+    """New Forge servers store '1.20.1-47.3.0', which Modrinth doesn't know."""
+    calls = []
+
+    def fake_get_json(endpoint, params=None, *, timeout):
+        calls.append((endpoint, params))
+        if endpoint == "search":
+            return {"hits": [{"project_id": "jei", "title": "JEI"}]}
+        return [{
+            "id": "v1", "name": "JEI", "version_number": "1.0",
+            "game_versions": ["1.20.1"], "loaders": ["forge"],
+            "files": [{"filename": "jei.jar", "url": "https://cdn.test/jei.jar"}],
+        }]
+
+    monkeypatch.setattr(modrinth, "_get_json", fake_get_json)
+    results = modrinth.search("jei", ServerType.FORGE, "1.20.1-47.3.0")
+
+    assert [result.title for result in results] == ["JEI"]
+    assert ["versions:1.20.1"] in json.loads(calls[0][1]["facets"])
+    version_params = [params for endpoint, params in calls if endpoint != "search"]
+    assert version_params
+    assert all(json.loads(params["game_versions"]) == ["1.20.1"] for params in version_params)
+
+
 def test_popular_search_has_no_query_and_sorts_by_downloads(monkeypatch):
     params_seen = []
 
