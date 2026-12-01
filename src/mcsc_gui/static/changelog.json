@@ -2,6 +2,30 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.6.0",
+      "date": "2026-12-01",
+      "title": {
+        "en": "Discord fixes, MOTD colors, addon updates and console TPS",
+        "it": "Fix Discord, colori MOTD, aggiornamenti addon e TPS in console"
+      },
+      "highlights": {
+        "en": [
+          "Discord bot commands now sync per guild and globally, so slash commands appear reliably; the bot stays online while Crafty runs",
+          "MOTD color codes entered in the editor are converted to Minecraft section signs and written safely, so colors render in-game instead of showing raw codes",
+          "Mods/plugins detection is more reliable, already-installed projects no longer show Add, and installed addons can be updated to the latest compatible version",
+          "Console input now suggests common commands and online player names; the Overview shows live TPS from server output",
+          "CraftIP relay reconnects cleanly when a stale tunnel is still registered, and overlay dialogs scroll to fit smaller windows"
+        ],
+        "it": [
+          "I comandi del bot Discord ora si sincronizzano per guild e globalmente, così gli slash command compaiono in modo affidabile; il bot resta online mentre Crafty è in esecuzione",
+          "I codici colore del MOTD inseriti nell'editor vengono convertiti nei section sign di Minecraft e scritti in modo sicuro, così i colori si vedono in gioco invece dei codici grezzi",
+          "Il rilevamento di mod/plugin è più affidabile, i progetti già installati non mostrano più Aggiungi, e gli addon installati possono essere aggiornati all'ultima versione compatibile",
+          "L'input della console ora suggerisce comandi comuni e nomi dei giocatori online; la panoramica mostra i TPS live dall'output del server",
+          "Il relay CraftIP si riconnette correttamente quando un tunnel obsoleto è ancora registrato, e le finestre overlay scorrono per adattarsi a finestre più piccole"
+        ]
+      }
+    },
+    {
       "version": "3.5.5",
       "date": "2026-11-30",
       "title": {
