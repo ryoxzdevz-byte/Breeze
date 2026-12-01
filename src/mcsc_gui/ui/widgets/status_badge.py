@@ -1,4 +1,4 @@
-"""Server state tag: square LED + label, blinking while starting/stopping (FR-025)."""
+"""Server state tag: a rounded pill with a status dot (FR-025)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from mcsc import ServerState
 from mcsc_gui.core.server_manager import status_label
 from mcsc_gui.ui.theme.tokens import TOKENS
 
-_DOT = 8
-_PAD_X = 10
+_DOT = 7
+_PAD_X = 11
 _GAP = 7
 
 
@@ -21,7 +21,7 @@ def state_color(state: ServerState) -> str:
     return {
         ServerState.STOPPED: p.text_muted,
         ServerState.STARTING: p.warning,
-        ServerState.RUNNING: p.accent,
+        ServerState.RUNNING: p.success,
         ServerState.STOPPING: p.warning,
     }[ServerState(state)]
 
@@ -92,46 +92,46 @@ class StatusBadge(QWidget):
 
     def _tag_font(self) -> QFont:
         font = QFont(self.font())
-        font.setFamilies(["Pixelify Sans", *font.families()])
-        font.setPixelSize(12)
-        font.setWeight(QFont.Weight.Medium)
-        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.0)
+        font.setPixelSize(11)
+        font.setWeight(QFont.Weight.DemiBold)
         return font
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
         metrics = QFontMetrics(self._tag_font())
-        return QSize(_PAD_X * 2 + _DOT + _GAP + metrics.horizontalAdvance(self.text.upper()),
-                     max(24, metrics.height() + 8))
+        return QSize(_PAD_X * 2 + _DOT + _GAP + metrics.horizontalAdvance(self.text),
+                     max(24, metrics.height() + 9))
 
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt API
-        # Square "block" tag: tinted fill, 2 px outline, pixel-font uppercase label.
         painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color = QColor(TOKENS.palette.warning if self._activity else state_color(self._state))
-        border_width = TOKENS.borders.width
-        rect = QRectF(self.rect())
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        radius = rect.height() / 2
 
         background = QColor(color)
-        background.setAlpha(38)
-        painter.fillRect(rect, background)
+        background.setAlpha(28)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(background)
+        painter.drawRoundedRect(rect, radius, radius)
 
         outline = QColor(color)
         if self._state is ServerState.STOPPED and not self._activity:
             outline = QColor(TOKENS.palette.border_strong)
-        painter.setPen(QPen(outline, border_width, Qt.PenStyle.SolidLine,
-                            Qt.PenCapStyle.SquareCap, Qt.PenJoinStyle.MiterJoin))
+        outline.setAlpha(150)
+        painter.setPen(QPen(outline, 1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        half = border_width / 2
-        painter.drawRect(rect.adjusted(half, half, -half, -half))
+        painter.drawRoundedRect(rect, radius, radius)
 
-        # Square "LED" that blinks while starting/stopping.
         led = QColor(color)
         led.setAlphaF(self._pulse)
         cy = rect.center().y()
-        painter.fillRect(QRectF(_PAD_X, cy - _DOT / 2, _DOT, _DOT), led)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(led)
+        painter.drawEllipse(QRectF(_PAD_X, cy - _DOT / 2, _DOT, _DOT))
 
         painter.setFont(self._tag_font())
         text_color = TOKENS.palette.warning_text if self._busy() else color.name()
         painter.setPen(QColor(text_color))
         text_rect = QRectF(_PAD_X + _DOT + _GAP, 0, rect.width(), rect.height())
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                         self.text.upper())
+                         self.text)

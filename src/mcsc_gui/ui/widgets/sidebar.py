@@ -1,7 +1,9 @@
-"""Navigation sidebar: logo, contextual entries, updates and settings at the bottom.
+"""Navigation sidebar: brand, contextual entries, updates and settings at the bottom.
 
 On the dashboard it shows the app menu ("New server", "Dashboard"); on a server's
-pages it shows that server (name, state) and its sections.
+pages it shows that server as a compact spotlight and its sections, grouped by
+what they are for. The section list scrolls on short windows instead of squeezing
+the header card.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -30,7 +33,7 @@ from mcsc_gui.ui.navigator import (
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
-from mcsc_gui.ui.widgets.common import button, label, set_prop
+from mcsc_gui.ui.widgets.common import button, label, separator, set_prop
 from mcsc_gui.ui.widgets.status_badge import StatusBadge
 from mcsc_gui.ui.widgets.title_bar import start_window_move
 from mcsc_gui.utils import get_static_path
@@ -39,8 +42,8 @@ from mcsc_gui.utils import get_static_path
 SERVER_NAV: tuple[tuple[str, str, str], ...] = (
     (SERVER, "Overview", "view-dashboard-outline"),
     (CONSOLE, "Console", "terminal"),
-    (GUIDED_CONFIG, "Config editor", "tune"),
-    (CONFIGURATION, "Configuration", "file-cog-outline"),
+    (GUIDED_CONFIG, "Settings", "tune"),
+    (CONFIGURATION, "Config files", "file-cog-outline"),
     (MODS, "Mods", "mod"),
     (PLUGINS, "Plugins", "plugin"),
     (INSTALLED, "Installed", "check-circle-outline"),
@@ -48,18 +51,30 @@ SERVER_NAV: tuple[tuple[str, str, str], ...] = (
     (WHITELIST, "Whitelist", "account-check-outline"),
     (BACKUPS, "Backups", "archive-outline"),
     (SERVER_LOGS, "Logs", "file-document-outline"),
-    (SERVER_SETTINGS, "Settings", "tune"),
+    (SERVER_SETTINGS, "Server settings", "cog-outline"),
 )
+
+# Visually grouped, but the order of ``section_buttons`` stays the navigation order.
+NAV_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("WORKSPACE", (SERVER, CONSOLE)),
+    ("CONFIGURE", (GUIDED_CONFIG, CONFIGURATION)),
+    ("CONTENT", (MODS, PLUGINS, INSTALLED)),
+    ("PEOPLE", (PLAYERS, WHITELIST)),
+    ("MAINTENANCE", (BACKUPS, SERVER_LOGS)),
+    ("ADVANCED", (SERVER_SETTINGS,)),
+)
+
+_NAV_BY_SECTION = {section: (text, icon_name) for section, text, icon_name in SERVER_NAV}
 
 
 class _Logo(QWidget):
-    """Logo area; also a drag handle for the frameless window."""
+    """Brand area; also a drag handle for the frameless window."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(TOKENS.spacing.sm, TOKENS.spacing.md, 0, TOKENS.spacing.md)
-        layout.setSpacing(TOKENS.spacing.sm)
+        layout.setContentsMargins(TOKENS.spacing.xs, TOKENS.spacing.sm, 0, TOKENS.spacing.md)
+        layout.setSpacing(TOKENS.spacing.sm + 2)
         # Draw the wordmark as real text: scaling the wide raster lockup into
         # the narrow sidebar made the "Crafty" letters blurry/cropped.
         mark = QLabel(self)
@@ -69,21 +84,27 @@ class _Logo(QWidget):
         pixmap = QPixmap(str(get_static_path("logo-512.png")))
         if not pixmap.isNull():
             dpr = self.devicePixelRatioF()
-            size = 30
+            size = 32
             scaled = pixmap.scaled(size * dpr, size * dpr,
                                    Qt.AspectRatioMode.KeepAspectRatio,
                                    Qt.TransformationMode.SmoothTransformation)
             scaled.setDevicePixelRatio(dpr)
             mark.setPixmap(scaled)
+        texts = QVBoxLayout()
+        texts.setSpacing(0)
         wordmark = label("Crafty", "display")
         wordmark.setObjectName("SidebarBrandText")
         wordmark.setToolTip("Crafty")
         font = QFont(TOKENS.typography.display_family)
-        font.setPixelSize(TOKENS.typography.display - 8)
+        font.setPixelSize(22)
         font.setBold(True)
         wordmark.setFont(font)
+        texts.addWidget(wordmark)
+        sub = label("SERVER STUDIO", "caption")
+        sub.setObjectName("SidebarBrandSub")
+        texts.addWidget(sub)
         layout.addWidget(mark)
-        layout.addWidget(wordmark)
+        layout.addLayout(texts)
         layout.addStretch(1)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API
@@ -105,10 +126,9 @@ class Sidebar(QFrame):
         s = TOKENS.spacing
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(s.md, s.sm, s.md, s.lg)
+        layout.setContentsMargins(s.md, s.sm, s.md, s.md)
         layout.setSpacing(s.xs)
         layout.addWidget(_Logo(self))
-        layout.addSpacing(s.md)
 
         # The top part is contextual: the app menu, or the sections of the open server
         self._modes = QStackedWidget(self)
@@ -121,8 +141,8 @@ class Sidebar(QFrame):
                                         tooltip=_("New server") + " (Ctrl+N)")
         self.new_server_button.clicked.connect(self.new_server_clicked)
         app_layout.addWidget(self.new_server_button)
-        app_layout.addSpacing(s.md)
-        app_layout.addWidget(label(_("MENU"), "overline"))
+        app_layout.addSpacing(s.lg)
+        app_layout.addWidget(label(_("WORKSPACE"), "overline"))
         self.dashboard_button = self._nav(_("Dashboard"), "space_dashboard")
         self.dashboard_button.setCheckable(True)
         self.dashboard_button.clicked.connect(self.dashboard_clicked)
@@ -137,40 +157,70 @@ class Sidebar(QFrame):
         server_menu = QWidget()
         server_layout = QVBoxLayout(server_menu)
         server_layout.setContentsMargins(0, 0, 0, 0)
-        server_layout.setSpacing(s.xs)
-        self.back_button = self._nav(_("Dashboard"), "arrow_back")
+        server_layout.setSpacing(s.sm)
+        self.back_button = self._nav(_("All servers"), "arrow_back")
         self.back_button.setToolTip(_("Back to the dashboard"))
         self.back_button.clicked.connect(self.dashboard_clicked)
         server_layout.addWidget(self.back_button)
-        server_layout.addSpacing(s.sm)
 
         self.server_card = Card(padding=s.md)
+        self.server_card.setObjectName("ServerSpotlight")
         self.server_card.layout_.setSpacing(s.xs)
+        spotlight = QHBoxLayout()
+        spotlight.setSpacing(s.sm + 2)
+        self.server_monogram = QLabel("", self.server_card)
+        self.server_monogram.setObjectName("ServerMonogram")
+        self.server_monogram.setFixedSize(42, 42)
+        self.server_monogram.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        spotlight.addWidget(self.server_monogram, 0, Qt.AlignmentFlag.AlignTop)
+        texts = QVBoxLayout()
+        texts.setSpacing(3)
         self.server_name = label("", "title", wrap=True)
         self.server_name.setTextFormat(Qt.TextFormat.PlainText)
-        self.server_card.layout_.addWidget(self.server_name)
+        texts.addWidget(self.server_name)
         self.server_badge = StatusBadge()
-        self.server_card.layout_.addWidget(self.server_badge, 0, Qt.AlignmentFlag.AlignLeft)
+        texts.addWidget(self.server_badge, 0, Qt.AlignmentFlag.AlignLeft)
         self.server_details = label("", "mono")
-        self.server_card.layout_.addWidget(self.server_details)
+        texts.addWidget(self.server_details)
+        spotlight.addLayout(texts, 1)
+        self.server_card.layout_.addLayout(spotlight)
         server_layout.addWidget(self.server_card)
-        server_layout.addSpacing(s.md)
 
-        server_layout.addWidget(label(_("SERVER"), "overline"))
+        # The section list scrolls independently: on a short window the header
+        # card and the bottom actions never get pushed out of the sidebar.
+        nav_scroll = QScrollArea()
+        nav_scroll.setObjectName("SidebarNavScroll")
+        nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        nav_scroll.setWidgetResizable(True)
+        nav_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        nav_scroll.setStyleSheet(
+            "QScrollArea#SidebarNavScroll, QScrollArea#SidebarNavScroll > QWidget > QWidget "
+            "{ background: transparent; }")
+        nav_content = QWidget()
+        nav_layout = QVBoxLayout(nav_content)
+        nav_layout.setContentsMargins(0, 0, 0, 0)
+        nav_layout.setSpacing(2)
         self.section_buttons: dict[str, QPushButton] = {}
-        for section, text, icon_name in SERVER_NAV:
-            btn = self._nav(_(text), icon_name)
-            btn.setCheckable(True)
-            btn.clicked.connect(lambda _c=False, sec=section: self._on_section_clicked(sec))
-            server_layout.addWidget(btn)
-            self.section_buttons[section] = btn
-        server_layout.addStretch(1)
+        for group, sections in NAV_GROUPS:
+            nav_layout.addWidget(label(_(group), "overline"))
+            for section in sections:
+                text, icon_name = _NAV_BY_SECTION[section]
+                btn = self._nav(_(text), icon_name)
+                btn.setCheckable(True)
+                btn.clicked.connect(
+                    lambda _c=False, sec=section: self._on_section_clicked(sec))
+                nav_layout.addWidget(btn)
+                self.section_buttons[section] = btn
+        nav_layout.addStretch(1)
+        nav_scroll.setWidget(nav_content)
+        server_layout.addWidget(nav_scroll, 1)
         self._modes.addWidget(server_menu)
 
         self.server: MinecraftServer | None = None
         self.section: str | None = None
         layout.addWidget(self._modes, 1)
 
+        layout.addWidget(separator(self))
         self.updates_button = self._nav(_("Check for updates"), "download")
         self.updates_button.clicked.connect(self.updates_clicked)
         layout.addWidget(self.updates_button)
@@ -180,7 +230,7 @@ class Sidebar(QFrame):
 
     def _nav(self, text: str, icon_name: str):
         btn = button(text, icon_name, variant="nav", icon_color=TOKENS.palette.text_muted)
-        btn.setIcon(icon(icon_name, TOKENS.palette.text_muted, active=TOKENS.palette.text))
+        btn.setIcon(icon(icon_name, TOKENS.palette.text_muted, active=TOKENS.palette.accent_text))
         return btn
 
     def set_active(self, entry: str | None) -> None:
@@ -188,7 +238,7 @@ class Sidebar(QFrame):
         active = entry == DASHBOARD
         self.dashboard_button.setChecked(active)
         self.dashboard_button.setIcon(icon(
-            "space_dashboard", TOKENS.palette.accent if active
+            "space_dashboard", TOKENS.palette.accent_text if active
             else TOKENS.palette.text_muted))
 
     # --------------------------------------------------------- server menu
@@ -211,7 +261,7 @@ class Sidebar(QFrame):
             btn = self.section_buttons[sec]
             active = sec == section
             btn.setChecked(active)
-            btn.setIcon(icon(icon_name, TOKENS.palette.accent if active
+            btn.setIcon(icon(icon_name, TOKENS.palette.accent_text if active
                              else TOKENS.palette.text_muted))
         self.refresh_server()
         self._update_conditional_sections()
@@ -223,9 +273,11 @@ class Sidebar(QFrame):
             return
         config = server.config
         self.server_name.setText(config.name)
+        self.server_monogram.setText(_monogram(config.name))
         self.server_badge.set_state(server.state)
         self.server_badge.set_activity(sm.activity_label(server))
         self.server_details.setText(f"{config.server_type.label} {config.version}")
+        self.server_monogram.setToolTip(config.name)
         self._update_conditional_sections()
 
     def _update_conditional_sections(self) -> None:
@@ -252,3 +304,13 @@ class Sidebar(QFrame):
         self.updates_button.setText(_("Update available") if available else _("Check for updates"))
         color = TOKENS.palette.warning_text if available else TOKENS.palette.text_muted
         self.updates_button.setIcon(icon("download", color))
+
+
+def _monogram(name: str) -> str:
+    """One or two initials for the server spotlight (never empty)."""
+    words = [word for word in name.split() if word]
+    if not words:
+        return "?"
+    if len(words) == 1:
+        return words[0][:2].upper()
+    return (words[0][0] + words[1][0]).upper()

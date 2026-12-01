@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -59,7 +60,8 @@ class LogsPage(QWidget):
                  show_heading: bool = True,
                  empty_hint: str | None = None) -> None:
         super().__init__(parent)
-        self.setObjectName("Page" if show_heading else "LogsBrowser")
+        embedded = not show_heading
+        self.setObjectName("LogsBrowser" if embedded else "Page")
         self._servers = servers
         self._log_dir = log_dir
         self._list_files = list_files or (
@@ -71,27 +73,39 @@ class LogsPage(QWidget):
         s = TOKENS.spacing
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(s.xxl, s.xl, s.xxl, s.xl)
-        root.setSpacing(s.lg)
+        if embedded:
+            # The parent page already has its padding: adding it again pushed
+            # the file list and the log text far from the page header.
+            root.setContentsMargins(0, 0, 0, 0)
+            root.setSpacing(s.md)
+        else:
+            root.setContentsMargins(TOKENS.page_padding_x, TOKENS.page_padding_y,
+                                    TOKENS.page_padding_x, TOKENS.page_padding_y)
+            root.setSpacing(s.lg)
         if show_heading:
+            root.addWidget(label(_("ACTIVITY"), "overline"))
             root.addWidget(label(_("Logs"), "display"))
             root.addWidget(label(_("All logs, newest first."), "muted", wrap=True))
 
-        toolbar = QHBoxLayout()
+        toolbar_frame = QFrame()
+        toolbar_frame.setObjectName("LogsToolbar")
+        toolbar = QHBoxLayout(toolbar_frame)
+        toolbar.setContentsMargins(s.sm, s.xs, s.sm, s.xs)
         toolbar.setSpacing(s.sm)
-        self.refresh_button = button(_("Refresh"), "restart")
+        self.refresh_button = button(_("Refresh"), "restart", variant="ghost")
         self.refresh_button.clicked.connect(self.refresh)
         toolbar.addWidget(self.refresh_button)
-        self.latest_button = button(_("Latest"), tooltip=_("Jump to the newest log"))
+        self.latest_button = button(_("Latest"), tooltip=_("Jump to the newest log"),
+                                    variant="ghost")
         self.latest_button.clicked.connect(self._show_latest)
         toolbar.addWidget(self.latest_button)
-        self.folder_button = button(_("Open folder"), "folder")
+        self.folder_button = button(_("Open folder"), "folder", variant="ghost")
         self.folder_button.clicked.connect(self._open_folder)
         toolbar.addWidget(self.folder_button)
         toolbar.addStretch(1)
         self.count_label = label("", "caption")
         toolbar.addWidget(self.count_label)
-        root.addLayout(toolbar)
+        root.addWidget(toolbar_frame)
 
         split = QHBoxLayout()
         split.setSpacing(s.lg)
@@ -109,6 +123,7 @@ class LogsPage(QWidget):
             "{ background: transparent; }")
         list_content = QWidget()
         self.list_layout = QVBoxLayout(list_content)
+        self.list_layout.setContentsMargins(0, 0, 0, 0)
         self.list_layout.setSpacing(s.sm)
         self.list_layout.addStretch(1)
         self.list_scroll.setWidget(list_content)
@@ -116,9 +131,16 @@ class LogsPage(QWidget):
         split.addLayout(file_column, 1)
 
         viewer_column = QVBoxLayout()
-        viewer_column.setSpacing(s.xs)
+        viewer_column.setSpacing(s.sm)
+        viewer_header = QFrame()
+        viewer_header.setObjectName("ViewerHeader")
+        viewer_header_layout = QHBoxLayout(viewer_header)
+        viewer_header_layout.setContentsMargins(s.md, s.xs, s.md, s.xs)
         self.selection_label = label("", "caption")
-        viewer_column.addWidget(self.selection_label)
+        self.selection_label.setSizePolicy(QSizePolicy.Policy.Ignored,
+                                           QSizePolicy.Policy.Preferred)
+        viewer_header_layout.addWidget(self.selection_label, 1)
+        viewer_column.addWidget(viewer_header)
         self.viewer = ConsoleView(logs.LOG_VIEW_LINES, read_only=True)
         viewer_column.addWidget(self.viewer, 1)
         split.addLayout(viewer_column, 2)

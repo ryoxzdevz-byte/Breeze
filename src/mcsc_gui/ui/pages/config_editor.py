@@ -11,6 +11,7 @@ from PySide6.QtGui import QKeySequence, QShortcut, QStandardItem, QStandardItemM
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
@@ -53,34 +54,41 @@ class ConfigEditorPage(QWidget):
         s = TOKENS.spacing
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(s.xxl, s.xl, s.xxl, s.xl)
-        root.setSpacing(s.lg)
+        root.setContentsMargins(TOKENS.page_padding_x, TOKENS.page_padding_y,
+                                TOKENS.page_padding_x, TOKENS.page_padding_y)
+        root.setSpacing(s.md)
 
         header = QHBoxLayout()
         header.setSpacing(s.md)
         titles = QVBoxLayout()
         titles.setSpacing(2)
+        titles.addWidget(label(_("CONFIG FILE"), "overline"))
         titles.addWidget(label(filename, "headline"))
         self.status_label = label(server.name, "muted")
         titles.addWidget(self.status_label)
         header.addLayout(titles, 1)
+        root.addLayout(header)
 
+        # Search and file actions live on their own row: sharing the title row
+        # squeezed the table on narrower windows.
+        toolbar = QHBoxLayout()
+        toolbar.setSpacing(s.sm)
         self.search = QLineEdit()
-        self.search.setPlaceholderText(_("Search"))
+        self.search.setPlaceholderText(_("Search settings…"))
         self.search.setClearButtonEnabled(True)
         self.search.addAction(icon("search", TOKENS.palette.text_muted),
                               QLineEdit.ActionPosition.LeadingPosition)
-        self.search.setFixedWidth(260)
+        self.search.setMinimumWidth(220)
         self.search.setAccessibleName(_("Search"))
-        header.addWidget(self.search)
+        toolbar.addWidget(self.search, 1)
         self.add_button = button(_("Add entry"), "add")
         self.add_button.clicked.connect(self.add_entry)
-        header.addWidget(self.add_button)
+        toolbar.addWidget(self.add_button)
         self.save_button = button(_("Save"), "save", variant="primary",
                                   tooltip=_("Save") + " (Ctrl+S)")
         self.save_button.clicked.connect(self.save)
-        header.addWidget(self.save_button)
-        root.addLayout(header)
+        toolbar.addWidget(self.save_button)
+        root.addLayout(toolbar)
 
         # Player tracking rewrites these keys at every start: say so
         self.managed_hint = label(
@@ -89,11 +97,6 @@ class ConfigEditorPage(QWidget):
               "settings to change them."), "muted", wrap=True)
         self.managed_hint.setVisible(sm.manages_query_keys(server, filename))
         root.addWidget(self.managed_hint)
-
-        self.help_label = label(
-            _("Select a setting to see what it does. Booleans are switches."),
-            "caption", wrap=True)
-        root.addWidget(self.help_label)
 
         self.proxy = QSortFilterProxyModel(self)
         self.proxy.setRecursiveFilteringEnabled(True)
@@ -115,6 +118,18 @@ class ConfigEditorPage(QWidget):
         self._content.addWidget(loading)
         self.view: QTableView | QTreeView | None = None
         root.addLayout(self._content, 1)
+
+        # The explanation follows the selection below the table: keeping it out
+        # of the top area leaves more rows visible, and it never reflows them.
+        help_frame = QFrame()
+        help_frame.setObjectName("EditorFooter")
+        help_layout = QHBoxLayout(help_frame)
+        help_layout.setContentsMargins(s.md, s.sm, s.md, s.sm)
+        self.help_label = label(
+            _("Select a setting to see what it does. Booleans are switches."),
+            "caption", wrap=True)
+        help_layout.addWidget(self.help_label, 1)
+        root.addWidget(help_frame)
 
         QShortcut(QKeySequence.StandardKey.Save, self, activated=self.save)
         self._update_actions()

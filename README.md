@@ -23,7 +23,7 @@ Crafty is built to cover the common workflow of a hosted Minecraft panel, but ru
 - **Players & whitelist** — view online/offline players, whitelist/OP/ban actions, and player management tools.
 - **Backups & restore** — manual/automatic backups, restore, export/import server archives.
 - **CraftIP tunnel** — give a server a stable CraftIP address, with relay settings and automatic tunnel management while the server is running.
-- **Discord bot integration** — optional per-server Discord bot token stored encrypted on your PC; bot controls/status can be managed from Crafty.
+- **Discord bot integration (DM-only, currently offline)** — optional per-server bot token stored encrypted on your PC. The bot is not added to Discord servers: when it is online, you message it privately and use its commands in that private conversation.
 - **Stats & diagnostics** — resource usage history, TPS/MSPT visibility when the server reports it, logs, and config auto-fix helpers.
 - **Desktop convenience** — tray/background behavior, Windows autostart option, update checks, and installer updates.
 
@@ -34,7 +34,7 @@ Crafty is built to cover the common workflow of a hosted Minecraft panel, but ru
 3. **Run**: start the server from the overview. Crafty monitors process state, console output, players, and stats.
 4. **Extend**: install compatible mods/plugins from Modrinth. Installs are verified and deferred safely when files are locked by a running server.
 5. **Protect**: create backups before risky changes; restore or export when needed.
-6. **Share**: enable CraftIP to expose the running server through a CraftIP address/relay. For public Discord control, configure a Discord bot token in Server Settings.
+6. **Share**: enable CraftIP to expose the running server through a CraftIP address/relay. Discord control is DM-only, and the bot is currently offline (see the tutorial below).
 
 ## Installation (Windows)
 
@@ -71,6 +71,10 @@ python scripts/start.py --debug
 
 ### Configure the Discord bot in Crafty
 
+> **Status: offline.** The Discord bot is not online yet. The steps below describe the intended setup and can be used once it becomes available.
+
+The bot is **DM-only**: you message it privately and use its commands in that private conversation. You do **not** invite it to a Discord server, and it does not respond in server channels.
+
 1. Open your server in Crafty.
 2. Go to **Server Settings** > **Crafty Integration**.
 3. Paste your **Discord Bot Token** in the Discord bot token field.
@@ -86,12 +90,10 @@ python scripts/start.py --debug
 2. Click **New Application**, give it a name, and create it.
 3. Open **Bot** in the left sidebar.
 4. Click **Reset Token** / **Copy Token** and copy the bot token. Treat it like a password.
-5. Enable the intents your bot needs (for basic slash commands, default settings are usually enough; if you add message-content features, enable Message Content Intent deliberately).
-6. Open **OAuth2 > URL Generator**.
-7. Select scopes: `bot` and `applications.commands`.
-8. Select bot permissions needed by your Crafty integration (at minimum permissions to send messages/embed links in the channels you use).
-9. Open the generated URL, invite the bot to your Discord server.
-10. Paste the token into Crafty Server Settings and save.
+5. Open **Installation** and enable **User Install** (installation context for your Discord account). Do not enable **Guild Install**: the bot must not be added to a server.
+6. Use the install link shown there to install the app to your account, with the `applications.commands` scope.
+7. In Discord, open the bot's profile and send it a private message. Use `/info` or `!info` there.
+8. Paste the token into Crafty Server Settings and save.
 
 If commands do not appear immediately, wait briefly for Discord command propagation or restart Crafty. Check Crafty logs for token/decrypt/startup errors.
 
@@ -109,6 +111,10 @@ If commands do not appear immediately, wait briefly for Discord command propagat
 - `src/mcsc_gui/core/craftip/` — CraftIP protocol/tunnel integration.
 - `installer/` — Windows installer build scripts.
 - `tests/` — automated tests.
+
+## Contributors
+
+- **ryox devz** — [@ryoxzdevz-byte](https://github.com/ryoxzdevz-byte)
 
 ## License & attribution
 

@@ -9,7 +9,7 @@ navigation and destroyed when left: :meth:`ServerPage.dispose` disconnects them.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from mcsc import MinecraftServer
 
@@ -54,29 +54,43 @@ class ServerHeader(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(s.md)
 
+        identity = QVBoxLayout()
+        identity.setSpacing(2)
         name_row = QHBoxLayout()
         name_row.setSpacing(s.sm)
-        self.name_label = label("", "display")
+        self.name_label = label("", "headline")
         self.name_label.setTextFormat(Qt.TextFormat.PlainText)
         self.name_label.setToolTip(f"ID: {server.id}")
+        self.name_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         name_row.addWidget(self.name_label)
         self.badge = StatusBadge(server.state)
         name_row.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignVCenter)
         name_row.addStretch(1)
-        row.addLayout(name_row, 1)
+        identity.addLayout(name_row)
+        self.details_label = label("", "caption")
+        self.details_label.setTextFormat(Qt.TextFormat.PlainText)
+        identity.addWidget(self.details_label)
+        row.addLayout(identity, 1)
 
+        # A single, evenly spaced action cluster: icon-only tools first, then
+        # the lifecycle buttons with one shared width so they line up.
         self.folder_button = icon_button("folder", _("Open server folder"))
         self.folder_button.clicked.connect(lambda: open_file_explorer(self.server.path))
         row.addWidget(self.folder_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.auto_fix_button = button(_("Auto fix"), "wrench")
+        self.auto_fix_button.setMinimumWidth(104)
         self.auto_fix_button.setToolTip(_(
             "Reads the latest log and the console, then repairs the server "
             "without changing its settings"))
         self.auto_fix_button.clicked.connect(self.auto_fix)
         row.addWidget(self.auto_fix_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addSpacing(s.xs)
         self.start_button = button(_("Start"), "play_arrow", variant="primary")
+        self.start_button.setMinimumWidth(92)
         self.restart_button = button(_("Restart"), "restart")
+        self.restart_button.setMinimumWidth(92)
         self.stop_button = button(_("Stop"), "stop")
+        self.stop_button.setMinimumWidth(80)
         self.start_button.clicked.connect(self.start)
         self.restart_button.clicked.connect(self.restart)
         self.stop_button.clicked.connect(self.stop)
@@ -89,6 +103,8 @@ class ServerHeader(QWidget):
         server = self.server
         config = server.config
         self.name_label.setText(config.name)
+        self.name_label.setToolTip(_("{name} · ID: {id}", name=config.name, id=server.id))
+        self.details_label.setText(f"{config.ram_gb} GB RAM allocated")
         self.badge.set_state(server.state)
         self.badge.set_activity(sm.activity_label(server))
         self.auto_fix_button.setEnabled(sm.can_auto_fix(server))
@@ -164,8 +180,9 @@ class ServerPage(QWidget):
         s = TOKENS.spacing
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(s.xxl, s.lg, s.xxl, s.lg)
-        root.setSpacing(s.md)
+        root.setContentsMargins(TOKENS.page_padding_x, TOKENS.page_padding_y,
+                                TOKENS.page_padding_x, TOKENS.page_padding_y)
+        root.setSpacing(s.lg)
         self.header = ServerHeader(server)
         root.addWidget(self.header)
         self.body = QVBoxLayout()

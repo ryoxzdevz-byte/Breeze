@@ -206,7 +206,7 @@ def main() -> int:
     events.attach_all(servers)
     window = MainWindow(events, bridge)
     tasks.configure(bridge, window.toasts)
-    window.resize(1240, 560)
+    window.resize(1240, 660)
     window.show()
 
     out = Path(ARGS.out)
@@ -217,7 +217,14 @@ def main() -> int:
     def shot(name: str) -> None:
         path = out / f"{name}{suffix}.png"
         window.grab().save(str(path))
-        print(f"saved {path}")
+        print(f"saved {path}", flush=True)
+
+    def finish() -> None:
+        # Quit from inside the event loop: a plain app.quit() can leave nested
+        # timers (and the fake servers) alive while the script waits forever.
+        events.close()
+        shutil.rmtree(DATA, ignore_errors=True)
+        os._exit(0)
 
     steps = [
         (1500, lambda: shot("dashboard")),
@@ -228,7 +235,7 @@ def main() -> int:
         (100, window.navigator.to_dashboard),
         (800, window.open_create_dialog),
         (1500, lambda: shot("new-server")),
-        (100, app.quit),
+        (100, finish),
     ]
 
     def run(index: int = 0) -> None:

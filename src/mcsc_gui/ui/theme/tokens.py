@@ -5,9 +5,10 @@ Widgets never hard-code colors or sizes: they read them from :data:`TOKENS`, and
 the global stylesheet is generated from them (see :mod:`.qss`). A light theme
 would be another :class:`Palette` instance.
 
-Style "Voxel": square corners, chunky 2 px borders and a darker bottom edge
-(``*_shadow`` colors) that makes buttons and cards look like pressable blocks.
-Headings use a pixel font, body text a plain sans.
+Style "Aurora": calm, rounded surfaces, hairline borders and one indigo accent.
+It is intentionally different from the chunky pixel/blocks style Crafty used to
+share with MCSC: display text is a clean UI sans, cards are soft panels and the
+only strong color is the accent.
 """
 
 from __future__ import annotations
@@ -19,55 +20,57 @@ from dataclasses import dataclass, field
 class Palette:
     """Colors (hex or rgba strings understood by both QSS and QColor)."""
 
-    background: str = "#1c1f26"
-    surface: str = "#16181e"          # sidebar, title bar, inset panels
-    surface_raised: str = "#232733"   # cards, tiles, toasts
-    surface_hover: str = "#2b303c"
-    surface_sunken: str = "#12141a"   # inputs, empty segments, bevel edge
-    border: str = "#343a4a"
-    border_strong: str = "#4a5060"
-    overlay: str = "rgba(8, 9, 12, 170)"
+    background: str = "#0e1116"
+    surface: str = "#141924"          # sidebar, title bar, inset panels
+    surface_raised: str = "#1a2130"   # cards, tiles, toasts
+    surface_hover: str = "#232c3e"
+    surface_sunken: str = "#0a0d13"   # inputs, empty segments, bevel edge
+    border: str = "#2a3448"
+    border_strong: str = "#3d4a63"
+    overlay: str = "rgba(4, 6, 10, 195)"
 
-    text: str = "#f0ede6"
-    text_muted: str = "#a39f95"
-    text_disabled: str = "#5f6370"
-    text_on_accent: str = "#0f1a0a"
+    text: str = "#eef2f8"
+    text_muted: str = "#9aa6bd"
+    text_disabled: str = "#5a6478"
+    text_on_accent: str = "#0b1020"
 
-    accent: str = "#5bbf3a"           # grass
-    accent_hover: str = "#6bcc4a"
-    accent_pressed: str = "#4fa832"
-    accent_shadow: str = "#2f6e1b"    # bottom edge of accent blocks
-    accent_soft: str = "rgba(91, 191, 58, 46)"
+    accent: str = "#6d8bff"           # periwinkle: the one strong color
+    accent_hover: str = "#8aa2ff"
+    accent_pressed: str = "#5878f0"
+    accent_shadow: str = "#2d3f8f"    # pressed edge of accent blocks
+    accent_soft: str = "rgba(109, 139, 255, 38)"
+    accent_text: str = "#aebcff"
 
-    danger: str = "#cf3438"
-    danger_hover: str = "#db4448"
-    danger_shadow: str = "#8f2a2d"
-    danger_text: str = "#ff8a8d"
-    danger_soft: str = "rgba(207, 52, 56, 46)"
-    warning: str = "#ffaa33"
-    warning_text: str = "#ffc46b"
+    danger: str = "#ff5c6c"
+    danger_hover: str = "#ff7583"
+    danger_shadow: str = "#8f2a33"
+    danger_text: str = "#ff9aa3"
+    danger_soft: str = "rgba(255, 92, 108, 35)"
+    warning: str = "#ffb454"
+    warning_text: str = "#ffc97a"
     warning_shadow: str = "#5c4320"
-    warning_soft: str = "rgba(255, 170, 51, 38)"
-    info: str = "#4fb3e8"
-    success: str = "#5bbf3a"
-    dirt: str = "#9c6b3f"             # secondary decorative color
+    warning_soft: str = "rgba(255, 180, 84, 30)"
+    info: str = "#56c8ff"
+    success: str = "#46d39a"
+    dirt: str = "#c08457"             # secondary decorative color
 
-    console_background: str = "#0b0c0f"
+    console_background: str = "#080a0f"
+    console_border: str = "#1f2736"
 
 
 @dataclass(frozen=True)
 class Radii:
-    card: int = 2
-    dialog: int = 2
-    control: int = 2
-    pill: int = 2
+    card: int = 12
+    dialog: int = 16
+    control: int = 8
+    pill: int = 999
 
 
 @dataclass(frozen=True)
 class Borders:
-    width: int = 2       # every outline
-    bevel: int = 4       # bottom edge of buttons
-    card_bevel: int = 6  # bottom edge of cards
+    width: int = 1       # every outline
+    bevel: int = 2       # subtle bottom edge of buttons
+    card_bevel: int = 2  # subtle bottom edge of cards
 
 
 @dataclass(frozen=True)
@@ -83,15 +86,15 @@ class Spacing:
 @dataclass(frozen=True)
 class Typography:
     # Bundled in static/fonts (OFL), with system fallbacks if missing.
-    display_family: str = '"Pixelify Sans", "IBM Plex Sans", "Segoe UI", sans-serif'
-    family: str = '"IBM Plex Sans", "Segoe UI Variable Text", "Segoe UI", sans-serif'
-    mono_family: str = '"IBM Plex Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace'
+    display_family: str = '"Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif'
+    family: str = '"Segoe UI Variable Text", "Inter", "Segoe UI", sans-serif'
+    mono_family: str = '"Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace'
     # Scale (px): caption, body, title, headline, display
     caption: int = 12
     body: int = 14
-    title: int = 18
-    headline: int = 28
-    display: int = 34
+    title: int = 16
+    headline: int = 24
+    display: int = 30
 
 
 @dataclass(frozen=True)
@@ -110,9 +113,13 @@ class Tokens:
     typography: Typography = field(default_factory=Typography)
     motion: Motion = field(default_factory=Motion)
 
-    sidebar_width: int = 232
-    title_bar_height: int = 44
-    control_height: int = 38
+    sidebar_width: int = 244
+    title_bar_height: int = 52
+    control_height: int = 36
+    # Inner padding of a full page. Embedded widgets use zero, so their content
+    # lines up with the page header instead of being inset twice.
+    page_padding_x: int = 28
+    page_padding_y: int = 22
 
 
 TOKENS = Tokens()

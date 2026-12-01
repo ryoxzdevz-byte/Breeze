@@ -1,9 +1,11 @@
 """Optional per-server Discord bot for Crafty.
 
 The bot is started with the app (including tray-only/``--background`` starts)
-for every server that has an encrypted token in its app preferences. It exposes
-an ``info`` command with a live embed and Start/Stop/Restart buttons; everyone
-who can see the message can control the local server while the host is on.
+for every server that has an encrypted token in its app preferences. It is
+DM-only: it is not invited to Discord servers and only answers private
+conversations, where an ``info`` command shows a live embed with
+Start/Stop/Restart buttons. Only the account that DMs the bot can control the
+local server while the host is on.
 
 ``discord.py`` is imported lazily: installs without it simply log a warning and
 keep the rest of the app unchanged.
@@ -193,7 +195,7 @@ def build_controls(server: MinecraftServer, module: Any = None) -> Any | None:
 # ------------------------------------------------------------------ bot client
 
 async def _make_client(server: MinecraftServer) -> Any:
-    """Create a client with a slash command, ``!info`` and the control view."""
+    """Create a DM-only client with a slash command, ``!info`` and the control view."""
     api = discord
     intents = api.Intents.default()
     intents.message_content = True
@@ -203,20 +205,32 @@ async def _make_client(server: MinecraftServer) -> Any:
     async def send_info(target: Any) -> None:
         await target.send(embed=build_embed(server), view=build_controls(server))
 
-    @tree.command(name="info", description=_("Show the server status and controls"))
     async def info_command(interaction: Any) -> None:  # pylint: disable=unused-variable
+        if interaction.guild is not None:
+            await interaction.response.send_message(
+                _("Use this command in a private message with the bot."), ephemeral=True)
+            return
         await interaction.response.send_message(
             embed=build_embed(server), view=build_controls(server))
+
+    # Register the command for user installs in DMs only. The decorators exist
+    # since discord.py 2.5; older versions keep working without them.
+    app_commands = api.app_commands
+    if hasattr(app_commands, "allowed_contexts"):
+        info_command = app_commands.allowed_contexts(
+            guilds=False, dms=True, private_channels=True)(info_command)
+    if hasattr(app_commands, "allowed_installs"):
+        info_command = app_commands.allowed_installs(
+            guilds=False, users=True)(info_command)
+    tree.command(name="info", description=_("Show the server status and controls"))(
+        info_command)
 
     @client.event
     async def on_ready() -> None:  # pylint: disable=unused-variable
         logger.info("Discord bot online for server %s", server.id)
-        # Sync globally and per-guild: global can take up to an hour to appear,
-        # guild sync is immediate for servers the bot is already in.
+        # The bot is user-installed, so only global commands are needed. Global
+        # sync can take a while to appear in Discord.
         try:
-            for guild in client.guilds:
-                tree.copy_global_to(guild=guild)
-                await tree.sync(guild=guild)
             await tree.sync()
             client._crafty_synced = True  # pylint: disable=protected-access
         except Exception:  # pylint: disable=broad-exception-caught
@@ -226,6 +240,9 @@ async def _make_client(server: MinecraftServer) -> Any:
     @client.event
     async def on_message(message: Any) -> None:  # pylint: disable=unused-variable
         if message.author == client.user or message.author.bot:
+            return
+        # DM-only: ignore everything posted in a server channel.
+        if message.guild is not None:
             return
         if message.content.strip().lower() == "!info":
             await send_info(message.channel)
