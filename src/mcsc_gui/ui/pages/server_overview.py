@@ -86,7 +86,7 @@ class ServerOverviewPage(ServerPage):
         self.players_tile = StatTile("players", _("Players"), color=p.text_muted, row=True,
                                      clickable=True)
         self.tps_tile = StatTile("trend", _("TPS"), "TPS", p.success, row=True, clickable=True)
-        self.mspt_tile = StatTile("schedule", _("Tick"), "mspt", p.info, row=True, clickable=True)
+        self.mspt_tile = StatTile("timer-outline", _("Tick"), "mspt", p.info, row=True, clickable=True)
         for tile in (self.players_tile, self.ram_tile, self.cpu_tile, self.read_tile,
                      self.write_tile, self.tps_tile, self.mspt_tile):
             tile.setToolTip(_("Stats history"))
