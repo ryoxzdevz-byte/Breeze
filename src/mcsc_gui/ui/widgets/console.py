@@ -15,11 +15,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QStringListModel
 from PySide6.QtGui import (
     QColor, QFont, QKeyEvent, QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor,
 )
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCompleter, QHBoxLayout, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget
 
 from mcsc_gui.core import ansi
 from mcsc_gui.core.translations import translate as _
@@ -74,7 +74,18 @@ class HistoryLineEdit(QLineEdit):
         self._history: list[str] = []
         self._index = 0
         self._draft = ""
+        self._completer: QCompleter | None = None
+        self._model = QStringListModel(self)
         self.returnPressed.connect(self._submit)
+
+    def set_suggestions(self, commands: list[str]) -> None:
+        if self._completer is None:
+            self._completer = QCompleter(self._model, self)
+            self._completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+            self._completer.setFilterMode(Qt.MatchFlag.MatchContains)
+            self._completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+            self.setCompleter(self._completer)
+        self._model.setStringList(commands)
 
     @property
     def history(self) -> list[str]:
@@ -146,6 +157,8 @@ class ConsoleView(QWidget):
         self.input.setAccessibleName(_("Write command"))
         self.input.setFont(font)
         self.input.submitted.connect(self.command_submitted)
+        self.input.textChanged.connect(self._on_text_changed)
+        self._suggestions: list[str] = []
         row.addWidget(self.input, 1)
         self.send_button = icon_button("play_arrow", _("Send"))
         self.send_button.clicked.connect(self.input.returnPressed)
@@ -228,3 +241,19 @@ class ConsoleView(QWidget):
     def set_input_enabled(self, enabled: bool) -> None:
         self.input.setEnabled(enabled)
         self.send_button.setEnabled(enabled)
+
+    def set_suggestions(self, commands: list[str]) -> None:
+        self._suggestions = list(commands)
+        self.input.set_suggestions(self._suggestions)
+
+    def _on_text_changed(self, text: str) -> None:
+        if not self._suggestions or not text.startswith("/"):
+            return
+        # Filter suggestions to those relevant to current prefix
+        prefix = text.lower()
+        filtered = [c for c in self._suggestions if c.lower().startswith(prefix)]
+        if not filtered:
+            filtered = self._suggestions
+        self.input.set_suggestions(filtered)
+        if self.input._completer is not None and len(text) >= 1:
+            self.input._completer.complete()

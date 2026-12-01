@@ -57,6 +57,9 @@ class AppSettingsDialog(OverlayDialog):
 
     def __init__(self, parent: QWidget, user_settings: UserSettings | None = None) -> None:
         super().__init__(parent, _("App Settings"), width=480)
+        # Tighter spacing keeps most of this long dialog visible in the shorter window
+        self.panel.layout().setSpacing(TOKENS.spacing.md)
+        self.body.setSpacing(TOKENS.spacing.sm)
         self._settings = user_settings or UserSettings()
         current = self._settings.user_settings
 
@@ -65,7 +68,7 @@ class AppSettingsDialog(OverlayDialog):
         logo = QLabel()
         pixmap = QPixmap(str(get_static_path("logo-512.png")))
         if not pixmap.isNull():
-            logo.setPixmap(pixmap.scaledToHeight(52, Qt.TransformationMode.SmoothTransformation))
+            logo.setPixmap(pixmap.scaledToHeight(44, Qt.TransformationMode.SmoothTransformation))
         about.addWidget(logo)
         texts = QVBoxLayout()
         texts.setSpacing(2)

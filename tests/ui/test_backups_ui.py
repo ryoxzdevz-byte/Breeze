@@ -130,6 +130,18 @@ def test_app_settings_include_backup_settings(qtbot, host):
     assert dialog.backup_retention.text() == "Unlimited"
 
 
+def test_app_settings_fits_a_short_window(qtbot, host):
+    host.resize(1100, 660)
+    dialog = AppSettingsDialog(host, user_settings=mock.Mock(user_settings={}))
+    qtbot.addWidget(dialog)
+    dialog.open()
+    qtbot.waitUntil(lambda: dialog.isVisible(), timeout=2000)
+    assert dialog.panel.height() <= host.height()
+    assert 0 <= dialog.panel.y()
+    assert dialog.panel.y() + dialog.panel.height() <= host.height()
+    assert dialog.save_button.isVisibleTo(dialog)
+
+
 def test_delete_backups_checkbox_needs_delete_files(host, make_server):
     dialog = DeleteServerDialog(host, make_server())
     assert not dialog.delete_backups.isEnabled()

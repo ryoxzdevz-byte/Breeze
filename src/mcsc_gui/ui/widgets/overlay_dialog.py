@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -90,9 +91,18 @@ class OverlayDialog(QWidget):
         header.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignTop)
         panel_layout.addLayout(header)
 
-        self.body = QVBoxLayout()
+        # Subclasses keep filling ``self.body`` as before, but it lives inside a
+        # scroll area so a short window never cuts off dialogs like App Settings.
+        body_host = QWidget(self.panel)
+        self.body = QVBoxLayout(body_host)
         self.body.setSpacing(s.md)
-        panel_layout.addLayout(self.body)
+        self.scroll = QScrollArea(self.panel)
+        self.scroll.setObjectName("DialogScroll")
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setWidget(body_host)
+        panel_layout.addWidget(self.scroll, 1)
 
         self.buttons = QHBoxLayout()
         self.buttons.setSpacing(s.sm)
@@ -101,6 +111,11 @@ class OverlayDialog(QWidget):
         panel_layout.addLayout(self.buttons)
 
         host.installEventFilter(self)
+
+    def _fit_panel(self) -> None:
+        """Keep the whole dialog inside its host; the body scrolls if needed."""
+        margin = TOKENS.spacing.xl * 2
+        self.panel.setMaximumHeight(max(240, self._host.height() - margin))
 
     # ----------------------------------------------------------------- state
 
@@ -126,6 +141,7 @@ class OverlayDialog(QWidget):
 
     def open(self) -> None:
         self.setGeometry(self._host.rect())
+        self._fit_panel()
         effect = QGraphicsOpacityEffect(self)
         effect.setOpacity(0.0)
         self.setGraphicsEffect(effect)
@@ -187,6 +203,7 @@ class OverlayDialog(QWidget):
         host = getattr(self, "_host", None)  # unset while being built or torn down
         if host is not None and watched is host and event.type() == QEvent.Type.Resize:
             self.setGeometry(host.rect())
+            self._fit_panel()
         return False
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt API

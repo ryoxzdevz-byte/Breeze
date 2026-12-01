@@ -199,7 +199,7 @@ async def _make_client(server: MinecraftServer) -> Any:
     intents = api.Intents.default()
     intents.message_content = True
     client = api.Client(intents=intents)
-    tree = client.tree
+    tree = api.app_commands.CommandTree(client)
 
     async def send_info(target: Any) -> None:
         await target.send(embed=build_embed(server), view=build_controls(server))
@@ -212,13 +212,17 @@ async def _make_client(server: MinecraftServer) -> Any:
     @client.event
     async def on_ready() -> None:  # pylint: disable=unused-variable
         logger.info("Discord bot online for server %s", server.id)
-        if not getattr(client, "_crafty_synced", False):
-            try:
-                await tree.sync()
-                client._crafty_synced = True  # pylint: disable=protected-access
-            except Exception:  # pylint: disable=broad-exception-caught
-                logger.warning("Can't sync Discord commands for %s", server.id,
-                               exc_info=True)
+        # Sync globally and per-guild: global can take up to an hour to appear,
+        # guild sync is immediate for servers the bot is already in.
+        try:
+            for guild in client.guilds:
+                tree.copy_global_to(guild=guild)
+                await tree.sync(guild=guild)
+            await tree.sync()
+            client._crafty_synced = True  # pylint: disable=protected-access
+        except Exception:  # pylint: disable=broad-exception-caught
+            logger.warning("Can't sync Discord commands for %s", server.id,
+                           exc_info=True)
 
     @client.event
     async def on_message(message: Any) -> None:  # pylint: disable=unused-variable

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 from mcsc import Backup, MinecraftServer, ServerState
 
 from mcsc_gui.config import settings as mcssettings
-from mcsc_gui.core import craftip
+from mcsc_gui.core import command_suggestions, craftip
 from mcsc_gui.core import players
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core.translations import translate as _
@@ -84,12 +84,13 @@ class ServerOverviewPage(ServerPage):
                                    clickable=True)
         self.players_tile = StatTile("players", _("Players"), color=p.text_muted, row=True,
                                      clickable=True)
+        self.tps_tile = StatTile("trend", _("TPS"), "", p.success, row=True, clickable=True)
         for tile in (self.players_tile, self.ram_tile, self.cpu_tile, self.read_tile,
-                     self.write_tile):
+                     self.write_tile, self.tps_tile):
             tile.setToolTip(_("Stats history"))
             tile.clicked.connect(self.show_history)
         for column, tile in enumerate((self.players_tile, self.ram_tile, self.cpu_tile,
-                                       self.read_tile, self.write_tile)):
+                                       self.read_tile, self.write_tile, self.tps_tile)):
             stats.addWidget(tile, 0, column)
             stats.setColumnStretch(column, 1)
         self.body.addLayout(stats)
@@ -102,6 +103,7 @@ class ServerOverviewPage(ServerPage):
         logs.setSpacing(s.sm)
         self.logs = ConsoleView(mcssettings.MAX_LOG_LINES)
         self.logs.command_submitted.connect(self._send_command)
+        self.logs.set_suggestions(command_suggestions.suggestions(server))
         logs.addWidget(self.logs, 1)
         content.addLayout(logs, 1)
 
@@ -256,6 +258,7 @@ class ServerOverviewPage(ServerPage):
             self.players_title.setText(_("PLAYERS"))
         self.players_tile.set_text(status.label() if running else None,
                                    self._history.series(self.server.id, "players"))
+        self.logs.set_suggestions(command_suggestions.suggestions(self.server))
 
     def show_history(self) -> StatsHistoryDialog:
         dialog = StatsHistoryDialog(self, self.server)
@@ -317,6 +320,9 @@ class ServerOverviewPage(ServerPage):
 
     def on_output(self, lines: list) -> None:
         self.logs.append_lines(lines)
+        tps = self._history.observe_output(self.server.id, list(lines))
+        if tps is not None:
+            self.tps_tile.set_text(f"{tps:.1f}", self._history.series(self.server.id, "tps"))
 
     def on_backups_changed(self) -> None:
         self.reload_backups()
@@ -344,3 +350,5 @@ class ServerOverviewPage(ServerPage):
                                   h.series(sid, "disk_write_mb"))
         self.players_tile.set_text(status.label() if running else None,
                                    h.series(sid, "players"))
+        tps = h.latest_tps(sid)
+        self.tps_tile.set_text(f"{tps:.1f}" if tps is not None else None, h.series(sid, "tps"))

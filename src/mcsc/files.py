@@ -25,6 +25,16 @@ def read_properties(path: Path) -> dict[str, str]:
     return result
 
 
+def _encode_property_value(value: Any) -> str:
+    if isinstance(value, bool):
+        value = str(value).lower()
+    text = str(value)
+    # Minecraft server.properties is a Java Properties file. Writing UTF-8 is
+    # accepted by modern servers, but section-sign color codes are safest as
+    # \u00A7 escapes so the MOTD colors work regardless of file encoding quirks.
+    return text.replace("§", "\\u00A7")
+
+
 def write_properties(path: Path, values: dict[str, Any]) -> None:
     """Write ``values`` as ``key=value`` lines, keeping the file's leading comments."""
     path = Path(path)
@@ -39,9 +49,7 @@ def write_properties(path: Path, values: dict[str, Any]) -> None:
         for line in header:
             file.write(line + "\n")
         for key, value in values.items():
-            if isinstance(value, bool):
-                value = str(value).lower()
-            file.write(f"{key}={value}\n")
+            file.write(f"{key}={_encode_property_value(value)}\n")
 
 
 def read_yaml(path: Path) -> Any:

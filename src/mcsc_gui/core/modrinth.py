@@ -38,6 +38,7 @@ USER_AGENT = "ryoxzdevz-byte/crafty/3.5.5 (CraftIP fusion)"
 PENDING_SUFFIX = ".crafty-remove"
 INSTALL_PENDING_SUFFIX = ".crafty-install"
 STAGE_SUFFIX = ".crafty-stage"
+META_SUFFIX = ".crafty-addon.json"
 _LOCK = threading.RLock()
 
 MODDED_TYPES = frozenset({
@@ -88,6 +89,8 @@ class AddonVersion:
     download_url: str
     sha512: str | None = None
     kind: str = ""
+    project_id: str = ""
+    project_title: str = ""
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,7 @@ class AddonResult:
     kind: str = ""
     compatible_versions: tuple[AddonVersion, ...] = ()
     image_url: str | None = None  # featured gallery image, preferred over icon_url
+    slug: str = ""
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,10 @@ class InstalledAddon:
     file_name: str
     size: int
     path: Path
+    project_id: str = ""
+    project_title: str = ""
+    version_id: str = ""
+    version_number: str = ""
 
 
 @dataclass(frozen=True)
@@ -266,6 +274,7 @@ def search(query: str, server_type: int | ServerType | str, version: str, *,
             icon_url=hit.get("icon_url") or None,
             kind=kind,
             image_url=_gallery_image(hit),
+            slug=str(hit.get("slug") or ""),
         ))
 
     # Search facets are project-wide: check the actual version files before
@@ -335,6 +344,7 @@ def versions(project_id: str, server_type: int | ServerType | str, version: str,
             download_url=str(file["url"]),
             sha512=str(hashes.get("sha512")) if isinstance(hashes, dict) and hashes.get("sha512") else None,
             kind=kind,
+            project_id=str(project_id),
         ))
     return result
 
@@ -384,7 +394,7 @@ def _replace_or_defer(stage: Path, target: Path) -> bool:
 
 
 def install_addon(server: MinecraftServer, addon: AddonVersion, *,
-                  timeout: float = 30) -> InstallOutcome:
+                  timeout: float = 30, replace: Path | InstalledAddon | None = None) -> InstallOutcome:
     """Download, verify and install one addon, deferring locked files safely.
 
     A running Minecraft server keeps open handles on the jars it loaded. On
@@ -399,6 +409,7 @@ def install_addon(server: MinecraftServer, addon: AddonVersion, *,
     target = folder / name
     stage = target.with_name(target.name + STAGE_SUFFIX)
     marker = target.with_name(target.name + INSTALL_PENDING_SUFFIX)
+    old_target = _target_path(replace) if replace is not None else None
     with _LOCK:
         try:
             download_file(addon.download_url, stage, timeout=timeout)
@@ -410,22 +421,36 @@ def install_addon(server: MinecraftServer, addon: AddonVersion, *,
             deferred = bool(getattr(server, "is_active", False))
             if not deferred:
                 deferred = _replace_or_defer(stage, target)
+            meta = {
+                "project_id": addon.project_id or (addon.id.split(":")[0] if ":" in addon.id else ""),
+                "project_title": addon.project_title,
+                "version_id": addon.id,
+                "version_number": addon.version_number,
+                "file_name": name,
+                "kind": addon.kind,
+            }
             if deferred:
                 marker.write_text(json.dumps({
                     "file_name": name,
                     "sha512": addon.sha512 or "",
+                    **meta,
                 }), encoding="utf-8")
             else:
                 marker.unlink(missing_ok=True)
+                write_meta(target, meta)
+            if old_target is not None and old_target.resolve() != target.resolve():
+                # Replace old jar on next start/stop to avoid duplicates and locked jars.
+                queue_uninstall(server, old_target)
         except Exception:
             stage.unlink(missing_ok=True)
             raise
         return InstallOutcome(target, deferred)
 
 
-def install(server: MinecraftServer, addon: AddonVersion, *, timeout: float = 30) -> Path:
+def install(server: MinecraftServer, addon: AddonVersion, *, timeout: float = 30,
+            replace: Path | InstalledAddon | None = None) -> Path:
     """Download one addon into the server's plugins/mods folder, verifying its hash."""
-    return install_addon(server, addon, timeout=timeout).path
+    return install_addon(server, addon, timeout=timeout, replace=replace).path
 
 
 def is_install_pending(path: Path | str) -> bool:
@@ -440,6 +465,32 @@ def _target_path(addon: Path | InstalledAddon) -> Path:
 
 def _marker_for(path: Path) -> Path:
     return path.with_name(path.name + PENDING_SUFFIX)
+
+
+def _meta_path(path: Path | str) -> Path:
+    return Path(str(path) + META_SUFFIX)
+
+
+def read_meta(addon: Path | InstalledAddon) -> dict[str, str]:
+    """Return the Crafty sidecar metadata for an installed addon, if any."""
+    path = _target_path(addon)
+    meta = _meta_path(path)
+    if not meta.is_file():
+        return {}
+    try:
+        data = json.loads(meta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): str(v) for k, v in data.items() if isinstance(v, (str, int, float, bool))}
+
+
+def write_meta(addon: Path | InstalledAddon, data: dict[str, str]) -> Path:
+    path = _target_path(addon)
+    meta = _meta_path(path)
+    meta.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return meta
 
 
 def queue_uninstall(server: MinecraftServer, addon: Path | InstalledAddon) -> Path:
@@ -479,6 +530,7 @@ def flush_uninstalls(server: MinecraftServer) -> list[Path]:
             try:
                 if target.suffix.lower() in {".jar", ".zip"}:
                     target.unlink(missing_ok=True)
+                    _meta_path(target).unlink(missing_ok=True)
                 marker.unlink(missing_ok=True)
             except OSError:
                 continue
@@ -537,6 +589,9 @@ def flush_installs(server: MinecraftServer) -> list[Path]:
                     os.replace(stage, target)
                     target.with_name(target.name + PENDING_SUFFIX).unlink(missing_ok=True)
                     marker.unlink(missing_ok=True)
+                    meta = {k: str(v) for k, v in metadata.items() if isinstance(v, (str, int, float, bool))}
+                    if meta:
+                        write_meta(target, meta)
                 except OSError:
                     continue
                 applied.append(target)
@@ -551,5 +606,12 @@ def installed(server: MinecraftServer, kind: str | None = None) -> list[Installe
     result = []
     for path in folder.iterdir():
         if path.is_file() and path.suffix.lower() in {".jar", ".zip"} and not is_pending(path):
-            result.append(InstalledAddon(path.name, path.stat().st_size, path))
+            meta = read_meta(path)
+            result.append(InstalledAddon(
+                path.name, path.stat().st_size, path,
+                project_id=str(meta.get("project_id") or ""),
+                project_title=str(meta.get("project_title") or ""),
+                version_id=str(meta.get("version_id") or ""),
+                version_number=str(meta.get("version_number") or ""),
+            ))
     return sorted(result, key=lambda addon: addon.file_name.lower())

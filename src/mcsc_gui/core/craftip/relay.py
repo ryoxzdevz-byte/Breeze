@@ -149,9 +149,17 @@ class RelayServer:
             await write_packet(writer, ProxyError("Could not authenticate"))
             raise RelayError("Authentication failed")
 
-        if hello.hostname in self.proxies:
-            await write_packet(writer, ProxyError("Already connected?"))
-            raise RelayError("Hostname already connected")
+        old = self.proxies.get(hello.hostname)
+        if old is not None:
+            # A stale tunnel (dead PC/network) can leave an orphaned entry; replace it.
+            logger.info("Replacing existing CraftIP tunnel for %s", hello.hostname)
+            if self.proxies.get(hello.hostname) is old:
+                del self.proxies[hello.hostname]
+            try:
+                old.writer.close()
+                await old.writer.wait_closed()
+            except Exception:  # pylint: disable=broad-exception-caught
+                pass
 
         proxy = _Proxy(hello.hostname, writer)
         self.proxies[hello.hostname] = proxy

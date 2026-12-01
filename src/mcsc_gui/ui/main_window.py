@@ -116,7 +116,7 @@ SERVER_PAGES: dict[str, type[ServerPage]] = {
     SERVER_LOGS: ServerLogsPage,
     SERVER_SETTINGS: ServerSettingsPage,
 }
-WINDOW_SIZE = (1240, 760)
+WINDOW_SIZE = (1240, 560)
 TELEMETRY_CLOSE_TIMEOUT = 6  # seconds
 BACKUP_CLOSE_TIMEOUT = 600  # extra seconds to quit when servers are backed up on stop
 STARTUP_PROMPTS_DELAY_MS = 800

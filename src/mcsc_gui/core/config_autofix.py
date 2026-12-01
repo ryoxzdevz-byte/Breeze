@@ -48,6 +48,21 @@ _NULL_LIST = re.compile(
 _REINSTALL = re.compile(
     r"(?:ZipException|InvalidJar|UnsupportedClassVersionError|"
     r"Could not load server jar|Error loading server)", re.IGNORECASE)
+# Forge missing dependency: "Mod ID: 'jei', ... Requested by: '...', Expected range: '[...]', Actual version: '[MISSING]'"
+_FORGE_MISSING_DEP = re.compile(
+    r"Mod ID:\s*'(?P<dep>[a-zA-Z0-9_\-]+)'.*?"
+    r"(?:Requested by:\s*'(?P<requester>[a-zA-Z0-9_\-]+)'.*?)?"
+    r"Expected range:\s*'(?P<range>\[[^\]]+\)|\([^\)]+\)|[^\']+)'.*?"
+    r"Actual version:\s*'\[MISSING\]'",
+    re.IGNORECASE | re.DOTALL)
+# "requires mezz_config [0.6.10,1.0.0) which is missing!"
+_FORGE_REQUIRES_MISSING = re.compile(
+    r"requires\s+(?P<dep>[a-zA-Z0-9_\-]+)\s+(?P<range>\[[^\]]+\]|\([^\)]+\)|[0-9][^,\s]*)?\s*(?:which is )?(?:missing|not found|not installed)",
+    re.IGNORECASE)
+# Fabric: "requires {modid @ [>=x]}" / "depends on modid"
+_FABRIC_MISSING_DEP = re.compile(
+    r"(?:requires|depends on)\s+\{?(?P<dep>[a-zA-Z0-9_\-]+)\s*@\s*(?P<range>\[[^\]]+\]|[^\}]+)\}?",
+    re.IGNORECASE)
 
 
 def autofix_enabled() -> bool:

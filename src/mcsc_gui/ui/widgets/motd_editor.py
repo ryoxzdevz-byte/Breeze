@@ -41,17 +41,60 @@ _FORMAT_CODES = {"l": "font-weight:700;", "o": "font-style:italic;",
                  "n": "text-decoration:underline;", "m": "text-decoration:line-through;"}
 
 
+_COLOR_CODES = set("0123456789abcdefklmnor")
+
+
+def _to_editor_codes(value: str) -> str:
+    """Minecraft ``§``/``\\u00A7`` codes to editor ``&`` codes for editing."""
+    text = str(value or "").replace("\\u00A7", "§").replace("\\u00a7", "§")
+    out: list[str] = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "§" and index + 1 < len(text) and text[index + 1].lower() in _COLOR_CODES:
+            out.append("&")
+            out.append(text[index + 1].lower())
+            index += 2
+            continue
+        out.append(char)
+        index += 1
+    return out
+
+
+def to_server_motd(value: str) -> str:
+    """Editor ``&`` codes to Minecraft ``§`` codes for server.properties."""
+    text = str(value or "")
+    out: list[str] = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "&" and index + 1 < len(text):
+            code = text[index + 1].lower()
+            if code == "&":
+                out.append("&")
+                index += 2
+                continue
+            if code in _COLOR_CODES:
+                out.append("§")
+                out.append(code)
+                index += 2
+                continue
+        out.append(char)
+        index += 1
+    return out
+
+
 def parse_motd(value: str) -> tuple[str, str]:
     """Split the stored MOTD into its title and description lines."""
-    text = str(value or "").replace("\\n", "\n")
+    text = _to_editor_codes(value).replace("\\n", "\n")
     title, sep, description = text.partition("\n")
     return title, description if sep else ""
 
 
 def join_motd(title: str, description: str) -> str:
     """Encode two lines in the form Minecraft stores in server.properties."""
-    title = str(title or "").replace("\n", " ")
-    description = str(description or "").replace("\n", " ")
+    title = to_server_motd(str(title or "").replace("\n", " "))
+    description = to_server_motd(str(description or "").replace("\n", " "))
     return f"{title}\\n{description}" if description else title
 
 

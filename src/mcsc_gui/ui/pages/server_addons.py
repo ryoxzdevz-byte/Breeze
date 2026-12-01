@@ -59,19 +59,45 @@ def _normal_name(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(text).casefold())
 
 
+def _name_tokens(text: str) -> set[str]:
+    return {t for t in re.split(r"[^a-z0-9]+", str(text).casefold()) if len(t) >= 3}
+
+
 def _installed_matches(server: MinecraftServer, kind: str,
                        results: list[modrinth.AddonResult]
                        ) -> dict[str, list[modrinth.InstalledAddon]]:
     """Results already present on disk, with the exact files that matched them."""
-    files = [(_normal_name(addon.file_name), addon)
-             for addon in modrinth.installed(server, kind)]
+    installed = modrinth.installed(server, kind)
+    files = []
+    for addon in installed:
+        meta = modrinth.read_meta(addon)
+        files.append((_normal_name(addon.file_name), addon, meta))
     matches: dict[str, list[modrinth.InstalledAddon]] = {}
     for result in results:
-        names = {_normal_name(result.id), _normal_name(result.title)}
-        found = [addon for normalized, addon in files
-                 if any(name and name in normalized for name in names)]
+        names = {_normal_name(result.id), _normal_name(result.title), _normal_name(getattr(result, "slug", ""))}
+        names.discard("")
+        tokens = _name_tokens(result.title) | _name_tokens(getattr(result, "slug", ""))
+        found: list[modrinth.InstalledAddon] = []
+        for normalized, addon, meta in files:
+            meta_pid = str(meta.get("project_id") or meta.get("project") or "")
+            if meta_pid and meta_pid == result.id:
+                found.append(addon)
+                continue
+            if any(name and (name in normalized or normalized in name) for name in names):
+                found.append(addon)
+                continue
+            file_tokens = _name_tokens(addon.file_name)
+            if tokens and tokens.issubset(file_tokens):
+                found.append(addon)
         if found:
-            matches[result.id] = found
+            # dedupe preserving order
+            seen = set()
+            uniq = []
+            for addon in found:
+                if addon.path not in seen:
+                    seen.add(addon.path)
+                    uniq.append(addon)
+            matches[result.id] = uniq
     return matches
 
 
@@ -207,12 +233,15 @@ class InstalledRow(Card):
     """A plugin/mod file already in one of the server folders."""
 
     uninstall_requested = Signal(object)
+    update_requested = Signal(object, object)  # addon, AddonVersion
 
     def __init__(self, addon: modrinth.InstalledAddon, kind: str = "",
                  parent: QWidget | None = None) -> None:
         super().__init__(parent, padding=TOKENS.spacing.sm)
         self.setObjectName("InstalledRow")
         self.addon = addon
+        self.kind = kind
+        self._update_version: modrinth.AddonVersion | None = None
         row = QHBoxLayout()
         row.setSpacing(TOKENS.spacing.md)
         fallback = "mod" if kind == "mod" else "plugin"
@@ -223,18 +252,40 @@ class InstalledRow(Card):
         texts.setSpacing(2)
         title_row = QHBoxLayout()
         title_row.setSpacing(TOKENS.spacing.sm)
-        title_row.addWidget(label(addon.file_name, "title"))
+        self.name_label = label(addon.file_name, "title")
+        title_row.addWidget(self.name_label)
         if kind:
             title_row.addWidget(label(_("MOD") if kind == "mod" else _("PLUGIN"), "overline"))
+        self.update_badge = label(_("Update available"), "overline")
+        self.update_badge.setObjectName("InstalledBadge")
+        self.update_badge.setVisible(False)
+        title_row.addWidget(self.update_badge)
         title_row.addStretch(1)
         texts.addLayout(title_row)
-        texts.addWidget(label(_format_size(addon.size), "caption"))
+        self.meta_label = label(_format_size(addon.size), "caption")
+        texts.addWidget(self.meta_label)
         row.addLayout(texts, 1)
+        self.update_button = button(_("Update"), "download", variant="primary")
+        self.update_button.setVisible(False)
+        self.update_button.clicked.connect(self._emit_update)
+        row.addWidget(self.update_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.uninstall_button = button(_("Uninstall"), "delete", variant="danger")
         self.uninstall_button.clicked.connect(
             lambda: self.uninstall_requested.emit(addon))
         row.addWidget(self.uninstall_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.layout_.addLayout(row)
+
+    def set_update(self, version: modrinth.AddonVersion | None) -> None:
+        self._update_version = version
+        has = version is not None
+        self.update_button.setVisible(has)
+        self.update_badge.setVisible(has)
+        if has and version is not None:
+            self.update_button.setToolTip(_("Update to {version}", version=version.version_number))
+
+    def _emit_update(self) -> None:
+        if self._update_version is not None:
+            self.update_requested.emit(self.addon, self._update_version)
 
 
 class ServerBrowseAddonsPage(ServerPage):
@@ -642,9 +693,45 @@ class ServerInstalledPage(ServerPage):
         for kind, addon in visible:
             row = InstalledRow(addon, kind)
             row.uninstall_requested.connect(self._uninstall)
+            row.update_requested.connect(self._update)
             self.rows_layout.addWidget(row)
+            self._check_update(row, addon, kind)
         self.rows_layout.addStretch(1)
         self.scroll.verticalScrollBar().setValue(0)
+
+    def _check_update(self, row: InstalledRow, addon: modrinth.InstalledAddon, kind: str) -> None:
+        meta = modrinth.read_meta(addon)
+        project_id = str(meta.get("project_id") or "")
+        if not project_id:
+            return
+        current_version = str(meta.get("version_id") or "")
+
+        def on_versions(versions: list[modrinth.AddonVersion]) -> None:
+            if not versions:
+                return
+            latest = versions[0]
+            if current_version and latest.id == current_version:
+                return
+            if not current_version and latest.file_name == addon.file_name:
+                return
+            try:
+                row.set_update(latest)
+            except RuntimeError:
+                return
+
+        run_blocking(modrinth.versions, project_id, self.server.config.server_type,
+                     self.server.version, kind=kind, on_success=on_versions,
+                     show_errors=False)
+
+    def _update(self, addon: modrinth.InstalledAddon, version: modrinth.AddonVersion) -> None:
+        run_blocking(modrinth.install, self.server, version, replace=addon.path,
+                     progress=_("Updating {name}", name=addon.file_name),
+                     on_success=lambda _p: self._after_update(addon))
+
+    def _after_update(self, addon: modrinth.InstalledAddon) -> None:
+        self.queue_name.setText(_("Updated: {name}", name=addon.file_name))
+        self.queue_hint.setText(_("The new version will be applied on restart if the server is running."))
+        self.refresh()
 
     def _uninstall(self, addon: modrinth.InstalledAddon) -> None:
         modrinth.queue_uninstall(self.server, addon)

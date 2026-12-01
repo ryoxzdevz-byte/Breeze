@@ -206,7 +206,7 @@ def main() -> int:
     events.attach_all(servers)
     window = MainWindow(events, bridge)
     tasks.configure(bridge, window.toasts)
-    window.resize(1240, 760)
+    window.resize(1240, 560)
     window.show()
 
     out = Path(ARGS.out)
