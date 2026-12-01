@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crafty"
-version = "3.5.5"
+version = "3.6.0"
 description = "Crafty - fusion of Minecraft Server Creator and CraftIP"
 authors = [{ name = "ryoxzdevz-byte" }]
 readme = "README.md"
