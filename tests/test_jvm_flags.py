@@ -43,11 +43,13 @@ def test_forge_keeps_the_argument_files_and_low_memory_flags(tmp_path):
     installed = config.path / "server"
     (installed / "user_jvm_args.txt").parent.mkdir(parents=True, exist_ok=True)
     (installed / "user_jvm_args.txt").write_text("-Dforge=1\n", encoding="utf-8")
-    args_file = (installed / "libraries" / "net" / "minecraftforge" / "forge"
-                 / "1.21.4" / "win_args.txt")
-    args_file.parent.mkdir(parents=True, exist_ok=True)
-    args_file.write_text("--mainClass net.minecraft.server.MinecraftServer\n",
-                         encoding="utf-8")
+    args_dir = (installed / "libraries" / "net" / "minecraftforge" / "forge"
+                / "1.21.4")
+    args_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("win_args.txt", "unix_args.txt"):
+        (args_dir / name).write_text(
+            "--mainClass net.minecraft.server.MinecraftServer\n",
+            encoding="utf-8")
     command = ForgeServer(config).build_command()
     assert command[:3] == ["java", "@user_jvm_args.txt", "-Xmx6G"]
     assert command[3] == "-Xms1G"

@@ -378,12 +378,19 @@ def _replace_or_defer(stage: Path, target: Path) -> bool:
             if not _locked_file(error):
                 raise
             # Read-only attributes are another common Windows cause. Try once
-            # after clearing that bit, then defer if the file is still locked.
+            # after adding the write bit, then defer if the file is still locked.
+            original_mode = None
             try:
                 if target.exists():
-                    os.chmod(target, stat.S_IWRITE)
+                    original_mode = target.stat().st_mode
+                    os.chmod(target, original_mode | stat.S_IWRITE)
                 os.replace(stage, target)
             except OSError as retry_error:
+                if original_mode is not None:
+                    try:
+                        os.chmod(target, original_mode)
+                    except OSError:
+                        pass
                 if not _locked_file(retry_error):
                     raise
                 return True
