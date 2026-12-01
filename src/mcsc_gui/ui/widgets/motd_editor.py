@@ -58,7 +58,7 @@ def _to_editor_codes(value: str) -> str:
             continue
         out.append(char)
         index += 1
-    return out
+    return "".join(out)
 
 
 def to_server_motd(value: str) -> str:
@@ -81,7 +81,7 @@ def to_server_motd(value: str) -> str:
                 continue
         out.append(char)
         index += 1
-    return out
+    return "".join(out)
 
 
 def parse_motd(value: str) -> tuple[str, str]:

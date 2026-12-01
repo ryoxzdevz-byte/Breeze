@@ -64,7 +64,7 @@ def test_guided_editor_saves_every_file_and_emits_config_changed(
         text = properties.read_text(encoding="utf-8")
         assert "enable-rcon=true" in text
         assert "whitelist=false" in text  # untouched keys survive
-        assert "motd=&aCrafty &creloaded\\nJoin now" in text
+        assert "motd=\\u00A7aCrafty \\u00A7creloaded\\nJoin now" in text
         assert "redstone-implementation: VANILLA" in world_file.read_text(encoding="utf-8")
         assert changes == [server.id]
         assert page.can_leave() is True
