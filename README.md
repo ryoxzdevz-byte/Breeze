@@ -1,61 +1,142 @@
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey)](./LICENSE)
-
 # Crafty
 
-**Crafty è la fusione di [Minecraft Server Creator](https://github.com/ddavidel/minecraft-server-creator) (MCSC) e [CraftIP](https://craftip.net/):** l'interfaccia Qt di MCSC, tutti i suoi strumenti per i server Minecraft e il tunnel CraftIP integrato nella stessa applicazione.
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey)](./LICENSE)
 
-> **Nota**: l'app è in sviluppo; possono esserci ancora alcune imperfezioni.
+Crafty is a desktop app for creating and managing Minecraft servers on your PC. It combines the **Minecraft Server Creator (MCSC)** Qt experience with **CraftIP** tunneling, so you can run servers, manage configs/addons/players/backups, and share a server through a stable CraftIP address from one app.
 
-## Funzionalità
+> Crafty is actively developed. If you find a bug, please open an issue with logs and reproduction steps.
 
-- **Più server**: crea, avvia, riavvia, ferma e monitora più server Minecraft da un'unica interfaccia, con un pulsante Restart sia nella home sia nella panoramica del server.
-- **Console in tempo reale**: leggi l'output e invia comandi dal terminale dedicato o direttamente dalla panoramica del server.
-- **Editor delle configurazioni**: una pagina guidata raccoglie tutte le impostazioni modificabili del server in un unico luogo, raggruppate per scopo (Generale, Mondo, Rendering, Redstone, Mob, Prestazioni, Rete, RCON, Sicurezza/anti-cheat, Messaggi e Altro), senza alberi annidati; le configurazioni di plugin e mod restano fuori. La pagina avanzata **Configurazione** con `server.properties` e i file specifici del fork (`purpur.yml`, configurazioni Folia/Forge/NeoForge/Magma/Fabric/Quilt, ...) resta disponibile, con descrizioni affiancate, un solo interruttore per i booleani e un menu a tendina per le enumerazioni note. La guida spiega cos'è RCON e offre l'opzione redstone vanilla per Paper e Purpur.
-- **Giocatori e whitelist**: la nuova scheda **Giocatori** permette di aggiungere utenti alla whitelist, dare i permessi OP, vedere chi si è collegato e chi è online con stato online/offline aggiornato in tempo reale e le facce delle skin di Crafatar; puoi bannare un giocatore o un IP. Una scheda **Whitelist** separata compare solo quando la whitelist è attiva e i nomi nuovi ricevono la faccia della skin dopo essersi collegati.
-- **Editor MOTD**: scrivi titolo e descrizione con i codici colore di Minecraft, imposta l'icona del server da `server-icon.png` e vedi subito l'anteprima come nella lista server.
-- **Fork supportati**: Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist e Magma.
-- **CraftIP integrato**: assegna a ogni server un indirizzo stabile `nome.t.craftip.net`, scegli la porta Minecraft e il limite di banda, e collega i giocatori tramite il relay pubblico preconfigurato o uno personalizzato. La panoramica segnala quando il server è spento: CraftIP si collega solo a un server avviato e in modalità online. Le vecchie impostazioni locali vengono migrate automaticamente.
-- **Mods e Plugins separati**: due sezioni distinte mostrano i progetti Modrinth come schede in due colonne, con immagine, titolo, descrizione e pulsante **Add**. L'app filtra internamente i file usando versione di Minecraft e fork del server: vedi solo ciò che è davvero installabile, senza testi tecnici nelle schede. Se il fork non può caricare quel tipo di addon, la sezione lo spiega. Gli install vengono verificati con SHA-512 e, se il server è acceso o il file è bloccato, vengono applicati allo stop o al riavvio senza errori di permesso. Non ci sono più le strisce dei file installati nelle due sezioni: i risultati usano pagine **Next/Previous** da 8 elementi invece dello scorrimento infinito, mentre i file già presenti restano nella sezione **Installed**.
-- **Installed**: una sezione a parte elenca tutti i plugin e i mod già presenti, anche entrambi sui server ibridi. Il pulsante **Uninstall** li segna per la rimozione, che avviene quando il server si riavvia o si ferma.
-- **Logs**: ogni server ha una scheda **Logs** tra Backup e Impostazioni con i soli file di quel server (compresi i crash report e i `.gz` ruotati). I log dell'app si aprono da Impostazioni app.
-- **Cambio versione**: con il server spento puoi cambiare versione di Minecraft da Impostazioni server. Mondi, addon e configurazioni vengono conservati e viene creato un backup "Prima dell'aggiornamento".
-- **Backup ed export**: backup manuali o automatici all'avvio/arresto, ripristino, export/import in un singolo `.zip`.
-- **Sempre attiva**: chiudendo la finestra l'app resta nell'area di notifica con i server accesi; può partire con Windows e avviare automaticamente i server scelti.
-- **Giocatori online e statistiche**: conteggio e nomi dei giocatori, storico di CPU, RAM e giocatori sotto forma di grafici.
-- **Leggerezza e rifiniture**: meno RAM usata a riposo e sotto carico, mantenendo il massimo configurato; solo il marchio Crafty in alto a sinistra, righe dei log più leggere e contornate e altri piccoli ritocchi al menu e all'interfaccia.
-- **Impostazioni server essenziali**: solo `max-players`, `difficulty`, `gamemode`, `enable-command-block`, `hardcore` e `motd`; tutte le altre chiavi restano in Configurazione. La finestra ha dimensioni fisse e la rotella del mouse non cambia più valori in caselle menu o slider.
+## Screenshots
 
-## Installazione su Windows
+| Dashboard | New server | Server overview | Config editor |
+|---|---|---|---|
+| ![Dashboard](assets/screenshots/dashboard.png) | ![New server](assets/screenshots/new-server.png) | ![Server overview](assets/screenshots/server.png) | ![Config editor](assets/screenshots/editor.png) |
 
-Scarica `crafty-setup-<versione>.exe` dalla [release più recente](https://github.com/ryoxzdevz-byte/crafty/releases/latest) e avvialo. L'installer include una copia privata di Python, non richiede diritti di amministratore e crea le scorciatoie nel menu Start e sul desktop. Per Java serve un'installazione separata.
+## What Crafty can do
 
-L'app si aggiorna da sola: controlla la [release GitHub più recente](https://github.com/ryoxzdevz-byte/crafty/releases/latest) e, quando è disponibile una versione nuova, installa il sorgente della release e si riapre. Puoi anche aggiornare manualmente da *Impostazioni app*.
+Crafty is built to cover the common workflow of a hosted Minecraft panel, but running locally on your machine:
 
-## Dal codice sorgente
+- **Create and manage multiple servers** — Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist, and Magma.
+- **Live console & controls** — start/stop/restart, send commands, view live output, command suggestions/autocomplete.
+- **Guided configuration** — edit important server settings in a friendly grouped editor; advanced `server.properties` and fork-specific files remain available.
+- **Mods & Plugins** — browse Modrinth-compatible addons filtered by Minecraft version and server type, install safely, and manage installed files separately.
+- **Players & whitelist** — view online/offline players, whitelist/OP/ban actions, and player management tools.
+- **Backups & restore** — manual/automatic backups, restore, export/import server archives.
+- **CraftIP tunnel** — give a server a stable CraftIP address, with relay settings and automatic tunnel management while the server is running.
+- **Discord bot integration** — optional per-server Discord bot token stored encrypted on your PC; bot controls/status can be managed from Crafty.
+- **Stats & diagnostics** — resource usage history, TPS/MSPT visibility when the server reports it, logs, and config auto-fix helpers.
+- **Desktop convenience** — tray/background behavior, Windows autostart option, update checks, and installer updates.
 
-Richiede Python 3.12+ e Java.
+## How it works
+
+1. **Create a server**: pick a server type, Minecraft version, and name. Crafty downloads/prepares the required server files.
+2. **Configure**: use Guided Config for common settings, or Configuration for raw/fork-specific files.
+3. **Run**: start the server from the overview. Crafty monitors process state, console output, players, and stats.
+4. **Extend**: install compatible mods/plugins from Modrinth. Installs are verified and deferred safely when files are locked by a running server.
+5. **Protect**: create backups before risky changes; restore or export when needed.
+6. **Share**: enable CraftIP to expose the running server through a CraftIP address/relay. For public Discord control, configure a Discord bot token in Server Settings.
+
+## Installation (Windows)
+
+1. Download the latest `crafty-setup-<version>.exe` from [GitHub Releases](https://github.com/ryoxzdevz-byte/crafty/releases/latest).
+2. Run the installer. It includes a private Python runtime and does not require admin rights.
+3. Install Java separately if needed for the Minecraft server type/version you want to run.
+4. Launch Crafty from Start Menu/Desktop.
+
+Crafty can check for updates and install release updates. You can also trigger updates from **App Settings**.
+
+## Run from source
+
+Requires **Python 3.12+** and **Java** (for running Minecraft servers).
 
 ```bash
 git clone https://github.com/ryoxzdevz-byte/crafty.git
 cd crafty
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
 pip install -e .
 crafty
 ```
 
-Oppure avvia `python scripts/start.py` (aggiungi `--debug` per vedere i log nella console).
+Alternative launcher:
 
-## Struttura del progetto
+```bash
+python scripts/start.py
+# debug logs
+python scripts/start.py --debug
+```
 
-- `src/mcsc_gui`: applicazione desktop (interfaccia Qt/PySide6, traduzioni, impostazioni, aggiornamenti).
-- `src/mcsc`: libreria [pymcsc](https://pypi.org/project/pymcsc/) inclusa nel sorgente, importata come `mcsc` ed estesa con i fork aggiuntivi.
-- `src/mcsc_gui/core/craftip`: protocollo e tunnel CraftIP.
-- `installer`: script per creare l'installer Windows.
-- `tests`: test automatici.
+## Tutorials
 
-## Crediti e licenze
+### Configure the Discord bot in Crafty
 
-Crafty unisce il progetto MCSC di ddavidel e l'integrazione del protocollo CraftIP. I dettagli completi, le licenze e le attribuzioni sono in [NOTICE.md](NOTICE.md): MCSC è CC BY-NC-SA 4.0, il protocollo CraftIP è AGPL-3.0-only. Ogni mod e plugin scaricato da Modrinth conserva la propria licenza.
+1. Open your server in Crafty.
+2. Go to **Server Settings** > **Crafty Integration**.
+3. Paste your **Discord Bot Token** in the Discord bot token field.
+4. Click the **checkmark** button to confirm/lock the token.
+5. Click **Save**. Crafty stores the token encrypted on this PC and reloads the bot.
+6. To change the token later, click the **pencil** button, edit it, confirm, and save.
+
+> The bot runs while Crafty is running. If you want it available whenever your PC is on, enable **Start Crafty when I log in** in App Settings and keep Crafty running in the background/tray.
+
+### Create a Discord bot token (Discord Developer Portal)
+
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications).
+2. Click **New Application**, give it a name, and create it.
+3. Open **Bot** in the left sidebar.
+4. Click **Reset Token** / **Copy Token** and copy the bot token. Treat it like a password.
+5. Enable the intents your bot needs (for basic slash commands, default settings are usually enough; if you add message-content features, enable Message Content Intent deliberately).
+6. Open **OAuth2 > URL Generator**.
+7. Select scopes: `bot` and `applications.commands`.
+8. Select bot permissions needed by your Crafty integration (at minimum permissions to send messages/embed links in the channels you use).
+9. Open the generated URL, invite the bot to your Discord server.
+10. Paste the token into Crafty Server Settings and save.
+
+If commands do not appear immediately, wait briefly for Discord command propagation or restart Crafty. Check Crafty logs for token/decrypt/startup errors.
+
+### Use CraftIP
+
+1. Start your Minecraft server in Crafty.
+2. Enable **CraftIP tunnel** in Server Settings / CraftIP options.
+3. Use the CraftIP address shown in the server overview.
+4. Make sure the Minecraft server is running and in online mode as required by your setup; CraftIP connects when the server is available.
+
+## Project structure
+
+- `src/mcsc_gui/` — desktop GUI (PySide6/Qt), pages, widgets, translations, settings, update flow.
+- `src/mcsc/` — vendored/extended `pymcsc` library imported as `mcsc`.
+- `src/mcsc_gui/core/craftip/` — CraftIP protocol/tunnel integration.
+- `installer/` — Windows installer build scripts.
+- `tests/` — automated tests.
+
+## License & attribution
+
+Crafty includes and builds on work from multiple projects. You must follow the applicable licenses.
+
+### Minecraft Server Creator (MCSC)
+
+- Upstream project: [ddavidel/minecraft-server-creator](https://github.com/ddavidel/minecraft-server-creator)
+- License: **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)**
+- License text: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Local license file: [LICENSE](./LICENSE)
+
+Crafty preserves MCSC attribution and is distributed under the CC BY-NC-SA 4.0 licensing terms applicable to the MCSC-derived project. If you share or adapt this project, follow CC BY-NC-SA 4.0 requirements: give appropriate credit, indicate changes, do not use it for commercial purposes, and distribute adaptations under the same license.
+
+### CraftIP
+
+- CraftIP: https://craftip.net/
+- The CraftIP integration in this repository includes an interoperable implementation of the CraftIP v1 tunnel protocol.
+- CraftIP protocol modules are marked with `SPDX-License-Identifier: AGPL-3.0-only` and are licensed under **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**.
+- AGPL license text: https://www.gnu.org/licenses/agpl-3.0.html
+
+See [NOTICE.md](./NOTICE.md) for the project notice and attribution summary. When modifying/distributing AGPL-covered CraftIP protocol modules, comply with AGPL-3.0-only obligations for those modules.
+
+### Third-party dependencies and content
+
+- Python/Qt/dependency packages keep their own licenses.
+- Mods/plugins downloaded from Modrinth keep their own upstream licenses and attributions.
 
 ## Privacy
 
-All'avvio Crafty invia un evento d'uso anonimo a `mcscreator.altervista.org` (ID casuale, nome evento, timestamp e versione dell'app): nessun dato personale, nessun file del server. Controlla GitHub per gli aggiornamenti, scarica i file dei server da Mojang/PaperMC e, solo se lo chiedi, contatta Modrinth o il relay CraftIP configurato.
+At startup, Crafty may send an anonymous usage event to `mcscreator.altervista.org` (random ID, event name, timestamp, app version). It does not send personal data or server files. Crafty may contact GitHub for updates, Mojang/PaperMC for server files, and Modrinth/CraftIP relay only when you use those features.

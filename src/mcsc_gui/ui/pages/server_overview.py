@@ -74,6 +74,7 @@ class ServerOverviewPage(ServerPage):
         self.body.addLayout(_card_title(_("LIVE STATS"), self.history_button))
         stats = QGridLayout()
         stats.setSpacing(s.md)
+        stats.setContentsMargins(0, 0, 0, 0)
         self.ram_tile = StatTile("donut_large", _("RAM usage"), "MB", p.accent, row=True,
                                  clickable=True)
         self.cpu_tile = StatTile("memory", _("CPU usage"), "%", p.info, row=True,
@@ -84,13 +85,14 @@ class ServerOverviewPage(ServerPage):
                                    clickable=True)
         self.players_tile = StatTile("players", _("Players"), color=p.text_muted, row=True,
                                      clickable=True)
-        self.tps_tile = StatTile("trend", _("TPS"), "", p.success, row=True, clickable=True)
+        self.tps_tile = StatTile("trend", _("TPS"), "TPS", p.success, row=True, clickable=True)
+        self.mspt_tile = StatTile("schedule", _("Tick"), "mspt", p.info, row=True, clickable=True)
         for tile in (self.players_tile, self.ram_tile, self.cpu_tile, self.read_tile,
-                     self.write_tile, self.tps_tile):
+                     self.write_tile, self.tps_tile, self.mspt_tile):
             tile.setToolTip(_("Stats history"))
             tile.clicked.connect(self.show_history)
         for column, tile in enumerate((self.players_tile, self.ram_tile, self.cpu_tile,
-                                       self.read_tile, self.write_tile, self.tps_tile)):
+                                       self.read_tile, self.write_tile, self.tps_tile, self.mspt_tile)):
             stats.addWidget(tile, 0, column)
             stats.setColumnStretch(column, 1)
         self.body.addLayout(stats)
@@ -176,7 +178,7 @@ class ServerOverviewPage(ServerPage):
         side.addWidget(backups_card)
 
         files_card = Card(padding=s.md)
-        files_card.layout_.setSpacing(2)
+        files_card.layout_.setSpacing(s.sm)
         self.configuration_button = button(_("Open"), variant="ghost")
         self.configuration_button.clicked.connect(lambda: self.go_to(CONFIGURATION))
         files_card.layout_.addLayout(_card_title(_("CONFIGURATION"), self.configuration_button))
@@ -199,6 +201,7 @@ class ServerOverviewPage(ServerPage):
         self.side_scroll.setWidget(side_widget)
         bar = self.side_scroll.verticalScrollBar().sizeHint().width()
         self.side_scroll.setFixedWidth(SIDE_WIDTH + bar + s.xs)
+        self.side_scroll.setMinimumHeight(280)
         content.addWidget(self.side_scroll)
         self.body.addLayout(content, 1)
 
@@ -322,7 +325,14 @@ class ServerOverviewPage(ServerPage):
         self.logs.append_lines(lines)
         tps = self._history.observe_output(self.server.id, list(lines))
         if tps is not None:
-            self.tps_tile.set_text(f"{tps:.1f}", self._history.series(self.server.id, "tps"))
+            mspt = self._history.latest_mspt(self.server.id)
+            self.tps_tile.set_text(f"{tps:.1f} TPS", self._history.series(self.server.id, "tps"))
+            if mspt is not None:
+                self.mspt_tile.set_text(f"{mspt:.1f} mspt", self._history.series(self.server.id, "mspt"))
+            else:
+                # Approximate MSPT from TPS when only TPS is reported.
+                approx = 1000.0 / tps if tps > 0 else 0.0
+                self.mspt_tile.set_text(f"{approx:.1f} mspt", self._history.series(self.server.id, "mspt"))
 
     def on_backups_changed(self) -> None:
         self.reload_backups()
@@ -351,4 +361,11 @@ class ServerOverviewPage(ServerPage):
         self.players_tile.set_text(status.label() if running else None,
                                    h.series(sid, "players"))
         tps = h.latest_tps(sid)
-        self.tps_tile.set_text(f"{tps:.1f}" if tps is not None else None, h.series(sid, "tps"))
+        mspt = h.latest_mspt(sid)
+        self.tps_tile.set_text(f"{tps:.1f} TPS" if tps is not None else None, h.series(sid, "tps"))
+        if mspt is not None:
+            self.mspt_tile.set_text(f"{mspt:.1f} mspt", h.series(sid, "mspt"))
+        elif tps is not None:
+            self.mspt_tile.set_text(f"{(1000.0 / tps if tps > 0 else 0.0):.1f} mspt", h.series(sid, "mspt"))
+        else:
+            self.mspt_tile.set_text(None, h.series(sid, "mspt"))

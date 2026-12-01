@@ -51,9 +51,8 @@ def get_token(server: MinecraftServer) -> str | None:
         return None
     try:
         return secure_store.decrypt(str(blob))
-    except ValueError:
-        logger.warning("Ignoring an unreadable Discord token for server %s", server.id)
-        sm.prefs.set(server.id, TOKEN_PREF, None)
+    except Exception:  # pylint: disable=broad-exception-caught
+        logger.warning("Can't decrypt Discord token for server %s", server.id, exc_info=True)
         return None
 
 
@@ -281,6 +280,7 @@ class BotManager:
             return
         token = get_token(server)
         if not token:
+            await self.stop(server)
             return
         fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
         current = self._entries.get(server.id)
@@ -303,6 +303,7 @@ class BotManager:
                 await client.close()
                 return
             entry.client = client
+            logger.info("Starting Discord bot for server %s", server.id)
             await _run_client(server, token, client)
 
         task = asyncio.create_task(run(), name=f"crafty-discord-{server.id}")

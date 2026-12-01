@@ -34,7 +34,7 @@ class StatTile(Card):
         color = color or TOKENS.palette.accent
 
         head = QHBoxLayout()
-        head.setSpacing(TOKENS.spacing.sm)
+        head.setSpacing(TOKENS.spacing.xs)
         art = QLabel(self)
         art.setPixmap(icon(icon_name, color).pixmap(16, 16))
         head.addWidget(art)
@@ -53,13 +53,13 @@ class StatTile(Card):
 
         if row:
             line = QHBoxLayout()
-            line.setSpacing(TOKENS.spacing.md)
+            line.setSpacing(TOKENS.spacing.sm)
             texts = QVBoxLayout()
-            texts.setSpacing(TOKENS.spacing.xs)
+            texts.setSpacing(2)
             texts.addLayout(head)
             texts.addWidget(self.value_label)
             line.addLayout(texts)
-            self.sparkline.setMinimumHeight(36)
+            self.sparkline.setMinimumHeight(30)
             line.addWidget(self.sparkline, 1, Qt.AlignmentFlag.AlignVCenter)
             self.layout_.addLayout(line)
         else:

@@ -164,12 +164,12 @@ class ServerPage(QWidget):
         s = TOKENS.spacing
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(s.xxl, s.xl, s.xxl, s.xl)
-        root.setSpacing(s.lg)
+        root.setContentsMargins(s.xxl, s.lg, s.xxl, s.lg)
+        root.setSpacing(s.md)
         self.header = ServerHeader(server)
         root.addWidget(self.header)
         self.body = QVBoxLayout()
-        self.body.setSpacing(s.lg)
+        self.body.setSpacing(s.md)
         root.addLayout(self.body, 1)
 
         self._listen(events.state_changed, self._on_state_changed)

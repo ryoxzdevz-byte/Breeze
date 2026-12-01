@@ -302,11 +302,20 @@ class ServerSettingsPage(ServerPage):
         token_row = QHBoxLayout()
         token_row.setSpacing(s.sm)
         token_row.addWidget(Field(_("Discord bot token"), self.discord_token), 1)
+        self.confirm_token = icon_button("check", _("Confirm token"))
+        self.confirm_token.setObjectName("ConfirmDiscordTokenButton")
+        self.confirm_token.clicked.connect(self._confirm_discord_token)
+        token_row.addWidget(self.confirm_token)
+        self.edit_token = icon_button("edit", _("Edit token"))
+        self.edit_token.setObjectName("EditDiscordTokenButton")
+        self.edit_token.clicked.connect(self._edit_discord_token)
+        token_row.addWidget(self.edit_token)
         self.remove_token = icon_button("delete", _("Remove token"))
         self.remove_token.setObjectName("RemoveDiscordTokenButton")
-        self.remove_token.clicked.connect(self.discord_token.clear)
+        self.remove_token.clicked.connect(self._remove_discord_token)
         token_row.addWidget(self.remove_token)
         crafty_card.layout_.addLayout(token_row)
+        self._set_discord_token_locked(bool(self._saved_discord_token))
         crafty_card.layout_.addWidget(label(_(
             "Stored encrypted on this PC. The bot is online while Crafty runs."),
             "caption", wrap=True))
@@ -506,6 +515,31 @@ class ServerSettingsPage(ServerPage):
         self.clone_button.setEnabled(clone_reason is None)
         self.clone_button.setToolTip(clone_reason or "")
 
+    def _set_discord_token_locked(self, locked: bool) -> None:
+        has_saved = bool(self._saved_discord_token)
+        self.discord_token.setReadOnly(locked)
+        self.discord_token.setEnabled(not locked or has_saved)
+        self.confirm_token.setVisible(not locked)
+        self.edit_token.setVisible(locked and has_saved)
+        self.remove_token.setVisible(not locked or has_saved)
+        if locked and has_saved:
+            self.discord_token.setPlaceholderText(_("Token saved (encrypted)"))
+
+    def _confirm_discord_token(self) -> None:
+        self._set_discord_token_locked(True)
+
+    def _edit_discord_token(self) -> None:
+        self._set_discord_token_locked(False)
+        self.discord_token.setFocus()
+        self.discord_token.end(False)
+
+    def _remove_discord_token(self) -> None:
+        self.discord_token.setReadOnly(False)
+        self.discord_token.setEnabled(True)
+        self.discord_token.clear()
+        self._set_discord_token_locked(False)
+        self.discord_token.setFocus()
+
     def _update_tracking_note(self, *_args) -> None:
         # Compared with what the running server uses, also after saving
         applied = players.uses_query(self.server.id)
@@ -558,6 +592,7 @@ class ServerSettingsPage(ServerPage):
             if token_changed:
                 discord_bot.set_token(self.server, token)
                 self._saved_discord_token = token
+                self._set_discord_token_locked(bool(token))
                 run_task(discord_bot.manager.reload(self.server), show_errors=False)
             if version is not None:
                 self._saved_version = version

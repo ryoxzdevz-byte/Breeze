@@ -12,6 +12,7 @@ from mcsc_gui.ui.navigator import CONSOLE
 from mcsc_gui.ui.pages.server_base import ServerPage
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.tasks import run_task
+from mcsc_gui.ui.usage import usage_history
 from mcsc_gui.ui.widgets.console import ConsoleView
 
 
@@ -39,6 +40,7 @@ class ServerConsolePage(ServerPage):
 
     def on_output(self, lines: list) -> None:
         self.console.append_lines(lines)
+        usage_history.observe_output(self.server.id, list(lines))
 
     def _send_command(self, command: str) -> None:
         # "stop" is routed to stop_server (graceful, with SERVER_STOP_TIMEOUT)

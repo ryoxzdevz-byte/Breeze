@@ -2,6 +2,28 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.6.1",
+      "date": "2026-12-01",
+      "title": {
+        "en": "UI spacing fixes, TPS/tick stats and Discord token controls",
+        "it": "Fix spazi UI, statistiche TPS/tick e controlli token Discord"
+      },
+      "highlights": {
+        "en": [
+          "Increased app window height and restored spacing so cards, scroll areas and settings are no longer cramped or cut off",
+          "Overview now shows live TPS and tick/MSPT stats when the server reports them, including console-page output parsing",
+          "Discord bot token field now has a confirm checkmark and a pencil edit button; tokens remain encrypted on this PC and bot reloads on save",
+          "README rewritten in English with screenshots, tutorials, and clear MCSC/CraftIP license attribution"
+        ],
+        "it": [
+          "Aumentata l'altezza della finestra e ripristinati gli spazi: card, aree scroll e impostazioni non sono più compresse o tagliate",
+          "La panoramica mostra ora TPS live e statistiche tick/MSPT quando il server le riporta, incluso il parsing dall'output console",
+          "Il campo token bot Discord ha ora un check di conferma e una matita per modificarlo; i token restano crittografati su questo PC e il bot si ricarica al salvataggio",
+          "README riscritto in inglese con screenshot, tutorial e attribuzione chiara delle licenze MCSC/CraftIP"
+        ]
+      }
+    },
+    {
       "version": "3.6.0",
       "date": "2026-12-01",
       "title": {
