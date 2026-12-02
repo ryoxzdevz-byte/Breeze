@@ -1,4 +1,4 @@
-"""Find and read the log files kept by Crafty and by each Minecraft server.
+"""Find and read the log files kept by Breeze and by each Minecraft server.
 
 Files are returned newest first (by modification time), with a server's
 ``latest.log`` always ahead of rotated/app logs. :meth:`LogFile.read_lines`
@@ -18,7 +18,7 @@ from typing import Iterable
 from mcsc_gui.config.settings import LOG_DIR_PATH
 
 LOG_VIEW_LINES = 1000
-SOURCE_APP = "Crafty"
+SOURCE_APP = "Breeze"
 
 
 @dataclass(frozen=True)

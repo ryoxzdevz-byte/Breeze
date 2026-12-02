@@ -1,4 +1,4 @@
-"""Migration of servers created by Crafty v1 (legacy layout) to the current one."""
+"""Migration of servers created by Breeze v1 (legacy layout) to the current one."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def migrate_legacy(
     if not migration_file.exists():
         return 0
 
-    logger.info("Detected servers migration for legacy version of Crafty")
+    logger.info("Detected servers migration for legacy version of Breeze")
     legacy_servers_json = migration_file.read_text(encoding="utf-8").strip()
     legacy_servers_dict = json.loads(Path(legacy_servers_json).read_text(encoding="utf-8"))
 

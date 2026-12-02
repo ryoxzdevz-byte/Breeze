@@ -1,4 +1,4 @@
-"""CraftIP integration for Crafty.
+"""CraftIP integration for Breeze.
 
 The public API is the small :mod:`~mcsc_gui.core.craftip.manager` facade used by
 the GUI; the other modules are the interoperable CraftIP v1 implementation.

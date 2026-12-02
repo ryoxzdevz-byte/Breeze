@@ -25,12 +25,14 @@ from mcsc_gui.utils import get_static_path
 
 logger = logging.getLogger(__name__)
 
-SHORTCUT_NAME = "Crafty"
+SHORTCUT_NAME = "Breeze"
 SHORTCUT_COMMENT = "Create and manage Minecraft servers"
 # Windows taskbar identity: the running process and its shortcuts share it, so
-# the taskbar shows the Crafty icon and pinning the window relaunches the app.
-APP_USER_MODEL_ID = "crafty.Crafty"
-LINUX_DESKTOP_FILE = "crafty.desktop"
+# the taskbar shows the Breeze icon and pinning the window relaunches the app.
+APP_USER_MODEL_ID = "breeze.Breeze"
+LINUX_DESKTOP_FILE = "breeze.desktop"
+LEGACY_SHORTCUT_NAMES = ("Crafty", "Minecraft Server Creator")
+LEGACY_LINUX_DESKTOP_FILES = ("crafty.desktop", "mcsc.desktop")
 
 _CSIDL_PROGRAMS = 0x0002  # Start menu > Programs
 _CSIDL_DESKTOPDIRECTORY = 0x0010
@@ -123,6 +125,28 @@ def _install_icon() -> Path:
     with get_static_path(name).open("rb") as src, open(target, "wb") as dst:
         shutil.copyfileobj(src, dst)
     return target
+
+
+def _remove_legacy_shortcuts() -> None:
+    """Remove the shortcuts created under the old "Crafty" name."""
+    system = platform.system()
+    if system == "Windows":
+        for folder in (_windows_folder(_CSIDL_DESKTOPDIRECTORY),
+                       _windows_folder(_CSIDL_PROGRAMS)):
+            if folder is None:
+                continue
+            for name in LEGACY_SHORTCUT_NAMES:
+                try:
+                    (folder / f"{name}.lnk").unlink(missing_ok=True)
+                except OSError:
+                    logger.debug("Can't remove the legacy shortcut %s", name, exc_info=True)
+    elif system == "Linux":
+        for folder in (_linux_desktop_dir(), _linux_applications_dir()):
+            for filename in LEGACY_LINUX_DESKTOP_FILES:
+                try:
+                    (folder / filename).unlink(missing_ok=True)
+                except OSError:
+                    logger.debug("Can't remove the legacy shortcut %s", filename, exc_info=True)
 
 
 # --------------------------------------------------------------- Windows
@@ -311,6 +335,7 @@ def create_shortcuts(*, desktop: bool = True, menu: bool = True) -> list[Path]:
         raise ShortcutError("Can't locate the desktop folder")
 
     icon = _install_icon()
+    _remove_legacy_shortcuts()
     create = (_create_windows_shortcut if platform.system() == "Windows"
               else _create_linux_shortcut)
     created = []

@@ -1,7 +1,7 @@
 """
-Repair the pymcsc library after an upgrade from Crafty 2.x.
+Repair the pymcsc library after an upgrade from Breeze 2.x.
 
-Crafty 2.x installed the app itself as the ``mcsc`` package, the same name pymcsc
+Breeze 2.x installed the app itself as the ``mcsc`` package, the same name pymcsc
 uses. When pip upgrades from 2.x it installs pymcsc first and then uninstalls
 the old app, deleting ``mcsc/__init__.py``, which by then belongs to pymcsc.
 ``mcsc`` is then left as a broken namespace package. This module detects that
@@ -55,17 +55,17 @@ def ensure_pymcsc() -> None:
         return
 
     requirement = _requirement()
-    print(f"Crafty: the pymcsc library is damaged, reinstalling {requirement}...", file=sys.stderr)
+    print(f"Breeze: the pymcsc library is damaged, reinstalling {requirement}...", file=sys.stderr)
     try:
         subprocess.check_call(
             [sys.executable, "-m", "pip", "install", "--force-reinstall", "--no-deps", requirement]
         )
     except (OSError, subprocess.CalledProcessError) as e:
         raise RuntimeError(
-            f"Can't repair the pymcsc library ({e}). Run '{REPAIR_HINT}' and restart Crafty."
+            f"Can't repair the pymcsc library ({e}). Run '{REPAIR_HINT}' and restart Breeze."
         ) from e
 
     _forget_mcsc_modules()
     if not pymcsc_available():
-        raise RuntimeError(f"The pymcsc library is still broken. Run '{REPAIR_HINT}' and restart Crafty.")
-    print("Crafty: pymcsc repaired.", file=sys.stderr)
+        raise RuntimeError(f"The pymcsc library is still broken. Run '{REPAIR_HINT}' and restart Breeze.")
+    print("Breeze: pymcsc repaired.", file=sys.stderr)

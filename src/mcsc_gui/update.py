@@ -1,5 +1,5 @@
 """
-Update module for Crafty
+Update module for Breeze
 """
 
 import json

@@ -1,6 +1,6 @@
 # Notices and licensing
 
-**Crafty** is the fusion of **Minecraft Server Creator** by ddavidel and
+**Breeze** is the fusion of **Minecraft Server Creator** by ddavidel and
 **CraftIP**: the original Qt interface and its server tools are combined here
 with CraftIP tunnels, additional server forks, a guided config editor and
 separate Mods, Plugins and Installed pages.
@@ -14,7 +14,7 @@ separate Mods, Plugins and Installed pages.
 
 The original interface, structure, translations and behavior remain those of
 Minecraft Server Creator; the added forks, CraftIP options, config guidance and
-the separate Mods, Plugins and Installed pages are part of Crafty.
+the separate Mods, Plugins and Installed pages are part of Breeze.
 
 ## CraftIP
 

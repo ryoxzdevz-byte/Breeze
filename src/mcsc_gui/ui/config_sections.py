@@ -61,7 +61,7 @@ SEED_KEYS: tuple[tuple[str, tuple[str, ...], Any], ...] = (
 )
 
 # These keys are already edited somewhere else: Server Settings (GROUPS), the
-# MOTD card with its live preview, or Crafty's own player-tracking integration.
+# MOTD card with its live preview, or Breeze's own player-tracking integration.
 # Showing them here too was confusing and made two controls fight over one file.
 MANAGED_KEYS: frozenset[str] = frozenset(
     {spec.key for group in SETTINGS_GROUPS for spec in group.specs}
@@ -212,7 +212,7 @@ def collect(server: MinecraftServer) -> tuple[list[GuidedOption], dict[str, Any]
     for filename, data in raw.items():
         for path, value in flatten(data, properties=filename.endswith(".properties")):
             if path[-1] in MANAGED_KEYS:
-                # Server Settings / MOTD card / Crafty integration own these.
+                # Server Settings / MOTD card / Breeze integration own these.
                 continue
             canonical = canonical_path(filename, path)
             if canonical[-1] in MANAGED_KEYS:

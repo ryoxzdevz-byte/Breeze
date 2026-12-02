@@ -1,6 +1,6 @@
 # Windows installer
 
-`crafty-setup-<version>.exe` installs Crafty for users who don't
+`breeze-setup-<version>.exe` installs Breeze for users who don't
 have Python. It doesn't touch any system Python: it ships its own.
 
 ## How it works
@@ -9,15 +9,15 @@ have Python. It doesn't touch any system Python: it ships its own.
   [python-build-standalone](https://github.com/astral-sh/python-build-standalone),
   pinned with its SHA-256 in `build_installer.py`. Unlike the "embeddable" Python
   from python.org, it includes pip and tkinter, which the in-app updater needs.
-- **Prebuilt**: Crafty and its dependencies are installed into that Python at build
+- **Prebuilt**: Breeze and its dependencies are installed into that Python at build
   time. The installer just copies files: no internet needed while installing.
-- **Per-user install** in `%LOCALAPPDATA%\Programs\Crafty`, with
+- **Per-user install** in `%LOCALAPPDATA%\Programs\Breeze`, with
   no admin rights. The folder stays writable, so the in-app updater
   (`python -m pip install --upgrade`) keeps working.
 - **Shortcuts**: Start menu (always) and desktop (optional). Both run
   `python\pythonw.exe -m mcsc_gui` with the same AppUserModelID as the app.
 - **Upgrade**: running a newer installer replaces the `python` folder from
-  scratch and closes a running Crafty first.
+  scratch and closes a running Breeze first.
 - **Uninstall** (Settings > Apps, or `unins000.exe`): removes the program folder
   and its shortcuts. Servers, settings and logs in `%LOCALAPPDATA%\mcsc` are kept.
 
@@ -31,7 +31,7 @@ Requires Windows, Python 3.11+ (only to run the script) and
 python installer/build_installer.py
 ```
 
-Output: `dist/installer/crafty-setup-<version>.exe` (unsigned). The version comes
+Output: `dist/installer/breeze-setup-<version>.exe` (unsigned). The version comes
 from `pyproject.toml`. `--wheel <file>` installs a given wheel instead of building
 this source tree. `--no-compile` only prepares `build/installer/stage`.
 
@@ -70,7 +70,7 @@ The release tag must match the version in `pyproject.toml` (`v3.0.0` or `3.0.0`)
 ### SignPath Foundation requirements
 
 - **License**: the project must use an OSI-approved open source license.
-  Crafty is currently under CC BY-NC-SA 4.0, which is not OSI-approved. To use the
+  Breeze is currently under CC BY-NC-SA 4.0, which is not OSI-approved. To use the
   free program, the license has to change (for example to GPL-3.0 or MIT).
   Otherwise, use a paid SignPath plan.
 - The project page must have a **"Code signing policy"** section (see the main

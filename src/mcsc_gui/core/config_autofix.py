@@ -245,7 +245,7 @@ def _path_matches(found: tuple[str, ...], wanted: tuple[str, ...]) -> bool:
 
 
 def analyze(lines: Iterable[str]) -> tuple[Issue, ...]:
-    """Recognize the startup errors Crafty knows how to repair."""
+    """Recognize the startup errors Breeze knows how to repair."""
     issues: list[Issue] = []
     seen: set[tuple[Any, ...]] = set()
 

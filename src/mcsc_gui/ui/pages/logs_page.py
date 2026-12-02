@@ -1,4 +1,4 @@
-"""Log browser: every Crafty and Minecraft log, or one server's logs only."""
+"""Log browser: every Breeze and Minecraft log, or one server's logs only."""
 
 from __future__ import annotations
 

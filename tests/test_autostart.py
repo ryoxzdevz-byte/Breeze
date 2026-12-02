@@ -8,7 +8,7 @@ from mcsc_gui.core import autostart
 from mcsc_gui.core import shortcuts
 from mcsc_gui.core import user_settings as us
 
-PYTHONW = r"C:\Program Files\Crafty\python\pythonw.exe"
+PYTHONW = r"C:\Program Files\Breeze\python\pythonw.exe"
 
 
 class FakeWinreg:
@@ -144,7 +144,7 @@ def test_default_disabled_env(monkeypatch):
 
 def test_sync_refreshes_a_moved_install(windows, settings, launcher):
     autostart.sync(settings)
-    launcher["exe"] = r"D:\Apps\Crafty\python\pythonw.exe"
+    launcher["exe"] = r"D:\Apps\Breeze\python\pythonw.exe"
     assert not autostart.is_up_to_date()
     autostart.sync(settings)
     assert windows.run_value() == autostart.command()
@@ -154,7 +154,7 @@ def test_sync_refreshes_a_moved_install(windows, settings, launcher):
 def test_sync_never_overrides_task_manager(windows, settings, launcher):
     autostart.sync(settings)
     windows.disable_from_task_manager()
-    launcher["exe"] = r"D:\Apps\Crafty\python\pythonw.exe"
+    launcher["exe"] = r"D:\Apps\Breeze\python\pythonw.exe"
     autostart.sync(settings)
     assert autostart.is_disabled_by_user()
     assert "D:\\Apps" not in windows.run_value()

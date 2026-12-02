@@ -56,7 +56,7 @@ def test_guided_editor_saves_every_file_and_emits_config_changed(
         assert isinstance(redstone, QComboBox)
         redstone.setCurrentText("VANILLA")
         assert page.can_leave() is False
-        page.motd.title_edit.setText("&aCrafty &creloaded")
+        page.motd.title_edit.setText("&aBreeze &creloaded")
         page.motd.description_edit.setText("Join now")
         page.save()
         qtbot.waitUntil(lambda: "Settings saved" in page.status.text(), timeout=5000)
@@ -64,7 +64,7 @@ def test_guided_editor_saves_every_file_and_emits_config_changed(
         text = properties.read_text(encoding="utf-8")
         assert "enable-rcon=true" in text
         assert "whitelist=false" in text  # untouched keys survive
-        assert "motd=\\u00A7aCrafty \\u00A7creloaded\\nJoin now" in text
+        assert "motd=\\u00A7aBreeze \\u00A7creloaded\\nJoin now" in text
         assert "redstone-implementation: VANILLA" in world_file.read_text(encoding="utf-8")
         assert changes == [server.id]
         assert page.can_leave() is True
@@ -118,7 +118,7 @@ def test_guided_save_never_turns_yaml_lists_into_strings(qtbot, bridge, make_ser
 
 
 def test_guided_options_are_not_duplicated_from_other_sections(make_server):
-    """Server Settings, MOTD and Crafty-managed keys appear only in their own UI."""
+    """Server Settings, MOTD and Breeze-managed keys appear only in their own UI."""
     server = make_server()
     (server.server_dir / "server.properties").write_text(
         "\n".join(f"{key}=value" for key in sorted(cs.MANAGED_KEYS)) +

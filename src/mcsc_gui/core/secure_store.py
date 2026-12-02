@@ -1,4 +1,4 @@
-"""Small secret-at-rest helper for Crafty.
+"""Small secret-at-rest helper for Breeze.
 
 On Windows the value is protected with the user-scoped DPAPI, so the ciphertext
 can only be decrypted by the same Windows user profile. On other platforms we

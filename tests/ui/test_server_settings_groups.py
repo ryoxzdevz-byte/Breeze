@@ -49,7 +49,7 @@ def test_grouped_cards_are_scrollable_and_avoid_query_keys(qtbot, server, events
     page = open_page(qtbot, server, events)
     try:
         titles = {item.text() for item in page.findChildren(QLabel)}
-        for title in ("SERVER", "BACKUPS & STARTUP", "CRAFTY INTEGRATION",
+        for title in ("SERVER", "BACKUPS & STARTUP", "BREEZE INTEGRATION",
                       "SERVER SETTINGS"):
             assert title in titles
             assert title in page.cards
@@ -179,5 +179,32 @@ def test_discord_token_is_masked_and_saved_encrypted(
         blob = prefs.get(server.id, discord_bot.TOKEN_PREF)
         assert blob and "discord-secret" not in blob
         assert discord_bot.get_token(server) == "discord-secret"
+    finally:
+        page.dispose()
+
+
+def test_confirm_checkmark_saves_the_token_and_starts_the_bot(
+        qtbot, bridge, server, events, tmp_path, monkeypatch):
+    prefs = ServerPrefs(tmp_path / "prefs.json")
+    monkeypatch.setattr(sm, "prefs", prefs)
+    monkeypatch.setattr(secure_store, "_default_key_path", lambda: tmp_path / ".secret.key")
+    token = "MTIzNDU2Nzg5MDEyMzQ1Njc4.GaBcDe.abcdefghijklmnopqrstuvwxyz"
+    page = open_page(qtbot, server, events)
+    try:
+        page.discord_token.setText(token)
+        with mock.patch.object(
+                discord_bot.manager, "reload", new=mock.AsyncMock()) as reload:
+            page._confirm_discord_token()  # pylint: disable=protected-access
+            qtbot.waitUntil(lambda: reload.await_count == 1, timeout=2000)
+
+        assert discord_bot.get_token(server) == token
+        assert page._saved_discord_token == token  # pylint: disable=protected-access
+        assert page.discord_token.isReadOnly()
+
+        page._edit_discord_token()  # pylint: disable=protected-access
+        page.discord_token.setText("not-a-token")
+        page._confirm_discord_token()  # pylint: disable=protected-access
+        assert discord_bot.get_token(server) == token
+        assert "token" in page.discord_status.text().lower()
     finally:
         page.dispose()

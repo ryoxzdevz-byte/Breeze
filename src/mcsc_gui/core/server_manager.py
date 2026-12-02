@@ -175,8 +175,8 @@ ERROR_MESSAGES: tuple[tuple[type[BaseException], str], ...] = (
     (DownloadError, "Download failed. Check your internet connection"),
     (InstallError, "Server installation failed"),
     (InsufficientDiskSpaceError, "Not enough disk space"),
-    (UnsupportedArchiveVersionError, "This archive was created by a newer version of Crafty"),
-    (InvalidArchiveError, "This file is not a valid Crafty backup or export"),
+    (UnsupportedArchiveVersionError, "This archive was created by a newer version of Breeze"),
+    (InvalidArchiveError, "This file is not a valid Breeze backup or export"),
     (IncompatibleBackupError, "This backup belongs to a different server type"),
     (CloneNotSupportedError, "This server can't be cloned"),
     (InvalidServerFolderError, "This folder doesn't look like a Minecraft server"),
@@ -719,7 +719,7 @@ async def auto_fix_server(server: MinecraftServer,
     Only the values backed by a recognized error are edited, with a backup next
     to each file. If the log points at an incomplete install, the server files
     are redownloaded at the same version: the server's config, worlds, plugins,
-    mods and Crafty settings are left alone.
+    mods and Breeze settings are left alone.
     """
     _check_idle(server)
     if server.state is not ServerState.STOPPED:
@@ -1048,7 +1048,7 @@ async def export_server(server: MinecraftServer, dest: str | os.PathLike[str], *
 
 
 def inspect_archive(archive: str | os.PathLike[str]) -> ArchiveInfo:
-    """Preview of an Crafty export/backup before importing it. Blocking."""
+    """Preview of a Breeze export/backup before importing it. Blocking."""
     return manager.inspect_archive(archive)
 
 
@@ -1067,7 +1067,7 @@ def _check_name(name: str) -> str:
 async def import_server(archive: str | os.PathLike[str], name: str, ram_gb: int,
                         accept_eula: bool, *,
                         progress: Callable[[int, int], Any] | None = None) -> MinecraftServer:
-    """Create a new server (new id and folder) from an Crafty export/backup."""
+    """Create a new server (new id and folder) from a Breeze export/backup."""
     name = _check_name(name)
     server = await manager.import_archive_async(
         archive, name=name, ram_gb=int(ram_gb), accept_eula=accept_eula, progress=progress

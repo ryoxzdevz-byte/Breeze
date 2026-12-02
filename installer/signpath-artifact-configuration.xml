@@ -4,15 +4,15 @@
   Paste it in SignPath: Project > Artifact configurations > (default) > Edit.
 
   The GitHub artifact uploaded by .github/workflows/installer.yml is a zip with
-  a single file, crafty-setup-<version>.exe, at its root: it gets an Authenticode
+  a single file, breeze-setup-<version>.exe, at its root: it gets an Authenticode
   signature. Product name/version restrictions (required by SignPath
   Foundation) check the VersionInfo that installer/mcsc.iss writes.
 -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
     <pe-file-set>
-      <include path="crafty-setup-*.exe" min-matches="1" max-matches="1"
-               product-name="Crafty" />
+      <include path="breeze-setup-*.exe" min-matches="1" max-matches="1"
+               product-name="Breeze" />
       <for-each>
         <authenticode-sign />
       </for-each>

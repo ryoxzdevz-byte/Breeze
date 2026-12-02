@@ -1,4 +1,4 @@
-"""Optional per-server Discord bot for Crafty.
+"""Optional per-server Discord bot for Breeze.
 
 The bot is started with the app (including tray-only/``--background`` starts)
 for every server that has an encrypted token in its app preferences. It is
@@ -142,7 +142,7 @@ def build_embed(server: MinecraftServer, module: Any = None) -> Any | None:
     embed.set_image(url=INFO_IMAGE_URL)
     embed.add_field(name=_("Status"), value=data.state, inline=True)
     embed.add_field(name=_("Players"), value=data.players, inline=True)
-    embed.set_footer(text=_("Managed by Crafty"))
+    embed.set_footer(text=_("Managed by Breeze"))
     return embed
 
 
@@ -218,7 +218,9 @@ def _error_detail(error: BaseException) -> str:
 
 
 async def _make_client(server: MinecraftServer,
-                       on_online: Callable[[Any], None] | None = None) -> Any:
+                       on_online: Callable[[Any], None] | None = None,
+                       on_synced: Callable[[], None] | None = None,
+                       on_sync_failed: Callable[[], None] | None = None) -> Any:
     """Create a DM-only client with the ``/info`` command and the control view."""
     api = discord
     # Default intents only: message content is privileged and would keep the
@@ -249,6 +251,14 @@ async def _make_client(server: MinecraftServer,
     @client.event
     async def on_ready() -> None:  # pylint: disable=unused-variable
         logger.info("Discord bot online for server %s", server.id)
+        # The bot is DM-only: drop any guild it was invited to before the rename
+        # or by mistake, so it never answers in a server channel.
+        for guild in list(getattr(client, "guilds", [])):
+            try:
+                await guild.leave()
+                logger.info("Left guild %s: this bot is DM-only", getattr(guild, "id", "?"))
+            except Exception:  # pylint: disable=broad-exception-caught
+                logger.debug("Can't leave guild %s", getattr(guild, "id", "?"), exc_info=True)
         if on_online is not None:
             try:
                 on_online(client.user)
@@ -260,13 +270,25 @@ async def _make_client(server: MinecraftServer,
         for attempt in range(3):
             try:
                 await tree.sync()
-                client._crafty_synced = True  # pylint: disable=protected-access
+                client._breeze_synced = True  # pylint: disable=protected-access
+                if on_synced is not None:
+                    on_synced()
                 return
             except Exception:  # pylint: disable=broad-exception-caught
                 logger.warning("Can't sync Discord commands for %s (attempt %s)",
                                server.id, attempt + 1, exc_info=True)
                 if attempt < 2:
                     await asyncio.sleep(5 * (attempt + 1))
+        if on_sync_failed is not None:
+            on_sync_failed()
+
+    @client.event
+    async def on_guild_join(guild: Any) -> None:  # pylint: disable=unused-variable
+        logger.info("Leaving guild %s: this bot is DM-only", getattr(guild, "id", "?"))
+        try:
+            await guild.leave()
+        except Exception:  # pylint: disable=broad-exception-caught
+            logger.debug("Can't leave guild %s", getattr(guild, "id", "?"), exc_info=True)
 
     return client
 
@@ -279,6 +301,7 @@ class BotStatus:
 
     state: str          # offline | connecting | online | error
     detail: str = ""
+    commands: str = "unknown"   # unknown | syncing | ready | failed
 
 
 @dataclass
@@ -312,10 +335,19 @@ class BotManager:
         """Current bot state for the settings page (never starts anything)."""
         if not has_token(server):
             return BotStatus("offline", _("No token saved."))
-        return self._status.get(server.id, BotStatus("offline", _("Bot is not running.")))
+        known = self._status.get(server.id)
+        if known is not None:
+            return known
+        # The token exists and the app is running: the startup task is about to
+        # start this bot. Saying "offline" here would look like a failure.
+        return BotStatus("connecting", _("Starting the bot…"))
 
-    def _set_status(self, server_id: str, state: str, detail: str = "") -> None:
-        self._status[server_id] = BotStatus(state, detail)
+    def _set_status(self, server_id: str, state: str, detail: str = "",
+                    commands: str | None = None) -> None:
+        current = self._status.get(server_id)
+        if commands is None:
+            commands = current.commands if current is not None else "unknown"
+        self._status[server_id] = BotStatus(state, detail, commands)
 
     async def start(self, server: MinecraftServer) -> None:
         """Start (or restart after a token change) the bot for one server."""
@@ -344,11 +376,22 @@ class BotManager:
         if current is not None:
             await self.stop(server)
 
-        self._set_status(server.id, "connecting", _("Connecting to Discord…"))
+        self._set_status(server.id, "connecting", _("Connecting to Discord…"),
+                         commands="syncing")
 
         def report_online(user: Any) -> None:
             name = getattr(user, "name", None) or getattr(user, "display_name", "") or ""
-            self._set_status(server.id, "online", str(name))
+            self._set_status(server.id, "online", str(name), commands="syncing")
+
+        def report_synced() -> None:
+            current_status = self._status.get(server.id)
+            name = current_status.detail if current_status is not None else ""
+            self._set_status(server.id, "online", name, commands="ready")
+
+        def report_sync_failed() -> None:
+            current_status = self._status.get(server.id)
+            name = current_status.detail if current_status is not None else ""
+            self._set_status(server.id, "online", name, commands="failed")
 
         # The client is created inside the task so a bad token can't break the
         # whole startup path. Network failures are retried with a backoff.
@@ -356,7 +399,8 @@ class BotManager:
             delay = 5
             while True:
                 try:
-                    client = await _make_client(server, report_online)
+                    client = await _make_client(
+                        server, report_online, report_synced, report_sync_failed)
                 except Exception as e:  # pylint: disable=broad-exception-caught
                     logger.warning("Can't build the Discord bot for %s", server.id,
                                    exc_info=True)

@@ -1,4 +1,4 @@
-"""Build the Windows installer of Crafty.
+"""Build the Windows installer of Breeze.
 
     python installer/build_installer.py                 # build from this source tree
     python installer/build_installer.py --wheel X.whl   # use an already built wheel
@@ -8,7 +8,7 @@ What it does:
 
 1. downloads a private, relocatable Python (python-build-standalone, the same
    builds ``uv`` uses) and checks its SHA-256;
-2. installs Crafty and its dependencies into it with pip;
+2. installs Breeze and its dependencies into it with pip;
 3. compiles ``installer/mcsc.iss`` with Inno Setup (``ISCC.exe``).
 
 The installer copies that Python into ``%LOCALAPPDATA%\\Programs`` and starts the
@@ -18,7 +18,7 @@ and this Python has both pip and tkinter (the "embeddable" Python from
 python.org has neither).
 
 Windows only (the Python it bundles is a Windows build). Output:
-``dist/installer/crafty-setup-<version>.exe``.
+``dist/installer/breeze-setup-<version>.exe``.
 """
 
 from __future__ import annotations
@@ -160,7 +160,7 @@ def clean_stage(python_dir: Path) -> None:
 
 
 # Longest install folder we want to support: "C:\Users\<20 chars>\AppData\Local\
-# Programs\Crafty\" is about 80 characters.
+# Programs\Breeze\" is about 80 characters.
 INSTALL_DIR_BUDGET = 90
 MAX_PATH = 259
 
@@ -199,7 +199,7 @@ def compile_installer(version: str) -> Path:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     run([iscc, "/Q", f"/DAppVersion={version}", f"/DStageDir={STAGE_DIR}",
          f"/DOutputDir={OUTPUT_DIR}", ISS_FILE])
-    installer = OUTPUT_DIR / f"crafty-setup-{version}.exe"
+    installer = OUTPUT_DIR / f"breeze-setup-{version}.exe"
     if not installer.exists():
         raise SystemExit(f"Inno Setup didn't produce {installer}")
     return installer

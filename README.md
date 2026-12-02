@@ -1,10 +1,10 @@
-# Crafty
+# Breeze
 
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey)](./LICENSE)
 
-Crafty is a desktop app for creating and managing Minecraft servers on your PC. It combines the **Minecraft Server Creator (MCSC)** Qt experience with **CraftIP** tunneling, so you can run servers, manage configs/addons/players/backups, and share a server through a stable CraftIP address from one app.
+Breeze is a desktop app for creating and managing Minecraft servers on your PC. It combines the **Minecraft Server Creator (MCSC)** Qt experience with **CraftIP** tunneling, so you can run servers, manage configs/addons/players/backups, and share a server through a stable CraftIP address from one app.
 
-> Crafty is actively developed. If you find a bug, please open an issue with logs and reproduction steps.
+> Breeze is actively developed. If you find a bug, please open an issue with logs and reproduction steps.
 
 ## Screenshots
 
@@ -12,9 +12,9 @@ Crafty is a desktop app for creating and managing Minecraft servers on your PC. 
 |---|---|---|---|
 | ![Dashboard](assets/screenshots/dashboard.png) | ![New server](assets/screenshots/new-server.png) | ![Server overview](assets/screenshots/server.png) | ![Config editor](assets/screenshots/editor.png) |
 
-## What Crafty can do
+## What Breeze can do
 
-Crafty is built to cover the common workflow of a hosted Minecraft panel, but running locally on your machine:
+Breeze is built to cover the common workflow of a hosted Minecraft panel, but running locally on your machine:
 
 - **Create and manage multiple servers** — Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist, and Magma.
 - **Live console & controls** — start/stop/restart, send commands, view live output, command suggestions/autocomplete.
@@ -29,21 +29,21 @@ Crafty is built to cover the common workflow of a hosted Minecraft panel, but ru
 
 ## How it works
 
-1. **Create a server**: pick a server type, Minecraft version, and name. Crafty downloads/prepares the required server files.
+1. **Create a server**: pick a server type, Minecraft version, and name. Breeze downloads/prepares the required server files.
 2. **Configure**: use Guided Config for common settings, or Configuration for raw/fork-specific files.
-3. **Run**: start the server from the overview. Crafty monitors process state, console output, players, and stats.
+3. **Run**: start the server from the overview. Breeze monitors process state, console output, players, and stats.
 4. **Extend**: install compatible mods/plugins from Modrinth. Installs are verified and deferred safely when files are locked by a running server.
 5. **Protect**: create backups before risky changes; restore or export when needed.
 6. **Share**: enable CraftIP to expose the running server through a CraftIP address/relay. Discord control is DM-only (see the tutorial below).
 
 ## Installation (Windows)
 
-1. Download the latest `crafty-setup-<version>.exe` from [GitHub Releases](https://github.com/ryoxzdevz-byte/crafty/releases/latest).
+1. Download the latest `breeze-setup-<version>.exe` from [GitHub Releases](https://github.com/ryoxzdevz-byte/crafty/releases/latest).
 2. Run the installer. It includes a private Python runtime and does not require admin rights.
 3. Install Java separately if needed for the Minecraft server type/version you want to run.
-4. Launch Crafty from Start Menu/Desktop.
+4. Launch Breeze from Start Menu/Desktop.
 
-Crafty can check for updates and install release updates. You can also trigger updates from **App Settings**.
+Breeze can check for updates and install release updates. You can also trigger updates from **App Settings**.
 
 ## Run from source
 
@@ -56,7 +56,7 @@ python -m venv .venv
 # Windows
 .venv\Scripts\activate
 pip install -e .
-crafty
+breeze
 ```
 
 Alternative launcher:
@@ -69,18 +69,17 @@ python scripts/start.py --debug
 
 ## Tutorials
 
-### Configure the Discord bot in Crafty
+### Configure the Discord bot in Breeze
 
 The bot is **DM-only**: you message it privately and use `/info` in that private conversation. You do **not** invite it to a Discord server, and it does not respond in server channels.
 
-1. Open your server in Crafty.
-2. Go to **Server Settings** > **Crafty Integration**.
+1. Open your server in Breeze.
+2. Go to **Server Settings** > **Breeze Integration**.
 3. Paste your **Discord Bot Token** in the Discord bot token field.
-4. Click the **checkmark** button to confirm/lock the token.
-5. Click **Save**. Crafty stores the token encrypted on this PC and reloads the bot.
-6. To change the token later, click the **pencil** button, edit it, confirm, and save.
+4. Click the **checkmark** button. Breeze stores the token encrypted on this PC and starts the bot immediately, so the status line can turn online without pressing Save.
+5. To change the token later, click the **pencil** button, edit it, then confirm with the checkmark. The bot reloads with the new token.
 
-> The line under the token shows whether the bot is connecting, online or offline, with a short reason when Discord rejects the token. The bot runs while Crafty is running. If you want it available whenever your PC is on, enable **Start Crafty when I log in** in App Settings and keep Crafty running in the background/tray.
+> The line under the token shows whether the bot is connecting, online or offline, with a short reason when Discord rejects the token. The bot runs while Breeze is running. If you want it available whenever your PC is on, enable **Start Breeze when I log in** in App Settings and keep Breeze running in the background/tray.
 
 ### Create a Discord bot token (Discord Developer Portal)
 
@@ -90,18 +89,18 @@ The bot is **DM-only**: you message it privately and use `/info` in that private
 4. Click **Reset Token** / **Copy Token** and copy the bot token. Treat it like a password.
 5. Open **Installation** and enable **User Install** (installation context for your Discord account). Do not enable **Guild Install**: the bot must not be added to a server.
 6. Use the install link shown there to install the app to your account, with the `applications.commands` scope.
-7. Paste the token into Crafty **Server Settings**, confirm it, and click **Save**.
+7. Paste the token into Breeze **Server Settings** and confirm it with the checkmark.
 8. In Discord, open the bot's profile and send it a private message. Use `/info` there.
 
 The bot only needs the default intents; do not enable privileged intents for this setup. If `/info` does not appear:
 
 - Make sure the app was installed to **your account** with the `applications.commands` scope (User Install), not to a server.
 - Check the status line under the token field. If it says the token was rejected, copy the token again from **Bot > Reset Token**.
-- Command propagation can take a few minutes. Restart Crafty once if the status is online but the command is still missing.
+- Command propagation can take a few minutes. Restart Breeze once if the status is online but the command is still missing.
 
 ### Use CraftIP
 
-1. Start your Minecraft server in Crafty.
+1. Start your Minecraft server in Breeze.
 2. Enable **CraftIP tunnel** in Server Settings / CraftIP options.
 3. Use the CraftIP address shown in the server overview.
 4. Make sure the Minecraft server is running and in online mode as required by your setup; CraftIP connects when the server is available.
@@ -120,7 +119,7 @@ The bot only needs the default intents; do not enable privileged intents for thi
 
 ## License & attribution
 
-Crafty includes and builds on work from multiple projects. You must follow the applicable licenses.
+Breeze includes and builds on work from multiple projects. You must follow the applicable licenses.
 
 ### Minecraft Server Creator (MCSC)
 
@@ -129,7 +128,7 @@ Crafty includes and builds on work from multiple projects. You must follow the a
 - License text: https://creativecommons.org/licenses/by-nc-sa/4.0/
 - Local license file: [LICENSE](./LICENSE)
 
-Crafty preserves MCSC attribution and is distributed under the CC BY-NC-SA 4.0 licensing terms applicable to the MCSC-derived project. If you share or adapt this project, follow CC BY-NC-SA 4.0 requirements: give appropriate credit, indicate changes, do not use it for commercial purposes, and distribute adaptations under the same license.
+Breeze preserves MCSC attribution and is distributed under the CC BY-NC-SA 4.0 licensing terms applicable to the MCSC-derived project. If you share or adapt this project, follow CC BY-NC-SA 4.0 requirements: give appropriate credit, indicate changes, do not use it for commercial purposes, and distribute adaptations under the same license.
 
 ### CraftIP
 
@@ -147,4 +146,4 @@ See [NOTICE.md](./NOTICE.md) for the project notice and attribution summary. Whe
 
 ## Privacy
 
-At startup, Crafty may send an anonymous usage event to `mcscreator.altervista.org` (random ID, event name, timestamp, app version). It does not send personal data or server files. Crafty may contact GitHub for updates, Mojang/PaperMC for server files, and Modrinth/CraftIP relay only when you use those features.
+At startup, Breeze may send an anonymous usage event to `mcscreator.altervista.org` (random ID, event name, timestamp, app version). It does not send personal data or server files. Breeze may contact GitHub for updates, Mojang/PaperMC for server files, and Modrinth/CraftIP relay only when you use those features.

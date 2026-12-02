@@ -259,26 +259,26 @@ class ServerSettingsPage(ServerPage):
         left.addWidget(backups_card)
         self.cards["BACKUPS & STARTUP"] = backups_card
 
-        # -------------------------------------------------- Crafty integration
+        # -------------------------------------------------- Breeze integration
         crafty_card = Card(padding=s.lg)
-        crafty_card.setObjectName(_("CRAFTY INTEGRATION"))
+        crafty_card.setObjectName(_("BREEZE INTEGRATION"))
         crafty_card.layout_.setSpacing(s.md)
-        crafty_card.layout_.addWidget(label(_("CRAFTY INTEGRATION"), "overline"))
+        crafty_card.layout_.addWidget(label(_("BREEZE INTEGRATION"), "overline"))
         self.player_tracking = QCheckBox(_("Track online players"))
         self._saved_player_tracking = sm.player_tracking_enabled(server)
         self.player_tracking.setChecked(self._saved_player_tracking)
         self.player_tracking.setToolTip(_(
-            "Crafty turns on the Query protocol (enable-query and query.port in "
+            "Breeze turns on the Query protocol (enable-query and query.port in "
             "server.properties) to read the online players. Query answers on UDP on the "
             "server port and shares the player names, the version and the plugins: it is "
-            "not reachable from the internet unless you forward UDP too. When off, Crafty "
+            "not reachable from the internet unless you forward UDP too. When off, Breeze "
             "leaves server.properties alone and shows only the player count."))
         self.player_tracking.toggled.connect(self._update_tracking_note)
         crafty_card.layout_.addWidget(self.player_tracking)
         self.tracking_note = label(_("The change applies at the next start."), "caption")
         self.tracking_note.hide()
         crafty_card.layout_.addWidget(self.tracking_note)
-        self.managed_note = label(_("Managed by Crafty while player tracking is on."),
+        self.managed_note = label(_("Managed by Breeze while player tracking is on."),
                                   "caption", wrap=True)
         crafty_card.layout_.addWidget(self.managed_note)
 
@@ -298,7 +298,7 @@ class ServerSettingsPage(ServerPage):
         self.discord_token.setEchoMode(QLineEdit.EchoMode.Password)
         self.discord_token.setPlaceholderText(_("Paste a Discord bot token"))
         self.discord_token.setToolTip(_(
-            "Stored encrypted on this PC. The bot is DM-only and runs while Crafty runs."))
+            "Stored encrypted on this PC. The bot is DM-only and runs while Breeze runs."))
         token_row = QHBoxLayout()
         token_row.setSpacing(s.sm)
         token_row.addWidget(Field(_("Discord bot token"), self.discord_token), 1)
@@ -320,7 +320,7 @@ class ServerSettingsPage(ServerPage):
         self.discord_status.setObjectName("DiscordBotStatus")
         crafty_card.layout_.addWidget(self.discord_status)
         crafty_card.layout_.addWidget(label(_(
-            "Stored encrypted on this PC. The bot is DM-only and runs while Crafty runs."),
+            "Stored encrypted on this PC. The bot is DM-only and runs while Breeze runs."),
             "caption", wrap=True))
         left.addWidget(crafty_card)
 
@@ -329,7 +329,7 @@ class ServerSettingsPage(ServerPage):
         self._discord_status_timer.timeout.connect(self._refresh_discord_status)
         self._discord_status_timer.start()
         self._refresh_discord_status()
-        self.cards["CRAFTY INTEGRATION"] = crafty_card
+        self.cards["BREEZE INTEGRATION"] = crafty_card
 
         # -------------------------------------------------- server.properties
         left.addWidget(label(_(
@@ -383,7 +383,7 @@ class ServerSettingsPage(ServerPage):
         title.setStyleSheet(f"color: {TOKENS.palette.danger_text};")
         danger.layout_.addWidget(title)
         danger.layout_.addWidget(label(
-            _("Removes the server from Crafty. You choose whether to delete its folder and "
+            _("Removes the server from Breeze. You choose whether to delete its folder and "
               "its backups too."), "muted", wrap=True))
         self.delete_button = button(_("Delete server"), "delete", variant="danger")
         self.delete_button.clicked.connect(lambda: self.delete_requested.emit(self.server.id))
@@ -529,7 +529,17 @@ class ServerSettingsPage(ServerPage):
         status = discord_bot.manager.status(self.server)
         detail = status.detail
         if status.state == "online":
-            text = _("Bot online as {name}", name=detail) if detail else _("Bot online")
+            base = _("Bot online as {name}", name=detail) if detail else _("Bot online")
+            if status.commands == "ready":
+                text = base + " · " + _("/info ready")
+            elif status.commands == "failed":
+                text = base + " · " + _(
+                    "/info is not registered: enable User Install with the "
+                    "applications.commands scope in the Discord Developer Portal.")
+            elif status.commands == "syncing":
+                text = base + " · " + _("Registering /info…")
+            else:
+                text = base
         elif status.state == "error":
             text = _("Bot offline · {detail}", detail=detail) if detail else _("Bot offline")
         elif status.state == "connecting":
@@ -538,7 +548,12 @@ class ServerSettingsPage(ServerPage):
             text = _("Bot offline · {detail}", detail=detail) if detail else _("Bot offline")
         if self.discord_status.text() != text:
             self.discord_status.setText(text)
-        role = "error" if status.state == "error" else "caption"
+        if status.state == "error":
+            role = "error"
+        elif status.state == "online" and status.commands == "failed":
+            role = "warning"
+        else:
+            role = "caption"
         if self.discord_status.property("role") != role:
             self.discord_status.setProperty("role", role)
             repolish(self.discord_status)
@@ -554,6 +569,26 @@ class ServerSettingsPage(ServerPage):
             self.discord_token.setPlaceholderText(_("Token saved (encrypted)"))
 
     def _confirm_discord_token(self) -> None:
+        """Save the pasted token right away and (re)start the bot.
+
+        Users expect the check mark to apply the token; waiting for the page
+        Save button used to leave the bot offline even though the field looked
+        confirmed.
+        """
+        token = self.discord_token.text().strip()
+        if not discord_bot.looks_like_token(token):
+            self.discord_status.setText(_(
+                "That doesn't look like a bot token. Copy it again from the "
+                "Discord Developer Portal."))
+            self.discord_status.setProperty("role", "error")
+            repolish(self.discord_status)
+            self.discord_token.setFocus()
+            return
+        if token != self._saved_discord_token:
+            discord_bot.set_token(self.server, token)
+            self._saved_discord_token = token
+            run_task(discord_bot.manager.reload(self.server), show_errors=False)
+            self._refresh_discord_status()
         self._set_discord_token_locked(True)
 
     def _edit_discord_token(self) -> None:
@@ -562,6 +597,11 @@ class ServerSettingsPage(ServerPage):
         self.discord_token.end(False)
 
     def _remove_discord_token(self) -> None:
+        if self._saved_discord_token:
+            discord_bot.set_token(self.server, "")
+            self._saved_discord_token = ""
+            run_task(discord_bot.manager.reload(self.server), show_errors=False)
+            self._refresh_discord_status()
         self.discord_token.setReadOnly(False)
         self.discord_token.setEnabled(True)
         self.discord_token.clear()

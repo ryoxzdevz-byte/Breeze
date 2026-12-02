@@ -1,4 +1,4 @@
-"""Public package interface for the Crafty."""
+"""Public package interface for the Breeze."""
 
 from ._pymcsc_check import ensure_pymcsc
 

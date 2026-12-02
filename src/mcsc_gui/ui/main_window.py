@@ -101,7 +101,7 @@ from mcsc_gui.utils import get_static_path
 
 logger = logging.getLogger(__name__)
 
-APP_TITLE = "Crafty"
+APP_TITLE = "Breeze"
 SERVER_PAGES: dict[str, type[ServerPage]] = {
     SERVER: ServerOverviewPage,
     CONSOLE: ServerConsolePage,
@@ -663,7 +663,7 @@ class MainWindow(QMainWindow):
             logger.exception("Can't save the tray hint flag")
             return
         if self.tray is not None:
-            self.tray.notify(_("Crafty is still running in the tray. "
+            self.tray.notify(_("Breeze is still running in the tray. "
                                "Right-click the icon to quit."))
 
     def stop_all_servers(self) -> None:

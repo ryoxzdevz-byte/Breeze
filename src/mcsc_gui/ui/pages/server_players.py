@@ -123,7 +123,7 @@ class PlayerAvatar(QLabel):
             self._manager.finished.connect(self._loaded)
         request = QNetworkRequest(QUrl(url))
         request.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader,
-                          QByteArray(b"Crafty"))
+                          QByteArray(b"Breeze"))
         reply = self._manager.get(request)
         self._replies.append(reply)
         return reply

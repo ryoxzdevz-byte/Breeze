@@ -140,8 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     debug = "--debug" in argv or mcssettings.DEBUG
     background = autostart.BACKGROUND_ARG in argv
     setup_logging(debug=debug)
-    logger.info("Starting Crafty (Qt)%s", " in the background" if background else "")
-    set_windows_app_id()  # before any window: taskbar shows Crafty, not Python
+    logger.info("Starting Breeze (Qt)%s", " in the background" if background else "")
+    set_windows_app_id()  # before any window: taskbar shows Breeze, not Python
     hide_child_consoles()  # pythonw: java servers must not open a terminal
 
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(

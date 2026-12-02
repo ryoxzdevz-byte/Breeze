@@ -9,9 +9,9 @@ from mcsc_gui.ui.widgets.motd_editor import (
 
 
 def test_motd_title_description_round_trip():
-    assert parse_motd("&aCrafty\\n&cPlay now") == ("&aCrafty", "&cPlay now")
+    assert parse_motd("&aBreeze\\n&cPlay now") == ("&aBreeze", "&cPlay now")
     assert parse_motd("One line") == ("One line", "")
-    assert join_motd("&aCrafty", "&cPlay now") == "§aCrafty\\n§cPlay now"
+    assert join_motd("&aBreeze", "&cPlay now") == "§aBreeze\\n§cPlay now"
     assert join_motd("One line", "") == "One line"
 
 
@@ -32,10 +32,10 @@ def test_editor_preview_updates_and_icon_is_saved_as_64px(qtbot, tmp_path):
 
     editor = MotdEditor()
     qtbot.addWidget(editor)
-    editor.set_value("&aCrafty\\n&cJoin us", server_dir=tmp_path)
-    assert editor.title_edit.text() == "&aCrafty"
+    editor.set_value("&aBreeze\\n&cJoin us", server_dir=tmp_path)
+    assert editor.title_edit.text() == "&aBreeze"
     assert editor.description_edit.text() == "&cJoin us"
-    assert editor.value() == "§aCrafty\\n§cJoin us"
+    assert editor.value() == "§aBreeze\\n§cJoin us"
     assert "#55ff55" in editor.preview_card.text()
 
     editor.title_edit.setText("&bNew title")

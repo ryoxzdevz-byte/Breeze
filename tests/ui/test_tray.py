@@ -47,11 +47,11 @@ def test_tray_menu_without_running_servers(qtbot):
     with mock.patch.object(sm, "get_servers", lambda: [fake_server(active=False)]):
         tray = TrayIcon()
         texts = menu_texts(tray)
-        assert texts[0] == "Open Crafty"
+        assert texts[0] == "Open Breeze"
         assert "No servers running" in texts
         assert texts[-1] == "Quit"
         assert not menu_action(tray, "Stop all servers").isEnabled()
-        assert tray.icon.toolTip() == "Crafty"
+        assert tray.icon.toolTip() == "Breeze"
 
 
 def test_tray_menu_lists_running_servers_and_emits(qtbot):
@@ -64,7 +64,7 @@ def test_tray_menu_lists_running_servers_and_emits(qtbot):
         tray.refresh()
         assert "2 servers running" in tray.icon.toolTip()
 
-        for text, signal in (("Open Crafty", tray.open_requested),
+        for text, signal in (("Open Breeze", tray.open_requested),
                              ("Stop all servers", tray.stop_all_requested),
                              ("Quit", tray.quit_requested)):
             with qtbot.waitSignal(signal, timeout=1000):

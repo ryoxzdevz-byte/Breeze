@@ -603,7 +603,7 @@ def test_main_window_sidebar_follows_server_pages(qtbot, bridge, tmp_path, make_
             assert window.navigator.current_route == Route(DASHBOARD)
             assert not window.sidebar.showing_server
 
-            # App-wide Crafty logs are reached from App Settings instead.
+            # App-wide Breeze logs are reached from App Settings instead.
             from mcsc_gui.ui.dialogs.app_settings import AppSettingsDialog  # noqa: PLC0415
             window.sidebar.settings_button.click()
             [dialog] = [d for d in window.findChildren(AppSettingsDialog)]

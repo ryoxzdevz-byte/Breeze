@@ -20,6 +20,7 @@ import stat
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import requests
@@ -30,7 +31,16 @@ from mcsc.exceptions import DownloadError
 from mcsc.versions import minecraft_version
 
 API_BASE = "https://api.modrinth.com/v2"
-USER_AGENT = "ryoxzdevz-byte/crafty/3.5.5 (CraftIP fusion)"
+
+
+def _app_version() -> str:
+    try:
+        return version("crafty")
+    except PackageNotFoundError:
+        return "dev"
+
+
+USER_AGENT = f"ryoxzdevz-byte/crafty/{_app_version()} (Breeze)"
 
 # Sidecars written next to an addon. A removal leaves the jar alone until the
 # server restarts; an install is downloaded and verified up front, then applied
@@ -479,7 +489,7 @@ def _meta_path(path: Path | str) -> Path:
 
 
 def read_meta(addon: Path | InstalledAddon) -> dict[str, str]:
-    """Return the Crafty sidecar metadata for an installed addon, if any."""
+    """Return the Breeze sidecar metadata for an installed addon, if any."""
     path = _target_path(addon)
     meta = _meta_path(path)
     if not meta.is_file():

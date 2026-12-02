@@ -92,7 +92,7 @@ class ConfigEditorPage(QWidget):
 
         # Player tracking rewrites these keys at every start: say so
         self.managed_hint = label(
-            _("Crafty manages enable-query and query.port to show the online players: they are "
+            _("Breeze manages enable-query and query.port to show the online players: they are "
               "turned back on at every start. Turn off \"Track online players\" in the server "
               "settings to change them."), "muted", wrap=True)
         self.managed_hint.setVisible(sm.manages_query_keys(server, filename))

@@ -61,12 +61,12 @@ def create_shortcuts(*, settings: UserSettings | None = None, disable: Iterable[
 
 
 class ShortcutPromptDialog(MessageDialog):
-    """Asked once at startup: "add Crafty to the desktop?"."""
+    """Asked once at startup: "add Breeze to the desktop?"."""
 
     def __init__(self, parent: QWidget, settings: UserSettings | None = None) -> None:
         super().__init__(
             parent, _("Add a desktop shortcut?"),
-            _("Do you want to add a Crafty shortcut to your desktop "
+            _("Do you want to add a Breeze shortcut to your desktop "
               "and to the {menu}? You can also do it later from the app settings.",
               menu=menu_name()),
             confirm=_("Yes, add it"), cancel=_("No, thanks"),

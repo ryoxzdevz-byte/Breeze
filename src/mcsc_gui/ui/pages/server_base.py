@@ -127,18 +127,18 @@ class ServerHeader(QWidget):
     def _show_auto_fix_result(self, report) -> None:
         name = self.server.config.name
         if report.changed and report.skipped:
-            message = _("Crafty fixed {count} issues in {name}; {failed} could not "
+            message = _("Breeze fixed {count} issues in {name}; {failed} could not "
                         "be fixed. Backups were saved next to the edited files.",
                         count=len(report.applied), failed=len(report.skipped), name=name)
         elif report.changed:
-            message = _("Crafty fixed {count} issues in {name}. "
+            message = _("Breeze fixed {count} issues in {name}. "
                         "Backups were saved next to the edited files.",
                         count=len(report.applied), name=name)
         elif report.skipped:
-            message = _("Crafty could not fix {count} issues in {name}. "
+            message = _("Breeze could not fix {count} issues in {name}. "
                         "See the app log.", count=len(report.skipped), name=name)
         elif report.diagnoses and len(report.diagnoses) > 1:
-            message = _("Crafty checked the errors reported by {name}. "
+            message = _("Breeze checked the errors reported by {name}. "
                         "They are already fixed or need no change.", name=name)
         else:
             message = _("No known startup error found in the latest log or "

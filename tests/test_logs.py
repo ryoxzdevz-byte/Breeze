@@ -34,7 +34,7 @@ def test_list_log_files_is_newest_first_and_reads_rotated_logs(tmp_path):
         "logs_2026-11-28.log",
     ]
     assert [item.source for item in files] == [
-        "Alpha", "Crafty", "Alpha", "Crafty",
+        "Alpha", "Breeze", "Alpha", "Breeze",
     ]
     assert files[1].read_lines() == ["third", "second", "first"]
     assert files[2].read_lines() == ["gz line"]

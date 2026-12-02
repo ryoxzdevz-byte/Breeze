@@ -1,7 +1,7 @@
 """Grouped ``server.properties`` settings shown on the server Settings page.
 
 The keys here are a safe, Play-Hosting-style subset of the vanilla properties
-file. Crafty-managed keys (``enable-query`` / ``query.port``) are deliberately
+file. Breeze-managed keys (``enable-query`` / ``query.port``) are deliberately
 absent: they are rewritten at every start while player tracking is on.
 """
 

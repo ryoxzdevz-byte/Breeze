@@ -1,5 +1,5 @@
 """
-Standalone updater window for Crafty.
+Standalone updater window for Breeze.
 
 The app copies this file to a temporary folder and runs it as a separate
 process right before quitting (see :func:`mcsc_gui.update.launch_updater`).
@@ -42,7 +42,7 @@ CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 
 TRANSLATIONS = {
     "it": {
-        "Updating Crafty": "Aggiornamento di Crafty",
+        "Updating Breeze": "Aggiornamento di Breeze",
         "Waiting for the app to close…": "In attesa della chiusura dell'app…",
         "Downloading and installing the update…": "Download e installazione dell'aggiornamento…",
         "Update complete": "Aggiornamento completato",
@@ -54,7 +54,7 @@ TRANSLATIONS = {
         "The app is still running. Close it and try again.":
             "L'app è ancora in esecuzione. Chiudila e riprova.",
         "Can't start pip: {error}": "Impossibile avviare pip: {error}",
-        "Open Crafty": "Apri Crafty",
+        "Open Breeze": "Apri Breeze",
         "Retry": "Riprova",
         "Close": "Chiudi",
         "Please wait until the update is finished.":
@@ -273,7 +273,7 @@ class UpdaterWindow:  # pragma: no cover - needs a display
         self.busy = False
 
         root = self.root = tk.Tk()
-        root.title(tr("Updating Crafty"))
+        root.title(tr("Updating Breeze"))
         root.configure(bg=COLORS["background"])
         root.geometry("560x400")
         root.minsize(440, 320)
@@ -294,7 +294,7 @@ class UpdaterWindow:  # pragma: no cover - needs a display
         frame = tk.Frame(root, bg=COLORS["background"], padx=20, pady=18)
         frame.pack(fill="both", expand=True)
 
-        self.title = tk.Label(frame, text=tr("Updating Crafty"),
+        self.title = tk.Label(frame, text=tr("Updating Breeze"),
                               bg=COLORS["background"], fg=COLORS["text"],
                               font=(base, 13, "bold"), anchor="w")
         self.title.pack(fill="x")
@@ -319,7 +319,7 @@ class UpdaterWindow:  # pragma: no cover - needs a display
 
         buttons = tk.Frame(frame, bg=COLORS["background"])
         buttons.pack(fill="x", pady=(14, 0))
-        self.open_button = self._button(buttons, tr("Open Crafty"),
+        self.open_button = self._button(buttons, tr("Open Breeze"),
                                         self.on_open, primary=True)
         self.retry_button = self._button(buttons, tr("Retry"), self.start)
         self.close_button = self._button(buttons, tr("Close"), self.root.destroy)
@@ -352,7 +352,7 @@ class UpdaterWindow:  # pragma: no cover - needs a display
 
     def start(self) -> None:
         self.busy = True
-        self.title.configure(text=self.tr("Updating Crafty"), fg=COLORS["text"])
+        self.title.configure(text=self.tr("Updating Breeze"), fg=COLORS["text"])
         self.show_buttons()
         self.progress.configure(mode="indeterminate")
         self.progress.start(12)
@@ -432,7 +432,7 @@ def run_headless(args: argparse.Namespace, tr: Translator, log: Log) -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Crafty updater")
+    parser = argparse.ArgumentParser(description="Breeze updater")
     parser.add_argument("--python", required=True, help="interpreter that runs pip")
     parser.add_argument("--package", required=True)
     parser.add_argument("--source", help="GitHub release archive to install")

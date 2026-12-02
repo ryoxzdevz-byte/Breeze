@@ -156,7 +156,7 @@ class MotdEditor(QWidget):
         form.setSpacing(s.xs)
         form.addWidget(label(_("Title"), "overline"))
         self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText(_("Crafty Server"))
+        self.title_edit.setPlaceholderText(_("Breeze Server"))
         self.title_edit.textChanged.connect(self._on_text_changed)
         form.addWidget(self.title_edit)
         form.addWidget(label(_("Description"), "overline"))
@@ -254,7 +254,7 @@ class MotdEditor(QWidget):
         self.changed.emit()
 
     def _update_preview(self) -> None:
-        title = self.title_edit.text() or _("Crafty Server")
+        title = self.title_edit.text() or _("Breeze Server")
         description = self.description_edit.text() or _("A Minecraft Server")
         self.preview_card.setText(
             f'<div style="font-family:Segoe UI,Arial;font-size:15px;">'

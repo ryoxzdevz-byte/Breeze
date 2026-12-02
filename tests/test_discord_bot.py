@@ -44,7 +44,9 @@ def test_token_shape_and_status_for_an_unconfigured_server(prefs):
     server = SimpleNamespace(id="no-token")
     assert discord_bot.manager.status(server).state == "offline"
     discord_bot.set_token(server, "MTIzNDU2Nzg5MDEyMzQ1Njc4.GaBcDe.abcdefghijklmnopqrstuvwxyz")
-    assert discord_bot.manager.status(server).state == "offline"
+    # A saved token means the startup task is about to connect: showing
+    # "offline" here would look like the bot had already failed.
+    assert discord_bot.manager.status(server).state == "connecting"
 
 
 def test_friendly_error_does_not_include_the_token():
@@ -72,7 +74,7 @@ def test_client_only_uses_default_intents_and_dm_only_slash_command(monkeypatch)
         def __init__(self, *, intents):
             self.intents = intents
             self.events = {}
-            self.user = SimpleNamespace(name="CraftyBot")
+            self.user = SimpleNamespace(name="BreezeBot")
 
         def event(self, callback):
             self.events[callback.__name__] = callback
@@ -137,14 +139,14 @@ def test_client_only_uses_default_intents_and_dm_only_slash_command(monkeypatch)
     asyncio.run(client.events["on_ready"]())
 
     assert tree.synced
-    assert client._crafty_synced is True  # pylint: disable=protected-access
-    assert [user.name for user in reported] == ["CraftyBot"]
+    assert client._breeze_synced is True  # pylint: disable=protected-access
+    assert [user.name for user in reported] == ["BreezeBot"]
 
 
 def test_info_data_uses_colored_name_description_and_live_players(monkeypatch):
     server = SimpleNamespace(
         id="srv", is_active=True,
-        config=SimpleNamespace(name="§aCrafty"),
+        config=SimpleNamespace(name="§aBreeze"),
         read_properties=lambda: {"motd": "§eHello there"},
     )
     status = SimpleNamespace(known=True, label=lambda: "3 / 20")
@@ -152,7 +154,7 @@ def test_info_data_uses_colored_name_description_and_live_players(monkeypatch):
 
     data = discord_bot.info_data(server)
 
-    assert data.title == "Crafty"
+    assert data.title == "Breeze"
     assert data.color == 0x55FF55
     assert data.description == "Hello there"
     assert data.state == "Online"
@@ -205,4 +207,4 @@ def test_build_embed_includes_image_and_fields(monkeypatch):
     assert embed.image_url == discord_bot.INFO_IMAGE_URL
     assert ("Status", "Online", True) in embed.fields
     assert ("Players", "1 / 10", True) in embed.fields
-    assert embed.footer == "Managed by Crafty"
+    assert embed.footer == "Managed by Breeze"

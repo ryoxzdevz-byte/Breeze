@@ -45,7 +45,7 @@ class CoreIsolationTests(unittest.TestCase):
 
 
 class LegacyRegistryTests(unittest.TestCase):
-    """servers.json written by Crafty < 3 must load with the same layout the app uses."""
+    """servers.json written by Breeze < 3 must load with the same layout the app uses."""
 
     def test_load_legacy_servers_json(self):
         with tempfile.TemporaryDirectory() as tmp:

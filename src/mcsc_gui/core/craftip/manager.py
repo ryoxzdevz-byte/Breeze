@@ -1,4 +1,4 @@
-"""CraftIP settings, identities and tunnel lifecycle for Crafty servers.
+"""CraftIP settings, identities and tunnel lifecycle for Breeze servers.
 
 The server registry and its JSON schema are left untouched: every CraftIP
 setting lives in the existing per-server preferences, while the private key is
@@ -311,7 +311,7 @@ async def stop_tunnel(server: MinecraftServer) -> None:
 
 
 async def stop_all_tunnels() -> None:
-    """Stop every CraftIP tunnel (used when Crafty quits)."""
+    """Stop every CraftIP tunnel (used when Breeze quits)."""
     with _clients_lock:
         clients = list(_clients.values())
         _clients.clear()

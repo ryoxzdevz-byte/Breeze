@@ -73,11 +73,11 @@ class _Logo(QWidget):
         layout.setContentsMargins(TOKENS.spacing.xs, TOKENS.spacing.sm, 0, TOKENS.spacing.md)
         layout.setSpacing(TOKENS.spacing.sm + 2)
         # Draw the wordmark as real text: scaling the wide raster lockup into
-        # the narrow sidebar made the "Crafty" letters blurry/cropped.
+        # the narrow sidebar made the "Breeze" letters blurry/cropped.
         mark = QLabel(self)
         mark.setObjectName("SidebarBrandIcon")
-        mark.setToolTip("Crafty")
-        mark.setAccessibleName("Crafty")
+        mark.setToolTip("Breeze")
+        mark.setAccessibleName("Breeze")
         pixmap = QPixmap(str(get_static_path("logo-512.png")))
         if not pixmap.isNull():
             dpr = self.devicePixelRatioF()
@@ -89,9 +89,9 @@ class _Logo(QWidget):
             mark.setPixmap(scaled)
         texts = QVBoxLayout()
         texts.setSpacing(0)
-        wordmark = label("Crafty", "display")
+        wordmark = label("Breeze", "display")
         wordmark.setObjectName("SidebarBrandText")
-        wordmark.setToolTip("Crafty")
+        wordmark.setToolTip("Breeze")
         font = QFont(TOKENS.typography.display_family)
         font.setPixelSize(19)
         font.setBold(True)

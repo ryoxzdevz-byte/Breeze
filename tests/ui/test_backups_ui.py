@@ -80,7 +80,7 @@ def test_import_invalid_archive_shows_error(qtbot, host, bridge):
     with mock.patch.object(sm, "inspect_archive", side_effect=InvalidArchiveError("bad")):
         dialog.load_archive("bad.zip")
         qtbot.waitUntil(lambda: dialog.error_label.isVisibleTo(dialog), timeout=2000)
-    assert dialog.error_label.text() == "This file is not a valid Crafty backup or export"
+    assert dialog.error_label.text() == "This file is not a valid Breeze backup or export"
     assert dialog.source is None and not dialog.import_button.isEnabled()
 
 

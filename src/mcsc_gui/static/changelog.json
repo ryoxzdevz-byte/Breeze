@@ -2,6 +2,30 @@
   "schema": 1,
   "releases": [
     {
+      "version": "3.7.0",
+      "date": "2026-12-02",
+      "title": {
+        "en": "Breeze: new name, new icon and instant Discord bot setup",
+        "it": "Breeze: nuovo nome, nuova icona e configurazione Discord immediata"
+      },
+      "highlights": {
+        "en": [
+          "The app is now called Breeze everywhere: window title, sidebar, tray, dialogs, installer, updater and documentation",
+          "New Breeze-inspired icon: a pale-blue wind spirit based on the Minecraft Breeze mob, used by the window, taskbar, tray, About dialog, shortcuts, installer and updater",
+          "The Discord token checkmark now saves the token and starts or reloads the bot immediately, without waiting for the page Save button; a malformed token shows a clear error",
+          "The DM-only bot now leaves any server it was invited to and still registers /info for user installs; the status line says when the command is ready or which Developer Portal scope is missing",
+          "Shortcuts and autostart entries left by the old Crafty and Minecraft Server Creator names are cleaned up automatically"
+        ],
+        "it": [
+          "L'app ora si chiama Breeze ovunque: titolo della finestra, barra laterale, tray, finestre, installer, updater e documentazione",
+          "Nuova icona ispirata a Breeze: uno spirito del vento azzurro basato sul mob Breeze di Minecraft, usata da finestra, barra delle applicazioni, tray, finestra Informazioni, collegamenti, installer e updater",
+          "Il check del token Discord ora salva il token e avvia o ricarica subito il bot, senza attendere il pulsante Salva della pagina; un token malformato mostra un errore chiaro",
+          "Il bot solo-DM ora esce da qualsiasi server in cui fosse stato invitato e registra comunque /info per l'installazione utente; la riga di stato indica quando il comando è pronto o quale scope manca nel Developer Portal",
+          "I collegamenti e le voci di avvio automatico lasciati dai vecchi nomi Crafty e Minecraft Server Creator vengono rimossi automaticamente"
+        ]
+      }
+    },
+    {
       "version": "3.6.2",
       "date": "2026-12-01",
       "title": {
@@ -15,7 +39,7 @@
           "Fixed cramped layout and distances: logs content starts in the right place, the config editor has its own toolbar with a larger search, and the 1240x660 window fits without clipping",
           "Discord bot connects with default intents only, so it no longer stays offline when the privileged Message Content intent is disabled; commands sync globally for DM user installs and the settings page shows the live bot status and a clear token error",
           "Discord is DM-only: never invite the bot to a server; use /info in a private conversation and only the account that messages it can control the server",
-          "README now uses real Crafty screenshots and documents the DM-only Discord setup with checkmark/pencil token controls"
+          "README now uses real Breeze screenshots and documents the DM-only Discord setup with checkmark/pencil token controls"
         ],
         "it": [
           "Nuovo look Graphite: superfici nero/quasi-nero e grigio scuro, pannelli piatti, angoli meno arrotondati e accento neutro, così l'app sembra uno strumento desktop normale e non un template decorato",
@@ -23,7 +47,7 @@
           "Corretti layout e distanze compressi: il contenuto dei log parte dal punto giusto, l'editor di configurazione ha una barra strumenti dedicata con ricerca più grande, e la finestra 1240x660 non taglia più nulla",
           "Il bot Discord si connette solo con gli intent di default, quindi non resta più offline quando l'intent privilegiato Message Content è disattivato; i comandi si sincronizzano globalmente per l'installazione utente in DM e la pagina impostazioni mostra lo stato live del bot e un errore chiaro sul token",
           "Discord è solo DM: non invitare mai il bot in un server; usa /info in una conversazione privata e solo l'account che gli scrive può controllare il server",
-          "Il README usa ora screenshot reali di Crafty e documenta la configurazione Discord solo-DM con i controlli token check/matita"
+          "Il README usa ora screenshot reali di Breeze e documenta la configurazione Discord solo-DM con i controlli token check/matita"
         ]
       }
     },
@@ -58,14 +82,14 @@
       },
       "highlights": {
         "en": [
-          "Discord bot commands now sync per guild and globally, so slash commands appear reliably; the bot stays online while Crafty runs",
+          "Discord bot commands now sync per guild and globally, so slash commands appear reliably; the bot stays online while Breeze runs",
           "MOTD color codes entered in the editor are converted to Minecraft section signs and written safely, so colors render in-game instead of showing raw codes",
           "Mods/plugins detection is more reliable, already-installed projects no longer show Add, and installed addons can be updated to the latest compatible version",
           "Console input now suggests common commands and online player names; the Overview shows live TPS from server output",
           "CraftIP relay reconnects cleanly when a stale tunnel is still registered, and overlay dialogs scroll to fit smaller windows"
         ],
         "it": [
-          "I comandi del bot Discord ora si sincronizzano per guild e globalmente, così gli slash command compaiono in modo affidabile; il bot resta online mentre Crafty è in esecuzione",
+          "I comandi del bot Discord ora si sincronizzano per guild e globalmente, così gli slash command compaiono in modo affidabile; il bot resta online mentre Breeze è in esecuzione",
           "I codici colore del MOTD inseriti nell'editor vengono convertiti nei section sign di Minecraft e scritti in modo sicuro, così i colori si vedono in gioco invece dei codici grezzi",
           "Il rilevamento di mod/plugin è più affidabile, i progetti già installati non mostrano più Aggiungi, e gli addon installati possono essere aggiornati all'ultima versione compatibile",
           "L'input della console ora suggerisce comandi comuni e nomi dei giocatori online; la panoramica mostra i TPS live dall'output del server",
@@ -82,13 +106,13 @@
       },
       "highlights": {
         "en": [
-          "Server Settings now has a masked Discord bot token stored encrypted on this PC; the bot stays online while Crafty runs, including tray-only starts",
+          "Server Settings now has a masked Discord bot token stored encrypted on this PC; the bot stays online while Breeze runs, including tray-only starts",
           "The info command shows an embedded status card with image, colored name, description and live player count, plus Start/Stop and Restart buttons",
           "Forge servers now browse mods correctly: combined ids such as 1.20.1-47.3.0 are translated to the Minecraft version Modrinth understands",
           "The fixed app window is 140 px shorter, so it fits better on smaller screens"
         ],
         "it": [
-          "In Server Settings c'è ora un token bot Discord mascherato e salvato crittografato su questo PC; il bot resta online mentre Crafty è in esecuzione, anche solo nel tray",
+          "In Server Settings c'è ora un token bot Discord mascherato e salvato crittografato su questo PC; il bot resta online mentre Breeze è in esecuzione, anche solo nel tray",
           "Il comando info mostra una card incorporata con immagine, nome colorato, descrizione e conteggio giocatori in tempo reale, più i pulsanti Start/Stop e Restart",
           "I server Forge ora mostrano le mod correttamente: gli id combinati come 1.20.1-47.3.0 vengono convertiti nella versione Minecraft che Modrinth capisce",
           "La finestra fissa è più bassa di 140 px e si adatta meglio agli schermi piccoli"
@@ -128,7 +152,7 @@
         "en": [
           "Auto fix is now a button on every server: it reads latest.log and the live console, identifies the startup error and repairs only the values that error points to",
           "Each repair keeps comments and unrelated settings intact, saves a backup next to the file, and reinstalls the server jar only when the log shows an incomplete or corrupt install",
-          "The automatic config rewrite before every start is gone: Crafty no longer changes server settings unless you press Auto fix",
+          "The automatic config rewrite before every start is gone: Breeze no longer changes server settings unless you press Auto fix",
           "The guided settings search precomputes its index and creates only matching rows, so large option lists stay responsive",
           "The advanced Configuration search is debounced, and legacy white-list / whitelist aliases now appear once in the guided editor",
           "App Settings now controls the optional full config scan performed when Auto fix runs"
@@ -136,7 +160,7 @@
         "it": [
           "Auto fix è ora un pulsante su ogni server: legge la latest.log e la console attuale, individua l'errore di avvio e corregge solo i valori indicati da quell'errore",
           "Ogni correzione conserva commenti e impostazioni non correlate, salva un backup accanto al file e reinstalla la jar solo quando il log mostra un'installazione incompleta o corrotta",
-          "La riscrittura automatica della configurazione prima di ogni avvio è stata rimossa: Crafty non cambia più le impostazioni del server senza che tu prema Auto fix",
+          "La riscrittura automatica della configurazione prima di ogni avvio è stata rimossa: Breeze non cambia più le impostazioni del server senza che tu prema Auto fix",
           "La ricerca dell'editor configurazioni guidato precalcola l'indice e crea solo le righe corrispondenti, così le liste lunghe restano fluide",
           "La ricerca nella Configurazione avanzata è ora ritardata di 140 ms e i vecchi alias white-list / whitelist compaiono una sola volta nell'editor guidato",
           "Le Impostazioni app controllano ora l'eventuale scansione completa della configurazione eseguita da Auto fix"
@@ -152,7 +176,7 @@
       },
       "highlights": {
         "en": [
-          "Crafty repairs known-bad config values before start: YAML lists saved as text no longer crash Paper and Purpur, and each edited file gets a backup first",
+          "Breeze repairs known-bad config values before start: YAML lists saved as text no longer crash Paper and Purpur, and each edited file gets a backup first",
           "The guided config editor no longer turns YAML lists into strings when saving; switches and dropdowns in the raw editor stay visible after filtering",
           "Automatic config repair can be turned off in App Settings",
           "The Logs page puts a server's latest.log first and has a Latest button to jump back to it",
@@ -160,7 +184,7 @@
           "Installed add-ons found through search now show a Delete button that queues removal for the next restart"
         ],
         "it": [
-          "Crafty corregge i valori di configurazione danneggiati prima dell'avvio: le liste YAML salvate come testo non fanno più crashare Paper e Purpur, e ogni file modificato viene prima backuppato",
+          "Breeze corregge i valori di configurazione danneggiati prima dell'avvio: le liste YAML salvate come testo non fanno più crashare Paper e Purpur, e ogni file modificato viene prima backuppato",
           "L'editor configurazioni guidato non trasforma più le liste YAML in stringhe durante il salvataggio; interruttori e menu a tendina dell'editor grezzo restano visibili dopo la ricerca",
           "La correzione automatica della configurazione si può disattivare dalle Impostazioni app",
           "La pagina Log mette per prima la latest.log del server e ha un pulsante Più recente per tornarci",
@@ -179,21 +203,21 @@
       "highlights": {
         "en": [
           "Pages always open at the top: changing section no longer jumps you to the bottom of Mods, Plugins or Installed",
-          "Player and whitelist faces now load even when a name has no local UUID: Crafty resolves it with Mojang and caches it for Crafatar",
+          "Player and whitelist faces now load even when a name has no local UUID: Breeze resolves it with Mojang and caches it for Crafatar",
           "The guided config editor is much faster: groups open on click, rows are built only when needed and searching no longer lags",
-          "Options already edited in Server Settings, the MOTD card or by Crafty itself no longer appear a second time in the guided editor",
+          "Options already edited in Server Settings, the MOTD card or by Breeze itself no longer appear a second time in the guided editor",
           "Boolean switches refresh correctly in both editors, including nested options; the window is slightly narrower and 100 px taller",
           "Installed mods and plugins are hidden while browsing popular results, but an explicit search still finds them and marks them as installed",
-          "The Crafty wordmark in the top-left is drawn as crisp text next to the icon instead of a stretched image"
+          "The Breeze wordmark in the top-left is drawn as crisp text next to the icon instead of a stretched image"
         ],
         "it": [
           "Le pagine si aprono sempre dall'alto: cambiare sezione non porta più in fondo a Mod, Plugin o Installati",
-          "Le facce in Giocatori e Whitelist si caricano anche senza UUID locale: Crafty lo risolve con Mojang e lo memorizza per Crafatar",
+          "Le facce in Giocatori e Whitelist si caricano anche senza UUID locale: Breeze lo risolve con Mojang e lo memorizza per Crafatar",
           "L'editor configurazioni guidato è molto più veloce: i gruppi si aprono al clic, le righe si creano solo quando servono e la ricerca non scatta più",
-          "Le opzioni già modificabili in Impostazioni server, nella scheda MOTD o gestite da Crafty non compaiono una second volta nell'editor guidato",
+          "Le opzioni già modificabili in Impostazioni server, nella scheda MOTD o gestite da Breeze non compaiono una second volta nell'editor guidato",
           "Gli interruttori booleani si aggiornano correttamente in entrambi gli editor, anche nelle opzioni annidate; la finestra è un po' più stretta e 100 px più alta",
           "Mod e plugin già installati non compaiono durante la navigazione dei risultati popolari, ma una ricerca esplicita li trova e li segna come installati",
-          "Il nome Crafty in alto a sinistra è ora testo nitido accanto all'icona invece di un'immagine allungata"
+          "Il nome Breeze in alto a sinistra è ora testo nitido accanto all'icona invece di un'immagine allungata"
         ]
       }
     },
@@ -213,7 +237,7 @@
           "New MOTD editor: title and description with Minecraft colour codes, server icon from server-icon.png and a live preview like the server list",
           "Mods and Plugins no longer show installed-file strips; they stay separate sections, and results use Next/Previous pages of eight instead of endless scrolling",
           "Lower RAM usage at idle and under load, while keeping the maximum you configured",
-          "Crafty-only branding in the top-left, outlined and less cramped rows in the log file list, and other menu and UI polish",
+          "Breeze-only branding in the top-left, outlined and less cramped rows in the log file list, and other menu and UI polish",
           "Everything from 3.4.1 is still here: CraftIP .t.craftip.net addresses with automatic migration, addons checked before install and applied on restart, removals applied on restart, separate addon sections, Settings with only the six essentials and per-server Logs"
         ],
         "it": [
@@ -224,7 +248,7 @@
           "Nuovo editor MOTD: titolo e descrizione con i codici colore di Minecraft, icona del server da server-icon.png e anteprima in tempo reale come nella lista server",
           "Mod e Plugin non mostrano più le strisce dei file installati: restano sezioni separate e i risultati usano pagine Successivo/Precedente da otto elementi invece dello scorrimento infinito",
           "Meno RAM usata a riposo e sotto carico, mantenendo il massimo che hai impostato",
-          "Solo il marchio Crafty in alto a sinistra, righe dei log contornate e meno affollate e altri ritocchi al menu e all'interfaccia",
+          "Solo il marchio Breeze in alto a sinistra, righe dei log contornate e meno affollate e altri ritocchi al menu e all'interfaccia",
           "Tutto della 3.4.1 resta: indirizzi CraftIP .t.craftip.net con migrazione automatica, addon controllati prima dell'installazione e applicati al riavvio, rimozioni applicate al riavvio, sezioni addon separate, Impostazioni con le sole sei chiavi essenziali e Log per server"
         ]
       }
@@ -287,12 +311,12 @@
       "highlights": {
         "en": [
           "Addons has a new Installed tab: it lists the plugins and mods already on the server, including both kinds on hybrid servers",
-          "The new Logs option in the app menu collects Crafty logs and every server's Minecraft logs, newest first",
+          "The new Logs option in the app menu collects Breeze logs and every server's Minecraft logs, newest first",
           "Select a log to read its last lines from newest to oldest; rotated .gz logs are supported too"
         ],
         "it": [
           "Negli Addon c'è una nuova scheda Installati: elenca i plugin e i mod già presenti sul server, anche entrambi i tipi sui server ibridi",
-          "La nuova opzione Log nel menu dell'app raccoglie i log di Crafty e quelli di Minecraft di ogni server, dal più recente",
+          "La nuova opzione Log nel menu dell'app raccoglie i log di Breeze e quelli di Minecraft di ogni server, dal più recente",
           "Seleziona un log per leggere le ultime righe dal più recente al più vecchio; supportati anche i log .gz ruotati"
         ]
       }
@@ -301,19 +325,19 @@
       "version": "3.3.0",
       "date": "2026-11-29",
       "title": {
-        "en": "Crafty: MCSC and CraftIP together",
-        "it": "Crafty: MCSC e CraftIP insieme"
+        "en": "Breeze: MCSC and CraftIP together",
+        "it": "Breeze: MCSC e CraftIP insieme"
       },
       "highlights": {
         "en": [
-          "The app is now Crafty: the familiar Minecraft Server Creator interface, with CraftIP built in",
+          "The app is now Breeze: the familiar Minecraft Server Creator interface, with CraftIP built in",
           "Config files for every fork appear in the editor, with plain-language explanations and switches for booleans",
           "Addons are split into Plugins and Mods, with icons, popular results shown automatically and strict version/fork compatibility",
           "Change a stopped server's Minecraft version: worlds, addons and configs are kept and a backup is made first",
           "Updates are checked against GitHub releases and installed from the release source"
         ],
         "it": [
-          "L'app ora si chiama Crafty: la consueta interfaccia di Minecraft Server Creator, con CraftIP integrato",
+          "L'app ora si chiama Breeze: la consueta interfaccia di Minecraft Server Creator, con CraftIP integrato",
           "I file di configurazione di ogni fork appaiono nell'editor, con spiegazioni semplici e interruttori per i booleani",
           "Gli addon sono divisi in Plugin e Mod, con icone, risultati popolari automatici e compatibilità stretta con versione e fork",
           "Puoi cambiare la versione di Minecraft di un server spento: mondi, addon e configurazioni vengono conservati e viene creato un backup",
@@ -325,12 +349,12 @@
       "version": "3.2.2",
       "highlights": {
         "en": [
-          "Automatic updates: Crafty installs new versions by itself, at startup or when no server is running, and reopens just as it was. No more clicking Update",
+          "Automatic updates: Breeze installs new versions by itself, at startup or when no server is running, and reopens just as it was. No more clicking Update",
           "Fixed the update check: some new versions weren't detected",
           "Changing the language or the title bar in the App Settings now applies right away, without restarting the app"
         ],
         "it": [
-          "Aggiornamenti automatici: Crafty installa da solo le nuove versioni, all'avvio o quando nessun server è acceso, e si riapre com'era. Non serve più cliccare su Aggiorna",
+          "Aggiornamenti automatici: Breeze installa da solo le nuove versioni, all'avvio o quando nessun server è acceso, e si riapre com'era. Non serve più cliccare su Aggiorna",
           "Corretto il controllo degli aggiornamenti: alcune nuove versioni non venivano rilevate",
           "Il cambio di lingua o della barra del titolo nelle Impostazioni dell'app ora ha effetto subito, senza riavviare l'app"
         ]
@@ -340,10 +364,10 @@
       "version": "3.2.1",
       "highlights": {
         "en": [
-          "Shutting down or restarting the PC while Crafty runs in the tray now stops your servers safely: Windows waits for them to save their worlds before turning off"
+          "Shutting down or restarting the PC while Breeze runs in the tray now stops your servers safely: Windows waits for them to save their worlds before turning off"
         ],
         "it": [
-          "Spegnendo o riavviando il PC mentre Crafty è nell'area di notifica, i server vengono ora arrestati in sicurezza: Windows aspetta che salvino i mondi prima di spegnersi"
+          "Spegnendo o riavviando il PC mentre Breeze è nell'area di notifica, i server vengono ora arrestati in sicurezza: Windows aspetta che salvino i mondi prima di spegnersi"
         ]
       }
     },
@@ -356,8 +380,8 @@
       },
       "highlights": {
         "en": [
-          "Crafty now lives in the system tray: closing the window keeps the app and your servers running. Open it or quit from the tray icon",
-          "Crafty starts with Windows, straight into the tray. It's on by default: turn it off in the App Settings",
+          "Breeze now lives in the system tray: closing the window keeps the app and your servers running. Open it or quit from the tray icon",
+          "Breeze starts with Windows, straight into the tray. It's on by default: turn it off in the App Settings",
           "Choose which servers start by themselves when the app opens, from the server settings or the dashboard context menu",
           "See who's online: the player count on each server card, and the names of the online players on the server page",
           "Stats history: online players, CPU and RAM are saved while a server runs and shown as trend charts from the server page",
@@ -365,8 +389,8 @@
           "Interface improvements and fixes: disk activity in the stats history, exact values when hovering a chart, the server's own colors in the console, and many small visual touches"
         ],
         "it": [
-          "Crafty ora resta nell'area di notifica: chiudendo la finestra l'app e i tuoi server restano attivi. Aprila o esci dall'icona nell'area di notifica",
-          "Crafty si avvia con Windows, direttamente nell'area di notifica. È attivo di default: puoi disattivarlo dalle Impostazioni dell'app",
+          "Breeze ora resta nell'area di notifica: chiudendo la finestra l'app e i tuoi server restano attivi. Aprila o esci dall'icona nell'area di notifica",
+          "Breeze si avvia con Windows, direttamente nell'area di notifica. È attivo di default: puoi disattivarlo dalle Impostazioni dell'app",
           "Scegli quali server avviare da soli all'apertura dell'app, dalle impostazioni del server o dal menu contestuale della dashboard",
           "Scopri chi è online: il numero di giocatori su ogni scheda dei server e i nomi dei giocatori online nella pagina del server",
           "Storico statistiche: giocatori online, CPU e RAM vengono salvati mentre il server è acceso e mostrati come grafici dalla pagina del server",

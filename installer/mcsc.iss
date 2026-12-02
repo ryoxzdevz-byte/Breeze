@@ -1,4 +1,4 @@
-; Inno Setup script of the Crafty installer.
+; Inno Setup script of the Breeze installer.
 ; Don't compile it directly: run `python installer/build_installer.py`, which
 ; prepares the private Python in build\installer\stage and passes AppVersion,
 ; StageDir and OutputDir to ISCC.
@@ -13,11 +13,11 @@
   #define OutputDir "..\dist\installer"
 #endif
 
-#define AppName "Crafty"
+#define AppName "Breeze"
 #define AppUrl "https://github.com/ryoxzdevz-byte/crafty"
 ; Same AppUserModelID as mcsc_gui.core.shortcuts: the taskbar groups the
 ; window with its shortcut and pinning it relaunches the app.
-#define AppUserModelId "crafty.Crafty"
+#define AppUserModelId "breeze.Breeze"
 
 [Setup]
 ; Never change AppId: it's how a new installer recognises an older install.
@@ -43,15 +43,15 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#OutputDir}
-OutputBaseFilename=crafty-setup-{#AppVersion}
+OutputBaseFilename=breeze-setup-{#AppVersion}
 SetupIconFile=..\src\mcsc_gui\static\logo.ico
-UninstallDisplayIcon={app}\crafty.ico
+UninstallDisplayIcon={app}\breeze.ico
 UninstallDisplayName={#AppName}
 WizardStyle=modern
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
-; Close a running Crafty (its Python holds the Qt DLLs) before replacing files
+; Close a running Breeze (its Python holds the Qt DLLs) before replacing files
 CloseApplications=yes
 RestartApplications=no
 ShowLanguageDialog=auto
@@ -72,25 +72,37 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; versions or from packages the updater installed. User data (servers,
 ; settings, logs) lives in %LOCALAPPDATA%\mcsc and is never touched.
 Type: filesandordirs; Name: "{app}\python"
+; The old product names left their icon and shortcuts behind.
+Type: files; Name: "{app}\crafty.ico"
+Type: files; Name: "{app}\mcsc.ico"
+Type: files; Name: "{autoprograms}\Crafty.lnk"
+Type: files; Name: "{autodesktop}\Crafty.lnk"
+Type: files; Name: "{autoprograms}\Minecraft Server Creator.lnk"
+Type: files; Name: "{autodesktop}\Minecraft Server Creator.lnk"
 
 [Files]
 Source: "{#StageDir}\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\src\mcsc_gui\static\logo.ico"; DestDir: "{app}"; DestName: "crafty.ico"; Flags: ignoreversion
+Source: "..\src\mcsc_gui\static\logo.ico"; DestDir: "{app}"; DestName: "breeze.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\crafty.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\crafty.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\breeze.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\breeze.ico"; Comment: "{cm:AppComment}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "-m mcsc_gui"; WorkingDir: "{%USERPROFILE}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
 ; Login autostart entry: created, updated and removed by the app itself
-; (mcsc_gui.core.autostart, Settings > Start Crafty when Windows starts). The
+; (mcsc_gui.core.autostart, Settings > Start Breeze when Windows starts). The
 ; installer writes nothing (ValueType: none) and only removes it on uninstall,
 ; together with the enabled/disabled state Task Manager keeps for it.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Breeze"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "Breeze"; Flags: uninsdeletevalue dontcreatekey
+; Entries written by the older product names.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Crafty"; Flags: uninsdeletevalue dontcreatekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "Crafty"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "MinecraftServerCreator"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "MinecraftServerCreator"; Flags: uninsdeletevalue dontcreatekey
 
 [UninstallDelete]
 ; Files created after the install: bytecode caches, packages and launchers

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crafty"
-version = "3.6.2"
-description = "Crafty - fusion of Minecraft Server Creator and CraftIP"
+version = "3.7.0"
+description = "Breeze - fusion of Minecraft Server Creator and CraftIP"
 authors = [{ name = "ryoxzdevz-byte" }]
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -43,6 +43,7 @@ namespaces = false
 
 [project.scripts]
 crafty = "mcsc_gui.__main__:main"
+breeze = "mcsc_gui.__main__:main"
 mcsc = "mcsc_gui.__main__:main"  # backward-compatible alias
 
 [tool.setuptools.package-data]

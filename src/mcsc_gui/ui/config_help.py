@@ -15,7 +15,7 @@ from mcsc_gui.core.translations import translate as _
 KEY_HELP: dict[str, str] = {
     # server.properties
     "motd": "The message shown under the server name in the multiplayer list. Use & for colors.",
-    "server-port": "The TCP port players connect to. It must match the port set in Crafty.",
+    "server-port": "The TCP port players connect to. It must match the port set in Breeze.",
     "max-players": "Maximum number of players allowed online at the same time.",
     "pvp": "Lets players damage each other. Turn it off for a peaceful/build server.",
     "difficulty": "How hard the world is: peaceful, easy, normal or hard.",
@@ -28,8 +28,8 @@ KEY_HELP: dict[str, str] = {
     "online-mode": "Checks player accounts with Mojang. Keep it on for public servers.",
     "allow-flight": "Allows flying without a plugin; may let players bypass anti-cheat checks.",
     "enable-command-block": "Lets command blocks run. Needed only if you use command blocks.",
-    "enable-query": "Crafty turns this on to read the online players. See the note above.",
-    "query.port": "UDP port used by the Query protocol. Crafty manages it for player tracking.",
+    "enable-query": "Breeze turns this on to read the online players. See the note above.",
+    "query.port": "UDP port used by the Query protocol. Breeze manages it for player tracking.",
     "generate-structures": "Generates villages, temples and other structures in new chunks.",
     "spawn-animals": "Whether animals spawn naturally.",
     "spawn-monsters": "Whether hostile mobs spawn at night or in dark places.",

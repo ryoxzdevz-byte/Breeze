@@ -82,7 +82,7 @@ translations = {
     "No updates available": "Nessun aggiornamento disponibile",
     "Checking for updates...": "Controllo aggiornamenti...",
     "Something went wrong": "Qualcosa è andato storto",
-    "Crafty Settings": "Impostazioni Crafty",
+    "Breeze Settings": "Impostazioni Breeze",
     "Coming soon": "Prossimamente",
     "Version: {version}": "Versione: {version}",
     "Update Now": "Aggiorna Ora",
@@ -152,7 +152,7 @@ translations = {
     "Creating shortcut": "Creazione collegamento",
     "Shortcut added to the desktop and the {menu}": "Collegamento aggiunto al desktop e al {menu}",
     "Add a desktop shortcut?": "Aggiungere un collegamento sul desktop?",
-    "Do you want to add a Crafty shortcut to your desktop and to the {menu}? You can also do it later from the app settings.": "Vuoi aggiungere un collegamento a Crafty sul desktop e nel {menu}? Puoi farlo anche più tardi dalle impostazioni dell'app.",
+    "Do you want to add a Breeze shortcut to your desktop and to the {menu}? You can also do it later from the app settings.": "Vuoi aggiungere un collegamento a Breeze sul desktop e nel {menu}? Puoi farlo anche più tardi dalle impostazioni dell'app.",
     "Yes, add it": "Sì, aggiungilo",
     "No, thanks": "No, grazie",
     "Open the app from the desktop and the {menu}.": "Apri l'app dal desktop e dal {menu}.",
@@ -174,8 +174,8 @@ translations = {
     "Busy…": "Occupato…",
     "Wait until the current operation on this server is finished": "Attendi la fine dell'operazione in corso su questo server",
     "Not enough disk space": "Spazio su disco insufficiente",
-    "This archive was created by a newer version of Crafty": "Questo archivio è stato creato da una versione più recente di Crafty",
-    "This file is not a valid Crafty backup or export": "Questo file non è un backup o un'esportazione di Crafty valida",
+    "This archive was created by a newer version of Breeze": "Questo archivio è stato creato da una versione più recente di Breeze",
+    "This file is not a valid Breeze backup or export": "Questo file non è un backup o un'esportazione di Breeze valida",
     "This backup belongs to a different server type": "Questo backup appartiene a un tipo di server diverso",
     "This folder doesn't look like a Minecraft server": "Questa cartella non sembra un server Minecraft",
     "The backup operation failed": "L'operazione di backup non è riuscita",
@@ -191,7 +191,7 @@ translations = {
     "Delete backup?": "Eliminare il backup?",
     "The backup of {date} will be deleted. This can't be undone.": "Il backup del {date} verrà eliminato. L'operazione non può essere annullata.",
     "Export server": "Esporta server",
-    "Crafty export": "Esportazione Crafty",
+    "Breeze export": "Esportazione Breeze",
     "Stop the server to back it up or restore a backup": "Ferma il server per eseguire o ripristinare un backup",
     "Stop the server to export it": "Ferma il server per esportarlo",
     "Backing up server {name}": "Backup del server {name}",
@@ -202,7 +202,7 @@ translations = {
     "Exporting server {name}": "Esportazione del server {name}",
     "Server exported": "Server esportato",
     "Import server": "Importa server",
-    "Import a server exported from Crafty, or an existing server folder (it is copied, never moved).": "Importa un server esportato da Crafty o la cartella di un server esistente (viene copiata, mai spostata).",
+    "Import a server exported from Breeze, or an existing server folder (it is copied, never moved).": "Importa un server esportato da Breeze o la cartella di un server esistente (viene copiata, mai spostata).",
     "Export file (.zip)": "File esportato (.zip)",
     "Server folder": "Cartella del server",
     "files": "file",
@@ -272,7 +272,7 @@ translations = {
     "MOVE THE SERVER": "SPOSTA IL SERVER",
     "Export the whole server to a single .zip, to keep it or import it on another PC.": "Esporta l'intero server in un unico .zip, per conservarlo o importarlo su un altro PC.",
     "DANGER ZONE": "ZONA PERICOLOSA",
-    "Removes the server from Crafty. You choose whether to delete its folder and its backups too.": "Rimuove il server da Crafty. Scegli tu se eliminare anche la sua cartella e i suoi backup.",
+    "Removes the server from Breeze. You choose whether to delete its folder and its backups too.": "Rimuove il server da Breeze. Scegli tu se eliminare anche la sua cartella e i suoi backup.",
     "A backup saves the whole server: world, settings and plugins. Use \"Back up now\", or turn on automatic backups.": "Un backup salva l'intero server: mondo, impostazioni e plugin. Usa \"Esegui backup ora\" o attiva i backup automatici.",
     # Clone server
     "Clone": "Clona",
@@ -303,11 +303,11 @@ translations = {
     "No servers running": "Nessun server in esecuzione",
     "Stop all servers": "Ferma tutti i server",
     "Quit": "Esci",
-    "Crafty is still running in the tray. Right-click the icon to quit.": "Crafty è ancora in esecuzione nell'area di notifica. Fai clic destro sull'icona per uscire.",
+    "Breeze is still running in the tray. Right-click the icon to quit.": "Breeze è ancora in esecuzione nell'area di notifica. Fai clic destro sull'icona per uscire.",
     "Stopping all servers...": "Arresto di tutti i server...",
     "All servers stopped": "Tutti i server sono stati fermati",
-    "Start Crafty when Windows starts": "Avvia Crafty all'avvio di Windows",
-    "Start Crafty when you log in": "Avvia Crafty all'accesso",
+    "Start Breeze when Windows starts": "Avvia Breeze all'avvio di Windows",
+    "Start Breeze when you log in": "Avvia Breeze all'accesso",
     "Starts in the system tray, without opening the window.": "Si avvia nell'area di notifica, senza aprire la finestra.",
     "Turned off from Task Manager: check the box to turn it back on.": "Disattivato da Gestione attività: seleziona la casella per riattivarlo.",
     "Keep running in the system tray when the window is closed": "Resta attivo nell'area di notifica quando chiudi la finestra",
@@ -326,9 +326,9 @@ translations = {
     "and {count} more": "e altri {count}",
     "Only some names are available: turn on player tracking in the server settings.": "Sono disponibili solo alcuni nomi: attiva il monitoraggio dei giocatori nelle impostazioni del server.",
     "Track online players": "Monitora i giocatori online",
-    "Crafty turns on the Query protocol (enable-query and query.port in server.properties) to read the online players. Query answers on UDP on the server port and shares the player names, the version and the plugins: it is not reachable from the internet unless you forward UDP too. When off, Crafty leaves server.properties alone and shows only the player count.": "Crafty attiva il protocollo Query (enable-query e query.port in server.properties) per leggere i giocatori online. Query risponde in UDP sulla porta del server e condivide i nomi dei giocatori, la versione e i plugin: non è raggiungibile da internet a meno che tu non apra anche la porta UDP. Se disattivato, Crafty non modifica server.properties e mostra solo il numero di giocatori.",
+    "Breeze turns on the Query protocol (enable-query and query.port in server.properties) to read the online players. Query answers on UDP on the server port and shares the player names, the version and the plugins: it is not reachable from the internet unless you forward UDP too. When off, Breeze leaves server.properties alone and shows only the player count.": "Breeze attiva il protocollo Query (enable-query e query.port in server.properties) per leggere i giocatori online. Query risponde in UDP sulla porta del server e condivide i nomi dei giocatori, la versione e i plugin: non è raggiungibile da internet a meno che tu non apra anche la porta UDP. Se disattivato, Breeze non modifica server.properties e mostra solo il numero di giocatori.",
     "The change applies at the next start.": "La modifica vale dal prossimo avvio.",
-    "Crafty manages enable-query and query.port to show the online players: they are turned back on at every start. Turn off \"Track online players\" in the server settings to change them.": "Crafty gestisce enable-query e query.port per mostrare i giocatori online: vengono riattivati a ogni avvio. Disattiva \"Monitora i giocatori online\" nelle impostazioni del server per modificarli.",
+    "Breeze manages enable-query and query.port to show the online players: they are turned back on at every start. Turn off \"Track online players\" in the server settings to change them.": "Breeze gestisce enable-query e query.port per mostrare i giocatori online: vengono riattivati a ogni avvio. Disattiva \"Monitora i giocatori online\" nelle impostazioni del server per modificarli.",
     "Stats history": "Storico statistiche",
     "History": "Storico",
     "LIVE STATS": "STATISTICHE IN TEMPO REALE",
@@ -386,10 +386,10 @@ translations = {
     # Discord bot
     "Discord bot token": "Token del bot Discord",
     "Paste a Discord bot token": "Incolla il token di un bot Discord",
-    "Stored encrypted on this PC. The bot is online while Crafty runs.":
-        "Salvato crittografato su questo PC. Il bot è online mentre Crafty è in esecuzione.",
-    "Stored encrypted on this PC. The bot is DM-only and runs while Crafty runs.":
-        "Salvato crittografato su questo PC. Il bot funziona solo in DM mentre Crafty è in esecuzione.",
+    "Stored encrypted on this PC. The bot is online while Breeze runs.":
+        "Salvato crittografato su questo PC. Il bot è online mentre Breeze è in esecuzione.",
+    "Stored encrypted on this PC. The bot is DM-only and runs while Breeze runs.":
+        "Salvato crittografato su questo PC. Il bot funziona solo in DM mentre Breeze è in esecuzione.",
     "Remove token": "Rimuovi token",
     "No token saved.": "Nessun token salvato.",
     "The saved token can't be decrypted.": "Il token salvato non può essere decifrato.",
@@ -397,11 +397,18 @@ translations = {
     "Bot is not running.": "Il bot non è in esecuzione.",
     "The token format looks wrong. Copy the bot token again.":
         "Il formato del token sembra errato. Copia di nuovo il token del bot.",
+    "That doesn't look like a bot token. Copy it again from the Discord Developer Portal.":
+        "Non sembra un token di bot. Copialo di nuovo dal Developer Portal di Discord.",
+    "Starting the bot…": "Avvio del bot…",
     "Connecting to Discord…": "Connessione a Discord…",
     "Bot stopped.": "Bot fermato.",
     "Connection lost. Retrying…": "Connessione persa. Nuovo tentativo…",
     "Bot online": "Bot online",
     "Bot online as {name}": "Bot online come {name}",
+    "/info ready": "/info pronto",
+    "Registering /info…": "Registrazione di /info…",
+    "/info is not registered: enable User Install with the applications.commands scope in the Discord Developer Portal.":
+        "/info non è registrato: abilita User Install con lo scope applications.commands nel Developer Portal di Discord.",
     "Bot offline": "Bot offline",
     "Bot offline · {detail}": "Bot offline · {detail}",
     "Discord rejected the token. Copy it again from the Developer Portal.":
@@ -417,7 +424,7 @@ translations = {
     "Online": "Online",
     "Offline": "Offline",
     "Status": "Stato",
-    "Managed by Crafty": "Gestito da Crafty",
+    "Managed by Breeze": "Gestito da Breeze",
     "The server is busy. Try again in a moment.":
         "Il server è occupato. Riprova tra un momento.",
     "Show the server status and controls": "Mostra lo stato del server e i comandi",
@@ -429,8 +436,8 @@ translations = {
     "Controls {name}. {hint}": "Controlla {name}. {hint}",
     "The message shown under the server name in the multiplayer list. Use & for colors.":
         "Il messaggio mostrato sotto il nome del server nella lista multigiocatore. Usa & per i colori.",
-    "The TCP port players connect to. It must match the port set in Crafty.":
-        "La porta TCP a cui si collegano i giocatori. Deve corrispondere alla porta impostata in Crafty.",
+    "The TCP port players connect to. It must match the port set in Breeze.":
+        "La porta TCP a cui si collegano i giocatori. Deve corrispondere alla porta impostata in Breeze.",
     "Maximum number of players allowed online at the same time.":
         "Numero massimo di giocatori online contemporaneamente.",
     "Lets players damage each other. Turn it off for a peaceful/build server.":
@@ -455,10 +462,10 @@ translations = {
         "Consente di volare senza plugin; può permettere di aggirare l'anti-cheat.",
     "Lets command blocks run. Needed only if you use command blocks.":
         "Consente l'esecuzione dei blocchi comando. Serve solo se usi blocchi comando.",
-    "Crafty turns this on to read the online players. See the note above.":
-        "Crafty lo attiva per leggere i giocatori online. Vedi la nota qui sopra.",
-    "UDP port used by the Query protocol. Crafty manages it for player tracking.":
-        "Porta UDP usata dal protocollo Query. Crafty la gestisce per il conteggio dei giocatori.",
+    "Breeze turns this on to read the online players. See the note above.":
+        "Breeze lo attiva per leggere i giocatori online. Vedi la nota qui sopra.",
+    "UDP port used by the Query protocol. Breeze manages it for player tracking.":
+        "Porta UDP usata dal protocollo Query. Breeze la gestisce per il conteggio dei giocatori.",
     "Generates villages, temples and other structures in new chunks.":
         "Genera villaggi, templi e altre strutture nei nuovi chunk.",
     "Whether animals spawn naturally.": "Se gli animali appaiono naturalmente.",
@@ -640,15 +647,15 @@ translations = {
     "WORLD": "MONDO",
     "SERVER": "SERVER",
     "BACKUPS & STARTUP": "BACKUP E AVVIO",
-    "CRAFTY INTEGRATION": "INTEGRAZIONE CRAFTY",
+    "BREEZE INTEGRATION": "INTEGRAZIONE BREEZE",
     "SERVER SETTINGS": "IMPOSTAZIONI SERVER",
     "These settings edit server.properties. Open Configuration for every fork file.":
         "Queste impostazioni modificano server.properties. Apri Configurazione per tutti i file del fork.",
     "Only the essentials are here. Advanced keys stay in Configuration.":
         "Qui ci sono solo le impostazioni essenziali. Le altre chiavi restano in Configurazione.",
     "Changes apply at the next start.": "Le modifiche si applicano al prossimo avvio.",
-    "Managed by Crafty while player tracking is on.":
-        "Gestito da Crafty quando il tracciamento giocatori è attivo.",
+    "Managed by Breeze while player tracking is on.":
+        "Gestito da Breeze quando il tracciamento giocatori è attivo.",
     # Change the server version while it is stopped
     "Change server version?": "Cambiare la versione del server?",
     "Change version": "Cambia versione",
@@ -753,7 +760,7 @@ translations = {
         "Ci sono modifiche non salvate nella configurazione. Vuoi scartarle?",
     # v3.5.0: MOTD editor
     "Title": "Titolo",
-    "Crafty Server": "Server Crafty",
+    "Breeze Server": "Server Breeze",
     "A Minecraft Server": "Un server Minecraft",
     "Black": "Nero",
     "Dark blue": "Blu scuro",
@@ -836,20 +843,20 @@ translations = {
     "saved as text that make Paper and Purpur crash.":
         "Correggi i valori danneggiati prima dell'avvio (con un backup), ad esempio "
         "le liste YAML salvate come testo che fanno crashare Paper e Purpur.",
-    "Crafty could not check the server config: {error}":
-        "Crafty non è riuscito a controllare la configurazione del server: {error}",
-    "Crafty fixed config issues in {name} before start: {count} fixed, "
+    "Breeze could not check the server config: {error}":
+        "Breeze non è riuscito a controllare la configurazione del server: {error}",
+    "Breeze fixed config issues in {name} before start: {count} fixed, "
     "{failed} could not be fixed. Backups were saved next to the edited files.":
-        "Crafty ha corretto problemi di configurazione in {name} prima dell'avvio: "
+        "Breeze ha corretto problemi di configurazione in {name} prima dell'avvio: "
         "{count} corretti, {failed} non correggibili. I backup sono stati salvati "
         "accanto ai file modificati.",
-    "Crafty fixed config issues in {name} before start: {count} fixed. "
+    "Breeze fixed config issues in {name} before start: {count} fixed. "
     "Backups were saved next to the edited files.":
-        "Crafty ha corretto problemi di configurazione in {name} prima dell'avvio: "
+        "Breeze ha corretto problemi di configurazione in {name} prima dell'avvio: "
         "{count} corretti. I backup sono stati salvati accanto ai file modificati.",
-    "Crafty found config issues it could not fix in {name}: {count} skipped. "
+    "Breeze found config issues it could not fix in {name}: {count} skipped. "
     "See the app log.":
-        "Crafty ha trovato problemi di configurazione non correggibili in {name}: "
+        "Breeze ha trovato problemi di configurazione non correggibili in {name}: "
         "{count} ignorati. Controlla il log dell'app.",
     # v3.5.3: manual Auto fix button
     "Auto fix": "Auto fix",
@@ -861,18 +868,18 @@ translations = {
     "Stop the server to use Auto fix": "Spegni il server per usare Auto fix",
     "Analyzing logs and repairing the server…":
         "Analisi dei log e riparazione del server…",
-    "Crafty fixed {count} issues in {name}; {failed} could not be fixed. "
+    "Breeze fixed {count} issues in {name}; {failed} could not be fixed. "
     "Backups were saved next to the edited files.":
-        "Crafty ha corretto {count} problemi in {name}; {failed} non sono stati "
+        "Breeze ha corretto {count} problemi in {name}; {failed} non sono stati "
         "corretti. I backup sono stati salvati accanto ai file modificati.",
-    "Crafty fixed {count} issues in {name}. Backups were saved next to the edited files.":
-        "Crafty ha corretto {count} problemi in {name}. I backup sono stati "
+    "Breeze fixed {count} issues in {name}. Backups were saved next to the edited files.":
+        "Breeze ha corretto {count} problemi in {name}. I backup sono stati "
         "salvati accanto ai file modificati.",
-    "Crafty could not fix {count} issues in {name}. See the app log.":
-        "Crafty non è riuscito a correggere {count} problemi in {name}. "
+    "Breeze could not fix {count} issues in {name}. See the app log.":
+        "Breeze non è riuscito a correggere {count} problemi in {name}. "
         "Controlla il log dell'app.",
-    "Crafty checked the errors reported by {name}. They are already fixed or need no change.":
-        "Crafty ha controllato gli errori segnalati da {name}. Sono già corretti "
+    "Breeze checked the errors reported by {name}. They are already fixed or need no change.":
+        "Breeze ha controllato gli errori segnalati da {name}. Sono già corretti "
         "oppure non richiedono modifiche.",
     "No known startup error found in the latest log or console of {name}.":
         "Nessun errore di avvio noto trovato nella latest.log o nella console di {name}.",

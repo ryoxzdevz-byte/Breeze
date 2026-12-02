@@ -50,7 +50,7 @@ from mcsc_gui.utils import get_static_path
 class AppSettingsDialog(OverlayDialog):
     # The user asked for the changelog: the dialog closes, the window opens it
     changelog_requested = Signal()
-    # App-wide Crafty logs moved out of the home menu into App Settings
+    # App-wide Breeze logs moved out of the home menu into App Settings
     app_logs_requested = Signal()
     # The settings were saved (their values): the window applies them, no restart
     saved = Signal(dict)
@@ -72,7 +72,7 @@ class AppSettingsDialog(OverlayDialog):
         about.addWidget(logo)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        texts.addWidget(label("Crafty", "title"))
+        texts.addWidget(label("Breeze", "title"))
         texts.addWidget(label(_("Version: {version}", version=get_current_version()), "muted"))
         about.addLayout(texts, 1)
         self.body.addLayout(about)
@@ -279,5 +279,5 @@ class AppSettingsDialog(OverlayDialog):
 
 def start_with_os_text() -> str:
     if platform.system() == "Windows":
-        return _("Start Crafty when Windows starts")
-    return _("Start Crafty when you log in")
+        return _("Start Breeze when Windows starts")
+    return _("Start Breeze when you log in")
