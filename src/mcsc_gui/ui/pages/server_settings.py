@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QCompleter, QFrame, QGridLayout, \
     QHBoxLayout, QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
@@ -27,7 +27,7 @@ from mcsc_gui.ui.server_setting_specs import BOOL, CHOICE, INT, GROUPS, SettingS
 from mcsc_gui.ui.tasks import run_blocking, run_task
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.card import Card
-from mcsc_gui.ui.widgets.common import button, icon_button, label, separator
+from mcsc_gui.ui.widgets.common import button, icon_button, label, repolish, separator
 from mcsc_gui.ui.widgets.ram_slider import RamSlider
 from mcsc_gui.ui.widgets.spinner import Spinner
 
@@ -298,7 +298,7 @@ class ServerSettingsPage(ServerPage):
         self.discord_token.setEchoMode(QLineEdit.EchoMode.Password)
         self.discord_token.setPlaceholderText(_("Paste a Discord bot token"))
         self.discord_token.setToolTip(_(
-            "Stored encrypted on this PC. The bot is online while Crafty runs."))
+            "Stored encrypted on this PC. The bot is DM-only and runs while Crafty runs."))
         token_row = QHBoxLayout()
         token_row.setSpacing(s.sm)
         token_row.addWidget(Field(_("Discord bot token"), self.discord_token), 1)
@@ -316,10 +316,19 @@ class ServerSettingsPage(ServerPage):
         token_row.addWidget(self.remove_token)
         crafty_card.layout_.addLayout(token_row)
         self._set_discord_token_locked(bool(self._saved_discord_token))
+        self.discord_status = label("", "caption", wrap=True)
+        self.discord_status.setObjectName("DiscordBotStatus")
+        crafty_card.layout_.addWidget(self.discord_status)
         crafty_card.layout_.addWidget(label(_(
-            "Stored encrypted on this PC. The bot is online while Crafty runs."),
+            "Stored encrypted on this PC. The bot is DM-only and runs while Crafty runs."),
             "caption", wrap=True))
         left.addWidget(crafty_card)
+
+        self._discord_status_timer = QTimer(self)
+        self._discord_status_timer.setInterval(4000)
+        self._discord_status_timer.timeout.connect(self._refresh_discord_status)
+        self._discord_status_timer.start()
+        self._refresh_discord_status()
         self.cards["CRAFTY INTEGRATION"] = crafty_card
 
         # -------------------------------------------------- server.properties
@@ -515,6 +524,25 @@ class ServerSettingsPage(ServerPage):
         self.clone_button.setEnabled(clone_reason is None)
         self.clone_button.setToolTip(clone_reason or "")
 
+    def _refresh_discord_status(self) -> None:
+        """Show whether the bot is online, connecting or failed."""
+        status = discord_bot.manager.status(self.server)
+        detail = status.detail
+        if status.state == "online":
+            text = _("Bot online as {name}", name=detail) if detail else _("Bot online")
+        elif status.state == "error":
+            text = _("Bot offline · {detail}", detail=detail) if detail else _("Bot offline")
+        elif status.state == "connecting":
+            text = detail or _("Connecting to Discord…")
+        else:
+            text = _("Bot offline · {detail}", detail=detail) if detail else _("Bot offline")
+        if self.discord_status.text() != text:
+            self.discord_status.setText(text)
+        role = "error" if status.state == "error" else "caption"
+        if self.discord_status.property("role") != role:
+            self.discord_status.setProperty("role", role)
+            repolish(self.discord_status)
+
     def _set_discord_token_locked(self, locked: bool) -> None:
         has_saved = bool(self._saved_discord_token)
         self.discord_token.setReadOnly(locked)
@@ -594,6 +622,7 @@ class ServerSettingsPage(ServerPage):
                 self._saved_discord_token = token
                 self._set_discord_token_locked(bool(token))
                 run_task(discord_bot.manager.reload(self.server), show_errors=False)
+                self._refresh_discord_status()
             if version is not None:
                 self._saved_version = version
                 self.version_field.set_error(None)

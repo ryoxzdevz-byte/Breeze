@@ -1,5 +1,6 @@
-"""Per-server Discord token storage and the toolkit-free info embed data."""
+"""Per-server Discord token storage, bot lifecycle and the info embed data."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -31,6 +32,113 @@ def test_token_is_stored_encrypted_and_can_be_changed_or_removed(prefs):
     discord_bot.set_token(server, "")
     assert not discord_bot.has_token(server)
     assert discord_bot.get_token(server) is None
+
+
+def test_token_shape_and_status_for_an_unconfigured_server(prefs):
+    assert discord_bot.looks_like_token(
+        "MTIzNDU2Nzg5MDEyMzQ1Njc4.GaBcDe.abcdefghijklmnopqrstuvwxyz")
+    assert not discord_bot.looks_like_token("not-a-token")
+    assert not discord_bot.looks_like_token("two.parts")
+    assert not discord_bot.looks_like_token("")
+
+    server = SimpleNamespace(id="no-token")
+    assert discord_bot.manager.status(server).state == "offline"
+    discord_bot.set_token(server, "MTIzNDU2Nzg5MDEyMzQ1Njc4.GaBcDe.abcdefghijklmnopqrstuvwxyz")
+    assert discord_bot.manager.status(server).state == "offline"
+
+
+def test_friendly_error_does_not_include_the_token():
+    class LoginFailure(Exception):
+        pass
+
+    detail = discord_bot._error_detail(LoginFailure("secret-token-value"))
+
+    assert "secret-token-value" not in detail
+    assert "token" in detail.lower()
+
+
+def test_client_only_uses_default_intents_and_dm_only_slash_command(monkeypatch):
+    """The bot must connect without the privileged Message Content intent."""
+
+    class FakeIntents:
+        def __init__(self):
+            self.message_content = False
+
+        @classmethod
+        def default(cls):
+            return cls()
+
+    class FakeClient:
+        def __init__(self, *, intents):
+            self.intents = intents
+            self.events = {}
+            self.user = SimpleNamespace(name="CraftyBot")
+
+        def event(self, callback):
+            self.events[callback.__name__] = callback
+            return callback
+
+    trees = []
+
+    class FakeTree:
+        def __init__(self, client):
+            self.client = client
+            self.commands = {}
+            self.synced = False
+            trees.append(self)
+
+        def command(self, *, name, description):
+            def decorator(callback):
+                self.commands[name] = callback
+                return callback
+
+            return decorator
+
+        async def sync(self):
+            self.synced = True
+
+    def allowed_contexts(**values):
+        def decorator(callback):
+            callback.allowed_contexts = values
+            return callback
+
+        return decorator
+
+    def allowed_installs(**values):
+        def decorator(callback):
+            callback.allowed_installs = values
+            return callback
+
+        return decorator
+
+    fake_discord = SimpleNamespace(
+        Intents=FakeIntents,
+        Client=FakeClient,
+        app_commands=SimpleNamespace(
+            CommandTree=FakeTree,
+            allowed_contexts=allowed_contexts,
+            allowed_installs=allowed_installs,
+        ),
+    )
+    monkeypatch.setattr(discord_bot, "discord", fake_discord)
+
+    reported = []
+    client = asyncio.run(discord_bot._make_client(
+        SimpleNamespace(id="srv"), reported.append))
+
+    assert client.intents.message_content is False
+    assert len(trees) == 1
+    tree = trees[0]
+    command = tree.commands["info"]
+    assert command.allowed_contexts == {
+        "guilds": False, "dms": True, "private_channels": True}
+    assert command.allowed_installs == {"guilds": False, "users": True}
+
+    asyncio.run(client.events["on_ready"]())
+
+    assert tree.synced
+    assert client._crafty_synced is True  # pylint: disable=protected-access
+    assert [user.name for user in reported] == ["CraftyBot"]
 
 
 def test_info_data_uses_colored_name_description_and_live_players(monkeypatch):

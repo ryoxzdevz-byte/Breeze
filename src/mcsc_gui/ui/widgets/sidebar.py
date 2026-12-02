@@ -56,12 +56,9 @@ SERVER_NAV: tuple[tuple[str, str, str], ...] = (
 
 # Visually grouped, but the order of ``section_buttons`` stays the navigation order.
 NAV_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("WORKSPACE", (SERVER, CONSOLE)),
-    ("CONFIGURE", (GUIDED_CONFIG, CONFIGURATION)),
-    ("CONTENT", (MODS, PLUGINS, INSTALLED)),
-    ("PEOPLE", (PLAYERS, WHITELIST)),
-    ("MAINTENANCE", (BACKUPS, SERVER_LOGS)),
-    ("ADVANCED", (SERVER_SETTINGS,)),
+    ("SERVER", (SERVER, CONSOLE, GUIDED_CONFIG, CONFIGURATION)),
+    ("CONTENT", (MODS, PLUGINS, INSTALLED, PLAYERS, WHITELIST)),
+    ("MANAGE", (BACKUPS, SERVER_LOGS, SERVER_SETTINGS)),
 )
 
 _NAV_BY_SECTION = {section: (text, icon_name) for section, text, icon_name in SERVER_NAV}
@@ -84,7 +81,7 @@ class _Logo(QWidget):
         pixmap = QPixmap(str(get_static_path("logo-512.png")))
         if not pixmap.isNull():
             dpr = self.devicePixelRatioF()
-            size = 32
+            size = 30
             scaled = pixmap.scaled(size * dpr, size * dpr,
                                    Qt.AspectRatioMode.KeepAspectRatio,
                                    Qt.TransformationMode.SmoothTransformation)
@@ -96,11 +93,11 @@ class _Logo(QWidget):
         wordmark.setObjectName("SidebarBrandText")
         wordmark.setToolTip("Crafty")
         font = QFont(TOKENS.typography.display_family)
-        font.setPixelSize(22)
+        font.setPixelSize(19)
         font.setBold(True)
         wordmark.setFont(font)
         texts.addWidget(wordmark)
-        sub = label("SERVER STUDIO", "caption")
+        sub = label("MINECRAFT SERVERS", "caption")
         sub.setObjectName("SidebarBrandSub")
         texts.addWidget(sub)
         layout.addWidget(mark)

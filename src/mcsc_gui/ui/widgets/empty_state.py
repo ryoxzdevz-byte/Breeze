@@ -23,10 +23,10 @@ class EmptyState(QWidget):
         art.setPixmap(icon(icon_name, TOKENS.palette.accent).pixmap(72, 72))
         art.setAlignment(Qt.AlignmentFlag.AlignCenter)
         art.setFixedSize(120, 120)
-        p, b = TOKENS.palette, TOKENS.borders
+        p, b, r = TOKENS.palette, TOKENS.borders, TOKENS.radii
         art.setStyleSheet(
             f"background: {p.surface_raised}; border: {b.width}px solid {p.border};"
-            f" border-bottom: {b.card_bevel}px solid {p.surface_sunken}; border-radius: 0;"
+            f" border-radius: {r.card}px;"
         )
         layout.addWidget(art, 0, Qt.AlignmentFlag.AlignHCenter)
 

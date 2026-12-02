@@ -120,7 +120,7 @@ class Toast(QFrame):
         b = TOKENS.borders
         self.setStyleSheet(
             f"QFrame#Toast {{ background: {p.surface_raised};"
-            f" border: {b.width}px solid {color}; border-bottom: {b.bevel}px solid {color};"
+            f" border: {b.width}px solid {color};"
             f" border-radius: {TOKENS.radii.control}px; }}"
         )
         if level == "progress":

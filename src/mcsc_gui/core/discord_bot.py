@@ -3,9 +3,13 @@
 The bot is started with the app (including tray-only/``--background`` starts)
 for every server that has an encrypted token in its app preferences. It is
 DM-only: it is not invited to Discord servers and only answers private
-conversations, where an ``info`` command shows a live embed with
+conversations, where the ``/info`` slash command shows a live embed with
 Start/Stop/Restart buttons. Only the account that DMs the bot can control the
 local server while the host is on.
+
+Only the default intents are requested: the bot must connect even when the
+privileged Message Content intent is disabled in the Developer Portal. Slash
+commands are therefore the only remote interface.
 
 ``discord.py`` is imported lazily: installs without it simply log a warning and
 keep the rest of the app unchanged.
@@ -16,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -194,16 +199,32 @@ def build_controls(server: MinecraftServer, module: Any = None) -> Any | None:
 
 # ------------------------------------------------------------------ bot client
 
-async def _make_client(server: MinecraftServer) -> Any:
-    """Create a DM-only client with a slash command, ``!info`` and the control view."""
-    api = discord
-    intents = api.Intents.default()
-    intents.message_content = True
-    client = api.Client(intents=intents)
-    tree = api.app_commands.CommandTree(client)
+def looks_like_token(token: str) -> bool:
+    """Cheap sanity check for a pasted bot token (Discord uses three parts)."""
+    parts = (token or "").strip().split(".")
+    return len(parts) == 3 and all(len(part) >= 6 for part in parts)
 
-    async def send_info(target: Any) -> None:
-        await target.send(embed=build_embed(server), view=build_controls(server))
+
+def _error_detail(error: BaseException) -> str:
+    """A friendly, token-free explanation for a failed bot connection."""
+    name = type(error).__name__
+    if name == "LoginFailure":
+        return _("Discord rejected the token. Copy it again from the Developer Portal.")
+    if name == "PrivilegedIntentsRequired":
+        return _("Enable the required intent in the Discord Developer Portal.")
+    if isinstance(error, OSError):
+        return _("Network error while connecting to Discord.")
+    return _("Bot stopped ({error}).", error=name)
+
+
+async def _make_client(server: MinecraftServer,
+                       on_online: Callable[[Any], None] | None = None) -> Any:
+    """Create a DM-only client with the ``/info`` command and the control view."""
+    api = discord
+    # Default intents only: message content is privileged and would keep the
+    # bot offline when it is not enabled in the Developer Portal.
+    client = api.Client(intents=api.Intents.default())
+    tree = api.app_commands.CommandTree(client)
 
     async def info_command(interaction: Any) -> None:  # pylint: disable=unused-variable
         if interaction.guild is not None:
@@ -228,51 +249,47 @@ async def _make_client(server: MinecraftServer) -> Any:
     @client.event
     async def on_ready() -> None:  # pylint: disable=unused-variable
         logger.info("Discord bot online for server %s", server.id)
+        if on_online is not None:
+            try:
+                on_online(client.user)
+            except Exception:  # pylint: disable=broad-exception-caught
+                logger.debug("Can't report the Discord bot status", exc_info=True)
         # The bot is user-installed, so only global commands are needed. Global
-        # sync can take a while to appear in Discord.
-        try:
-            await tree.sync()
-            client._crafty_synced = True  # pylint: disable=protected-access
-        except Exception:  # pylint: disable=broad-exception-caught
-            logger.warning("Can't sync Discord commands for %s", server.id,
-                           exc_info=True)
-
-    @client.event
-    async def on_message(message: Any) -> None:  # pylint: disable=unused-variable
-        if message.author == client.user or message.author.bot:
-            return
-        # DM-only: ignore everything posted in a server channel.
-        if message.guild is not None:
-            return
-        if message.content.strip().lower() == "!info":
-            await send_info(message.channel)
+        # sync can be slow; retry so a transient failure doesn't leave the DM
+        # without /info until the next restart.
+        for attempt in range(3):
+            try:
+                await tree.sync()
+                client._crafty_synced = True  # pylint: disable=protected-access
+                return
+            except Exception:  # pylint: disable=broad-exception-caught
+                logger.warning("Can't sync Discord commands for %s (attempt %s)",
+                               server.id, attempt + 1, exc_info=True)
+                if attempt < 2:
+                    await asyncio.sleep(5 * (attempt + 1))
 
     return client
 
 
-async def _run_client(server: MinecraftServer, token: str, client: Any) -> None:
-    try:
-        await client.start(token)
-    except asyncio.CancelledError:
-        raise
-    except Exception as e:  # pylint: disable=broad-exception-caught
-        # Never log the token: Discord exceptions can contain the login payload.
-        logger.warning("Discord bot for server %s stopped: %s", server.id,
-                       type(e).__name__)
-    finally:
-        try:
-            await client.close()
-        except Exception:  # pylint: disable=broad-exception-caught
-            pass
-
-
 # ------------------------------------------------------------------ lifecycle
+
+@dataclass(frozen=True)
+class BotStatus:
+    """What the settings page shows next to the token field."""
+
+    state: str          # offline | connecting | online | error
+    detail: str = ""
+
 
 @dataclass
 class _BotEntry:
     fingerprint: str
     task: asyncio.Task
-    client: Any
+    client: Any = None
+
+
+# Errors that a retry can't fix: the token or the app configuration is wrong.
+_FATAL_ERRORS = {"LoginFailure", "PrivilegedIntentsRequired"}
 
 
 class BotManager:
@@ -280,6 +297,7 @@ class BotManager:
 
     def __init__(self) -> None:
         self._entries: dict[str, _BotEntry] = {}
+        self._status: dict[str, BotStatus] = {}
         self._stop_event: asyncio.Event | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
 
@@ -290,14 +308,34 @@ class BotManager:
             self._stop_event = asyncio.Event()
         return self._stop_event
 
+    def status(self, server: MinecraftServer) -> BotStatus:
+        """Current bot state for the settings page (never starts anything)."""
+        if not has_token(server):
+            return BotStatus("offline", _("No token saved."))
+        return self._status.get(server.id, BotStatus("offline", _("Bot is not running.")))
+
+    def _set_status(self, server_id: str, state: str, detail: str = "") -> None:
+        self._status[server_id] = BotStatus(state, detail)
+
     async def start(self, server: MinecraftServer) -> None:
         """Start (or restart after a token change) the bot for one server."""
         if discord is None:
             logger.warning("discord.py is not installed: the Discord bot is disabled")
+            self._set_status(server.id, "error", _("discord.py is not installed."))
             return
         token = get_token(server)
         if not token:
             await self.stop(server)
+            self._set_status(
+                server.id, "offline",
+                _("The saved token can't be decrypted.") if has_token(server)
+                else _("No token saved."))
+            return
+        if not looks_like_token(token):
+            await self.stop(server)
+            self._set_status(
+                server.id, "error",
+                _("The token format looks wrong. Copy the bot token again."))
             return
         fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
         current = self._entries.get(server.id)
@@ -306,28 +344,60 @@ class BotManager:
         if current is not None:
             await self.stop(server)
 
-        # The real client is created inside the task so a bad token can't break
-        # the whole startup path. ``_make_client`` is awaited there too.
+        self._set_status(server.id, "connecting", _("Connecting to Discord…"))
+
+        def report_online(user: Any) -> None:
+            name = getattr(user, "name", None) or getattr(user, "display_name", "") or ""
+            self._set_status(server.id, "online", str(name))
+
+        # The client is created inside the task so a bad token can't break the
+        # whole startup path. Network failures are retried with a backoff.
         async def run() -> None:
-            try:
-                client = await _make_client(server)
-            except Exception:  # pylint: disable=broad-exception-caught
-                logger.warning("Can't build the Discord bot for %s", server.id,
-                               exc_info=True)
-                return
-            entry = self._entries.get(server.id)
-            if entry is None:  # stopped while the client was being built
-                await client.close()
-                return
-            entry.client = client
-            logger.info("Starting Discord bot for server %s", server.id)
-            await _run_client(server, token, client)
+            delay = 5
+            while True:
+                try:
+                    client = await _make_client(server, report_online)
+                except Exception as e:  # pylint: disable=broad-exception-caught
+                    logger.warning("Can't build the Discord bot for %s", server.id,
+                                   exc_info=True)
+                    self._set_status(server.id, "error", _error_detail(e))
+                    return
+                entry = self._entries.get(server.id)
+                if entry is None:  # stopped while the client was being built
+                    await client.close()
+                    return
+                entry.client = client
+                logger.info("Starting Discord bot for server %s", server.id)
+                try:
+                    await client.start(token)
+                    self._set_status(server.id, "offline", _("Bot stopped."))
+                    return
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:  # pylint: disable=broad-exception-caught
+                    # Never log the token: Discord exceptions can contain the
+                    # login payload.
+                    logger.warning("Discord bot for server %s stopped: %s",
+                                   server.id, type(e).__name__)
+                    if type(e).__name__ in _FATAL_ERRORS:
+                        self._set_status(server.id, "error", _error_detail(e))
+                        return
+                    self._set_status(server.id, "connecting",
+                                     _("Connection lost. Retrying…"))
+                finally:
+                    try:
+                        await client.close()
+                    except Exception:  # pylint: disable=broad-exception-caught
+                        pass
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 60)
 
         task = asyncio.create_task(run(), name=f"crafty-discord-{server.id}")
-        self._entries[server.id] = _BotEntry(fingerprint, task, None)
+        self._entries[server.id] = _BotEntry(fingerprint, task)
 
     async def stop(self, server: MinecraftServer) -> None:
         entry = self._entries.pop(server.id, None)
+        self._status.pop(server.id, None)
         if entry is None:
             return
         entry.task.cancel()

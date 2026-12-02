@@ -23,7 +23,7 @@ Crafty is built to cover the common workflow of a hosted Minecraft panel, but ru
 - **Players & whitelist** — view online/offline players, whitelist/OP/ban actions, and player management tools.
 - **Backups & restore** — manual/automatic backups, restore, export/import server archives.
 - **CraftIP tunnel** — give a server a stable CraftIP address, with relay settings and automatic tunnel management while the server is running.
-- **Discord bot integration (DM-only, currently offline)** — optional per-server bot token stored encrypted on your PC. The bot is not added to Discord servers: when it is online, you message it privately and use its commands in that private conversation.
+- **Discord bot integration (DM-only)** — optional per-server bot token stored encrypted on your PC. The bot is not added to Discord servers: you message it privately and use `/info` in that private conversation.
 - **Stats & diagnostics** — resource usage history, TPS/MSPT visibility when the server reports it, logs, and config auto-fix helpers.
 - **Desktop convenience** — tray/background behavior, Windows autostart option, update checks, and installer updates.
 
@@ -34,7 +34,7 @@ Crafty is built to cover the common workflow of a hosted Minecraft panel, but ru
 3. **Run**: start the server from the overview. Crafty monitors process state, console output, players, and stats.
 4. **Extend**: install compatible mods/plugins from Modrinth. Installs are verified and deferred safely when files are locked by a running server.
 5. **Protect**: create backups before risky changes; restore or export when needed.
-6. **Share**: enable CraftIP to expose the running server through a CraftIP address/relay. Discord control is DM-only, and the bot is currently offline (see the tutorial below).
+6. **Share**: enable CraftIP to expose the running server through a CraftIP address/relay. Discord control is DM-only (see the tutorial below).
 
 ## Installation (Windows)
 
@@ -71,9 +71,7 @@ python scripts/start.py --debug
 
 ### Configure the Discord bot in Crafty
 
-> **Status: offline.** The Discord bot is not online yet. The steps below describe the intended setup and can be used once it becomes available.
-
-The bot is **DM-only**: you message it privately and use its commands in that private conversation. You do **not** invite it to a Discord server, and it does not respond in server channels.
+The bot is **DM-only**: you message it privately and use `/info` in that private conversation. You do **not** invite it to a Discord server, and it does not respond in server channels.
 
 1. Open your server in Crafty.
 2. Go to **Server Settings** > **Crafty Integration**.
@@ -82,7 +80,7 @@ The bot is **DM-only**: you message it privately and use its commands in that pr
 5. Click **Save**. Crafty stores the token encrypted on this PC and reloads the bot.
 6. To change the token later, click the **pencil** button, edit it, confirm, and save.
 
-> The bot runs while Crafty is running. If you want it available whenever your PC is on, enable **Start Crafty when I log in** in App Settings and keep Crafty running in the background/tray.
+> The line under the token shows whether the bot is connecting, online or offline, with a short reason when Discord rejects the token. The bot runs while Crafty is running. If you want it available whenever your PC is on, enable **Start Crafty when I log in** in App Settings and keep Crafty running in the background/tray.
 
 ### Create a Discord bot token (Discord Developer Portal)
 
@@ -92,10 +90,14 @@ The bot is **DM-only**: you message it privately and use its commands in that pr
 4. Click **Reset Token** / **Copy Token** and copy the bot token. Treat it like a password.
 5. Open **Installation** and enable **User Install** (installation context for your Discord account). Do not enable **Guild Install**: the bot must not be added to a server.
 6. Use the install link shown there to install the app to your account, with the `applications.commands` scope.
-7. In Discord, open the bot's profile and send it a private message. Use `/info` or `!info` there.
-8. Paste the token into Crafty Server Settings and save.
+7. Paste the token into Crafty **Server Settings**, confirm it, and click **Save**.
+8. In Discord, open the bot's profile and send it a private message. Use `/info` there.
 
-If commands do not appear immediately, wait briefly for Discord command propagation or restart Crafty. Check Crafty logs for token/decrypt/startup errors.
+The bot only needs the default intents; do not enable privileged intents for this setup. If `/info` does not appear:
+
+- Make sure the app was installed to **your account** with the `applications.commands` scope (User Install), not to a server.
+- Check the status line under the token field. If it says the token was rejected, copy the token again from **Bot > Reset Token**.
+- Command propagation can take a few minutes. Restart Crafty once if the status is online but the command is still missing.
 
 ### Use CraftIP
 

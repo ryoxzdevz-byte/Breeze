@@ -11,9 +11,9 @@ from mcsc import ServerState
 from mcsc_gui.core.server_manager import status_label
 from mcsc_gui.ui.theme.tokens import TOKENS
 
-_DOT = 7
-_PAD_X = 11
-_GAP = 7
+_DOT = 6
+_PAD_X = 8
+_GAP = 6
 
 
 def state_color(state: ServerState) -> str:
@@ -92,7 +92,7 @@ class StatusBadge(QWidget):
 
     def _tag_font(self) -> QFont:
         font = QFont(self.font())
-        font.setPixelSize(11)
+        font.setPixelSize(10)
         font.setWeight(QFont.Weight.DemiBold)
         return font
 

@@ -5,21 +5,25 @@
       "version": "3.6.2",
       "date": "2026-12-01",
       "title": {
-        "en": "Redesigned interface and DM-only Discord bot",
-        "it": "Interfaccia ridisegnata e bot Discord solo in DM"
+        "en": "Graphite interface, new icon and working DM-only Discord bot",
+        "it": "Interfaccia Graphite, nuova icona e bot Discord solo DM funzionante"
       },
       "highlights": {
         "en": [
-          "New Aurora visual identity: refreshed colors, grouped sidebar, status pills and a cleaner header, so Crafty no longer looks like the upstream MCSC interface",
+          "New Graphite look: near-black and dark gray surfaces, flat panels, smaller radii and a neutral accent, so the app reads like a normal desktop tool instead of a decorated template",
+          "New app icon used by the window, tray, About dialog, installer and updater",
           "Fixed cramped layout and distances: logs content starts in the right place, the config editor has its own toolbar with a larger search, and the 1240x660 window fits without clipping",
-          "Discord bot is now DM-only: never invite it to a server; it answers private messages with /info or !info and only the account that messages it can control the server",
-          "README now uses real Crafty screenshots and documents the DM-only, currently offline Discord setup with the new checkmark/pencil token controls"
+          "Discord bot connects with default intents only, so it no longer stays offline when the privileged Message Content intent is disabled; commands sync globally for DM user installs and the settings page shows the live bot status and a clear token error",
+          "Discord is DM-only: never invite the bot to a server; use /info in a private conversation and only the account that messages it can control the server",
+          "README now uses real Crafty screenshots and documents the DM-only Discord setup with checkmark/pencil token controls"
         ],
         "it": [
-          "Nuova identità visiva Aurora: colori aggiornati, sidebar a gruppi, pillole di stato e header più pulito, così Crafty non sembra più l'interfaccia MCSC originale",
+          "Nuovo look Graphite: superfici nero/quasi-nero e grigio scuro, pannelli piatti, angoli meno arrotondati e accento neutro, così l'app sembra uno strumento desktop normale e non un template decorato",
+          "Nuova icona dell'app usata da finestra, tray, finestra Informazioni, installer e updater",
           "Corretti layout e distanze compressi: il contenuto dei log parte dal punto giusto, l'editor di configurazione ha una barra strumenti dedicata con ricerca più grande, e la finestra 1240x660 non taglia più nulla",
-          "Il bot Discord ora funziona solo in DM: non invitarlo in un server; risponde ai messaggi privati con /info o !info e solo l'account che gli scrive può controllare il server",
-          "Il README usa ora screenshot reali di Crafty e documenta la configurazione Discord solo-DM, attualmente offline, con i nuovi controlli token check/matita"
+          "Il bot Discord si connette solo con gli intent di default, quindi non resta più offline quando l'intent privilegiato Message Content è disattivato; i comandi si sincronizzano globalmente per l'installazione utente in DM e la pagina impostazioni mostra lo stato live del bot e un errore chiaro sul token",
+          "Discord è solo DM: non invitare mai il bot in un server; usa /info in una conversazione privata e solo l'account che gli scrive può controllare il server",
+          "Il README usa ora screenshot reali di Crafty e documenta la configurazione Discord solo-DM con i controlli token check/matita"
         ]
       }
     },

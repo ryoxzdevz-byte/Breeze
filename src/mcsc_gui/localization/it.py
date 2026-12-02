@@ -388,7 +388,31 @@ translations = {
     "Paste a Discord bot token": "Incolla il token di un bot Discord",
     "Stored encrypted on this PC. The bot is online while Crafty runs.":
         "Salvato crittografato su questo PC. Il bot è online mentre Crafty è in esecuzione.",
+    "Stored encrypted on this PC. The bot is DM-only and runs while Crafty runs.":
+        "Salvato crittografato su questo PC. Il bot funziona solo in DM mentre Crafty è in esecuzione.",
     "Remove token": "Rimuovi token",
+    "No token saved.": "Nessun token salvato.",
+    "The saved token can't be decrypted.": "Il token salvato non può essere decifrato.",
+    "discord.py is not installed.": "discord.py non è installato.",
+    "Bot is not running.": "Il bot non è in esecuzione.",
+    "The token format looks wrong. Copy the bot token again.":
+        "Il formato del token sembra errato. Copia di nuovo il token del bot.",
+    "Connecting to Discord…": "Connessione a Discord…",
+    "Bot stopped.": "Bot fermato.",
+    "Connection lost. Retrying…": "Connessione persa. Nuovo tentativo…",
+    "Bot online": "Bot online",
+    "Bot online as {name}": "Bot online come {name}",
+    "Bot offline": "Bot offline",
+    "Bot offline · {detail}": "Bot offline · {detail}",
+    "Discord rejected the token. Copy it again from the Developer Portal.":
+        "Discord ha rifiutato il token. Copialo di nuovo dal Developer Portal.",
+    "Enable the required intent in the Discord Developer Portal.":
+        "Attiva l'intent richiesto nel Discord Developer Portal.",
+    "Network error while connecting to Discord.":
+        "Errore di rete durante la connessione a Discord.",
+    "Bot stopped ({error}).": "Bot fermato ({error}).",
+    "Use this command in a private message with the bot.":
+        "Usa questo comando in un messaggio privato con il bot.",
     "No description set.": "Nessuna descrizione impostata.",
     "Online": "Online",
     "Offline": "Offline",

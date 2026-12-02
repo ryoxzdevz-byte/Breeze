@@ -3,7 +3,7 @@
 Outputs (in ``src/mcsc_gui/static``):
 - ``logo.ico``  multi-size Windows icon (16-256 px), used as the window icon
 - ``logo-512.png``  large square icon, for stores/README/installers
-- ``logo.png``  800x200 lockup (icon + wordmark), used by the sidebar and About
+- ``logo.png``  256 px square icon, for places that want a plain PNG
 
 Run from the repo root:  python scripts/build_logo.py
 """
@@ -19,13 +19,11 @@ if sys.platform != "win32":  # the offscreen platform on Windows has no system f
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt  # noqa: E402
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter  # noqa: E402
+from PySide6.QtGui import QGuiApplication, QImage, QPainter  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "mcsc_gui" / "static"
 ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
-TEXT = QColor("#f0ede6")
-TEXT_MUTED = QColor("#a39f95")
 
 
 def render_icon(renderer: QSvgRenderer, size: int) -> QImage:
@@ -59,30 +57,8 @@ def write_ico(path: Path, images: list[QImage]) -> None:
     path.write_bytes(header + entries + b"".join(blobs))
 
 
-def render_lockup(renderer: QSvgRenderer) -> QImage:
-    width, height = 800, 200
-    image = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
-    image.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(image)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-    renderer.render(painter, QRectF(0, 8, 184, 184))
-
-    # One-line lockup: the sidebar is narrow, so "Server Creator" made the
-    # brand look like a copy of the old app. The wordmark stands on its own.
-    title = QFont("Segoe UI", 1, QFont.Weight.Bold)
-    title.setPixelSize(104)
-    title.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 97)
-    painter.setFont(title)
-    painter.setPen(TEXT)
-    painter.drawText(QRectF(212, 8, width - 212, 184),
-                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "Crafty")
-    painter.end()
-    return image
-
-
 def main() -> int:
-    app = QGuiApplication(sys.argv)  # noqa: F841 - needed for fonts
+    app = QGuiApplication(sys.argv)  # noqa: F841 - needed for the SVG renderer
     renderer = QSvgRenderer(str(STATIC / "logo.svg"))
     if not renderer.isValid():
         print("logo.svg could not be parsed", file=sys.stderr)
@@ -90,7 +66,7 @@ def main() -> int:
 
     write_ico(STATIC / "logo.ico", [render_icon(renderer, s) for s in ICO_SIZES])
     render_icon(renderer, 512).save(str(STATIC / "logo-512.png"))
-    render_lockup(renderer).save(str(STATIC / "logo.png"))
+    render_icon(renderer, 256).save(str(STATIC / "logo.png"))
     print(f"Wrote logo.ico, logo-512.png, logo.png to {STATIC}")
     return 0
 
