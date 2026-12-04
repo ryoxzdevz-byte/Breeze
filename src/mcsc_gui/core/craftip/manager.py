@@ -292,6 +292,7 @@ async def start_tunnel(server: MinecraftServer) -> None:
             relay_host=config.relay_host,
             relay_port=config.relay_port,
             local_port=server.config.port,
+            local_host=server.config.address,
             hostname=host,
             key=key,
             bandwidth_kbps=config.bandwidth_kbps,

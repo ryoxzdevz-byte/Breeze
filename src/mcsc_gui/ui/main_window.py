@@ -168,6 +168,7 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(get_static_path("logo.ico"))))
         self.setFixedSize(*WINDOW_SIZE)  # a fixed layout avoids overlapping widgets
         self.setWindowFlags(self._window_flags())  # no maximize button in either title bar mode
+        QTimer.singleShot(0, self._round_window_corners)
 
         # The root hosts the shell, the toasts and the dialogs: only the shell is rebuilt
         root = QWidget(self)
@@ -198,6 +199,24 @@ class MainWindow(QMainWindow):
         if self.native_title_bar:
             return base
         return base | Qt.WindowType.FramelessWindowHint
+
+    def _round_window_corners(self) -> None:
+        """Ask Windows 11 for rounded window corners (best effort)."""
+        if not self.isVisible():
+            return
+        try:
+            import ctypes  # pylint: disable=import-outside-toplevel
+            import sys  # pylint: disable=import-outside-toplevel
+
+            if sys.platform != "win32":
+                return
+            hwnd = int(self.winId())
+            # DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2
+            value = ctypes.c_int(2)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, 33, ctypes.byref(value), ctypes.sizeof(value))
+        except Exception:  # pylint: disable=broad-exception-caught
+            logger.debug("Rounded corners not available", exc_info=True)
 
     # ------------------------------------------------------------- shell
 
@@ -479,6 +498,7 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 - Qt API
         super().showEvent(event)
+        self._round_window_corners()
         self._show_pending_prompts()
 
     def run_startup_prompts(self) -> None:

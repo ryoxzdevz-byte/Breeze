@@ -30,7 +30,7 @@ RANGES: tuple[tuple[int, str], ...] = (
     (7 * 24 * HOUR, "Last 7 days"),
     (30 * 24 * HOUR, "Last 30 days"),
 )
-DEFAULT_RANGE = 24 * HOUR
+DEFAULT_RANGE = HOUR
 
 Loader = Callable[[str, float, float], list[StatsSample]]
 

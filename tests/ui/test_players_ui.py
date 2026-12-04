@@ -186,16 +186,17 @@ def test_history_dialog_shows_the_samples(qtbot, bridge, host, server):
     dialog = StatsHistoryDialog(host, server, load=load)
     dialog.open()
     qtbot.waitUntil(lambda: dialog.peak_labels["players"].text() != "", timeout=2000)
-    assert calls[0] == ("srv", 24 * 3600)
+    # Last hour is the default period.
+    assert calls[0] == ("srv", 3600)
     assert dialog.peak_labels["players"].text() == "Peak: 3"
     assert dialog.peak_labels["ram"].text() == "Peak: 1,200 MB"
     assert len(dialog.cpu_chart.points) == 2
     assert dialog.disk_chart.series(0) == [(samples[1].ts, 0.5)]
     assert dialog.peak_labels["disk"].text() == "Peak: 2.5 MB/s"
 
-    dialog.range_combo.setCurrentIndex(0)  # last hour
+    dialog.range_combo.setCurrentIndex(1)  # last 6 hours
     qtbot.waitUntil(lambda: len(calls) == 2, timeout=2000)
-    assert calls[1][1] == 3600
+    assert calls[1][1] == 6 * 3600
     dialog.grab()  # paints without errors
 
 

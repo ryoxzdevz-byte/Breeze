@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crafty"
-version = "3.7.0"
-description = "Breeze - fusion of Minecraft Server Creator and CraftIP"
+version = "4.0.0"
+description = "breeze server manager, migliore"
 authors = [{ name = "ryoxzdevz-byte" }]
 readme = "README.md"
 license = { file = "LICENSE" }

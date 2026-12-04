@@ -288,3 +288,43 @@ def test_catalog_shows_versions_when_a_fork_has_no_stable_release(monkeypatch):
     assert catalog.versions(ServerType.MAGMA) == ["21.1.70-beta"]
     assert catalog.download_url(ServerType.MAGMA, "21.1.70-beta") == \
         "https://example.test/magma-installer.jar"
+
+
+def test_tunnel_uses_the_configured_interface_and_retries_a_booting_server(monkeypatch):
+    from mcsc_gui.core.craftip import tunnel
+
+    assert tunnel._local_host(None) == "127.0.0.1"  # pylint: disable=protected-access
+    assert tunnel._local_host("0.0.0.0") == "127.0.0.1"
+    assert tunnel._local_host("localhost") == "127.0.0.1"
+    assert tunnel._local_host("192.168.1.7") == "192.168.1.7"
+
+    key = PrivateKey.generate()
+    client = TunnelClient(
+        "srv", "relay.test", 25565, 25525, key.hostname(".test"), key,
+        local_host="192.168.1.7",
+    )
+    attempts = []
+
+    async def fail(*_args, **_kwargs):
+        attempts.append(_args)
+        raise OSError("connection refused")
+
+    async def no_sleep(_delay):
+        return None
+
+    monkeypatch.setattr(asyncio, "open_connection", fail)
+    monkeypatch.setattr(tunnel.asyncio, "sleep", no_sleep)
+
+    try:
+        asyncio.run(client._connect_once())  # pylint: disable=protected-access
+    except ConnectionError as error:
+        message = str(error)
+    else:  # pragma: no cover - the retry loop must give up
+        raise AssertionError("the tunnel should report the unreachable local port")
+
+    # The tunnel retries while Minecraft is still opening the port, and the
+    # error names the real interface instead of a misleading 127.0.0.1.
+    assert len(attempts) == 6
+    assert attempts[0] == ("192.168.1.7", 25525)
+    assert "192.168.1.7:25525" in message
+

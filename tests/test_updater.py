@@ -127,7 +127,7 @@ def test_updater_command_waits_for_app_and_launcher():
     assert args.relaunch == ["py", "-m", "mcsc_gui"]
     assert args.lang == "it" and args.log == "l.log"
     assert args.package == "crafty"
-    assert args.source.startswith("https://github.com/ryoxzdevz-byte/crafty/")
+    assert args.source.startswith("https://github.com/ryoxzdevz-byte/Breeze/")
 
 
 def test_launch_updater_runs_a_copy(tmp_path):
@@ -192,13 +192,13 @@ def test_latest_release_uses_the_github_tag_and_its_source_archive():
     with mock.patch.object(update.requests, "get", return_value=response) as get:
         assert update.get_latest_release() == (
             "3.3.0",
-            "https://github.com/ryoxzdevz-byte/crafty/archive/refs/tags/v3.3.0.zip",
+            "https://github.com/ryoxzdevz-byte/Breeze/archive/refs/tags/v3.3.0.zip",
         )
     assert get.call_args.args[0] == update.GITHUB_API_LATEST_RELEASE
 
 
 def test_pip_command_installs_the_release_archive():
-    source = "https://github.com/ryoxzdevz-byte/crafty/archive/refs/tags/v3.3.0.zip"
+    source = "https://github.com/ryoxzdevz-byte/Breeze/archive/refs/tags/v3.3.0.zip"
     assert updater.pip_command("py", "crafty", source)[-1] == source
     assert updater.pip_command("py", "crafty")[-1] == "crafty"
 

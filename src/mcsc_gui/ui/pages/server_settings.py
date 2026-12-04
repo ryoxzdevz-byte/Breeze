@@ -315,6 +315,27 @@ class ServerSettingsPage(ServerPage):
         self.remove_token.clicked.connect(self._remove_discord_token)
         token_row.addWidget(self.remove_token)
         crafty_card.layout_.addLayout(token_row)
+
+        self._saved_control_password = discord_bot.get_password(server)
+        self.control_password = QLineEdit(self._saved_control_password)
+        self.control_password.setMaxLength(4)
+        self.control_password.setPlaceholderText(_("4-digit password"))
+        self.control_password.setToolTip(_(
+            "Required by the Discord Start/Stop/Restart buttons. /info stays public."))
+        password_row = QHBoxLayout()
+        password_row.setSpacing(s.sm)
+        password_row.addWidget(Field(_("Control password"), self.control_password), 1)
+        self.confirm_password = icon_button("check", _("Confirm password"))
+        self.confirm_password.setObjectName("ConfirmDiscordPasswordButton")
+        self.confirm_password.clicked.connect(self._confirm_control_password)
+        password_row.addWidget(self.confirm_password)
+        self.edit_password = icon_button("edit", _("Edit password"))
+        self.edit_password.setObjectName("EditDiscordPasswordButton")
+        self.edit_password.clicked.connect(self._edit_control_password)
+        password_row.addWidget(self.edit_password)
+        crafty_card.layout_.addLayout(password_row)
+        self._set_control_password_locked(bool(self._saved_control_password))
+        self._refresh_control_password()
         self._set_discord_token_locked(bool(self._saved_discord_token))
         self.discord_status = label("", "caption", wrap=True)
         self.discord_status.setObjectName("DiscordBotStatus")
@@ -587,6 +608,8 @@ class ServerSettingsPage(ServerPage):
         if token != self._saved_discord_token:
             discord_bot.set_token(self.server, token)
             self._saved_discord_token = token
+            self._saved_control_password = discord_bot.get_password(self.server)
+            self._set_control_password_locked(True)
             run_task(discord_bot.manager.reload(self.server), show_errors=False)
             self._refresh_discord_status()
         self._set_discord_token_locked(True)
@@ -607,6 +630,46 @@ class ServerSettingsPage(ServerPage):
         self.discord_token.clear()
         self._set_discord_token_locked(False)
         self.discord_token.setFocus()
+        self._saved_control_password = ""
+        self.control_password.clear()
+        self._set_control_password_locked(False)
+
+    def _refresh_control_password(self) -> None:
+        self._saved_control_password = discord_bot.get_password(self.server)
+        if not self.control_password.isReadOnly():
+            return
+        self.control_password.setText(self._saved_control_password)
+
+    def _set_control_password_locked(self, locked: bool) -> None:
+        has_saved = bool(self._saved_control_password)
+        self.control_password.setReadOnly(locked)
+        self.control_password.setEnabled(not locked or has_saved)
+        self.confirm_password.setVisible(not locked)
+        self.edit_password.setVisible(locked and has_saved)
+        if locked:
+            self.control_password.setText(self._saved_control_password)
+        self.control_password.setPlaceholderText(
+            _("4-digit password") if not locked else _("Password saved"))
+
+    def _confirm_control_password(self) -> None:
+        value = self.control_password.text().strip()
+        if not discord_bot.is_password_valid(value):
+            self.control_password.setFocus()
+            self.discord_status.setText(_("The control password must be 4 digits."))
+            self.discord_status.setProperty("role", "error")
+            repolish(self.discord_status)
+            return
+        if value != self._saved_control_password:
+            discord_bot.set_password(self.server, value)
+            self._saved_control_password = value
+        self._set_control_password_locked(True)
+
+    def _edit_control_password(self) -> None:
+        self._set_control_password_locked(False)
+        self.control_password.setReadOnly(False)
+        self.control_password.setEnabled(True)
+        self.control_password.setFocus()
+        self.control_password.end(False)
 
     def _update_tracking_note(self, *_args) -> None:
         # Compared with what the running server uses, also after saving

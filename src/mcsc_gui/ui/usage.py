@@ -11,9 +11,18 @@ HISTORY_SIZE = 60
 
 import re
 
+# Paper/Spigot: "TPS from last 1m, 5m, 15m: 20.0, 20.0, 20.0"
 _TPS_RE = re.compile(r"TPS from last 1m, 5m, 15m:\s*([*]?\d+(?:\.\d+)?)", re.IGNORECASE)
+# Spark and Forge/NeoForge: "TPS: 20.0", "Mean TPS: 20.000"
 _TPS_COLON_RE = re.compile(r"\bTPS\b\s*[:=]\s*([*]?\d+(?:\.\d+)?)", re.IGNORECASE)
-_MSPT_RE = re.compile(r"\b(?:MSPT|mean tick time)\b\s*[:=]\s*([*]?\d+(?:\.\d+)?)", re.IGNORECASE)
+# Forge: "Mean tick time: 12.345 ms", Spigot: "MSPT: 12.3"
+_MSPT_RE = re.compile(r"\b(?:MSPT|mean tick time)\b\s*[:=]\s*([*]?\d+(?:\.\d+)?)",
+                      re.IGNORECASE)
+# Vanilla /tick query: "Average time per tick: 1.234 ms"
+_AVG_TICK_RE = re.compile(r"Average time per tick:\s*([*]?\d+(?:\.\d+)?)\s*ms",
+                          re.IGNORECASE)
+# Vanilla /tick query: "Target tick rate: 20.0 per second"
+_TICK_RATE_RE = re.compile(r"Target tick rate:\s*([*]?\d+(?:\.\d+)?)", re.IGNORECASE)
 
 
 class UsageHistory:
@@ -54,6 +63,7 @@ class UsageHistory:
         return [getattr(u, field) for u in self._samples.get(server_id, ())]
 
     def observe_output(self, server_id: str, lines: list[str]) -> float | None:
+        """Read a TPS/tick line from new output (newest first). Returns the TPS."""
         for raw in reversed(lines):
             line = str(raw)
             m = _TPS_RE.search(line) or _TPS_COLON_RE.search(line)
@@ -64,8 +74,28 @@ class UsageHistory:
                     continue
                 self._last_tps[server_id] = tps
                 self._tps.setdefault(server_id, deque(maxlen=self._size)).append(tps)
+                # Forge/NeoForge print both values on the same line
+                mspt = _MSPT_RE.search(line)
+                if mspt:
+                    try:
+                        ms = float(mspt.group(1).replace("*", ""))
+                    except ValueError:
+                        pass
+                    else:
+                        self._last_mspt[server_id] = ms
+                        self._mspt.setdefault(
+                            server_id, deque(maxlen=self._size)).append(ms)
                 return tps
-            mspt = _MSPT_RE.search(line)
+            tick_rate = _TICK_RATE_RE.search(line)
+            if tick_rate:
+                try:
+                    tps = min(20.0, max(0.0, float(tick_rate.group(1).replace("*", ""))))
+                except ValueError:
+                    continue
+                self._last_tps[server_id] = tps
+                self._tps.setdefault(server_id, deque(maxlen=self._size)).append(tps)
+                return tps
+            mspt = _AVG_TICK_RE.search(line) or _MSPT_RE.search(line)
             if mspt:
                 try:
                     ms = float(mspt.group(1).replace("*", ""))

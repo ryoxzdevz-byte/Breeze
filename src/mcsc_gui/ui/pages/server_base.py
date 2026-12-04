@@ -77,7 +77,7 @@ class ServerHeader(QWidget):
         self.folder_button = icon_button("folder", _("Open server folder"))
         self.folder_button.clicked.connect(lambda: open_file_explorer(self.server.path))
         row.addWidget(self.folder_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.auto_fix_button = button(_("Auto fix"), "wrench")
+        self.auto_fix_button = button(_("Auto fix"), "wrench", tone="warning")
         self.auto_fix_button.setMinimumWidth(104)
         self.auto_fix_button.setToolTip(_(
             "Reads the latest log and the console, then repairs the server "
@@ -85,11 +85,11 @@ class ServerHeader(QWidget):
         self.auto_fix_button.clicked.connect(self.auto_fix)
         row.addWidget(self.auto_fix_button, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addSpacing(s.xs)
-        self.start_button = button(_("Start"), "play_arrow", variant="primary")
+        self.start_button = button(_("Start"), "play_arrow", variant="primary", tone="success")
         self.start_button.setMinimumWidth(92)
-        self.restart_button = button(_("Restart"), "restart")
+        self.restart_button = button(_("Restart"), "restart", tone="warning")
         self.restart_button.setMinimumWidth(92)
-        self.stop_button = button(_("Stop"), "stop")
+        self.stop_button = button(_("Stop"), "stop", tone="danger")
         self.stop_button.setMinimumWidth(80)
         self.start_button.clicked.connect(self.start)
         self.restart_button.clicked.connect(self.restart)

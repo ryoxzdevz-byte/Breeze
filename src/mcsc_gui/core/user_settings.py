@@ -31,8 +31,8 @@ KNOWN_SETTINGS = [
     "craftip_bandwidth_kbps", "craftip_local_relay",
 ]
 
-# Use the OS title bar unless the user opts into the custom one
-DEFAULT_NATIVE_TITLE_BAR = True
+# Use the rounded Breeze title bar by default; the OS title bar is opt-in
+DEFAULT_NATIVE_TITLE_BAR = False
 
 # Automatic backups: when a server is backed up without the user asking
 AUTO_BACKUP_POLICIES = ("never", "on_start", "on_stop")

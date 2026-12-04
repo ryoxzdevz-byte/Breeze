@@ -1,46 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>Breeze</title>
-  <!-- Simple graphite tile with a wind-spirit mark inspired by the Minecraft Breeze. -->
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="#101012"/>
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#2c2c31" stroke-width="2"/>
+  <!-- Breeze server manager: a compact server rack carried by a wind stream. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b1e23"/>
+      <stop offset="1" stop-color="#0b0c0e"/>
+    </linearGradient>
+    <linearGradient id="unit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3038"/>
+      <stop offset="1" stop-color="#1c2127"/>
+    </linearGradient>
+    <linearGradient id="wind" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3fbfae"/>
+      <stop offset="1" stop-color="#a8f0e4"/>
+    </linearGradient>
+  </defs>
 
-  <!-- wind curls behind the head -->
-  <g fill="none" stroke="#4e9fbe" stroke-width="2.2" stroke-linecap="round" opacity=".6">
-    <path d="M14 27c-1.6-4.6 1-9 5.2-10.8"/>
-    <path d="M50 27c1.6-4.6-1-9-5.2-10.8"/>
-    <path d="M15.5 49.5c3.4 3.1 7.6 4.6 12 4.4"/>
-    <path d="M48.5 49.5c-3.4 3.1-7.6 4.6-12 4.4"/>
-  </g>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)"
+        stroke="#30343b" stroke-width="8"/>
 
-  <!-- head -->
-  <path d="M32 11.5c9.1 0 15.8 6.3 15.8 14.8v3.8c0 5.3-3.2 9.8-8.1 11.7-1.5.6-2.2 1.8-2.2 3.4v1.1c0 2-1.6 3.7-3.6 3.7h-3.8c-2 0-3.6-1.7-3.6-3.7v-1.1c0-1.6-.7-2.8-2.2-3.4-4.9-1.9-8.1-6.4-8.1-11.7v-3.8c0-8.5 6.7-14.8 15.8-14.8Z"
-        fill="#dceff8"/>
-  <!-- shaded right side -->
-  <path d="M32 11.5c9.1 0 15.8 6.3 15.8 14.8v3.8c0 5.3-3.2 9.8-8.1 11.7-1.5.6-2.2 1.8-2.2 3.4v1.1c0 2-1.6 3.7-3.6 3.7H32Z"
-        fill="#bedbe9"/>
-  <!-- hair tuft / wind notch -->
-  <path d="M27.4 12.9c-1.1-1.6-2.7-2.4-4.6-2.4" fill="none" stroke="#b7d8e7"
-        stroke-width="2" stroke-linecap="round"/>
-  <path d="M36.6 12.9c1.1-1.6 2.7-2.4 4.6-2.4" fill="none" stroke="#e8f7fd"
-        stroke-width="2" stroke-linecap="round"/>
-
-  <!-- glowing eyes -->
+  <!-- server rack -->
   <g>
-    <path d="M23.1 30.6c2.4-2 5-1.9 7.2.2l-1.4 3.2c-1.6-1.4-3.3-1.4-5 0Z" fill="#4fc3f7"/>
-    <path d="M40.9 30.6c-2.4-2-5-1.9-7.2.2l1.4 3.2c1.6-1.4 3.3-1.4 5 0Z" fill="#4fc3f7"/>
-    <circle cx="25.1" cy="31.2" r="1" fill="#eafaff"/>
-    <circle cx="38.9" cy="31.2" r="1" fill="#eafaff"/>
+    <rect x="112" y="92" width="288" height="70" rx="20" fill="url(#unit)"
+          stroke="#3c434d" stroke-width="5"/>
+    <rect x="112" y="180" width="288" height="70" rx="20" fill="url(#unit)"
+          stroke="#3c434d" stroke-width="5"/>
+    <rect x="112" y="268" width="288" height="70" rx="20" fill="url(#unit)"
+          stroke="#3c434d" stroke-width="5"/>
+
+    <!-- status lights -->
+    <circle cx="150" cy="127" r="11" fill="#62d6a7"/>
+    <circle cx="150" cy="215" r="11" fill="#62d6a7"/>
+    <circle cx="150" cy="303" r="11" fill="#d9a13b"/>
+
+    <!-- drive bays and vents -->
+    <g fill="#4c5562">
+      <rect x="184" y="113" width="164" height="8" rx="4"/>
+      <rect x="184" y="133" width="112" height="8" rx="4"/>
+      <rect x="184" y="201" width="164" height="8" rx="4"/>
+      <rect x="184" y="221" width="128" height="8" rx="4"/>
+      <rect x="184" y="289" width="164" height="8" rx="4"/>
+      <rect x="184" y="309" width="96" height="8" rx="4"/>
+    </g>
+    <g fill="#62d6a7" opacity=".85">
+      <rect x="362" y="113" width="10" height="28" rx="5"/>
+      <rect x="362" y="201" width="10" height="28" rx="5"/>
+    </g>
+    <rect x="362" y="289" width="10" height="28" rx="5" fill="#d9a13b" opacity=".85"/>
   </g>
 
-  <!-- small whirl below the eyes -->
-  <path d="M28 39.2c1.3.9 2.2.9 3.3 0 1.1-.9 2.4-.9 3.7 0" fill="none"
-        stroke="#7eb8d0" stroke-width="1.9" stroke-linecap="round"/>
-
-  <!-- whirlwind body -->
-  <g fill="none" stroke="#cfe8f3" stroke-width="2.6" stroke-linecap="round">
-    <path d="M25 47.5c3.9 2.3 8.1 2.3 12 0"/>
-    <path d="M20.8 52c6.4 3.7 13 3.7 19.4 0" opacity=".9"/>
-    <path d="M27.5 56.2c2.9 1.6 5.5 1.6 8 0" opacity=".75"/>
+  <!-- wind stream -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M78 412 C168 460 330 452 424 372" stroke="#0e2a29" stroke-width="34"
+          opacity=".55"/>
+    <path d="M78 412 C168 460 330 452 424 372" stroke="url(#wind)" stroke-width="22"/>
+    <path d="M112 362 C198 404 318 396 402 330" stroke="#8ee8da" stroke-width="13"
+          opacity=".9"/>
+    <path d="M158 322 C224 348 296 342 344 302" stroke="#d6f8f2" stroke-width="8"
+          opacity=".85"/>
   </g>
-  <circle cx="32" cy="59.2" r="1.8" fill="#7fd0f0"/>
+
+  <circle cx="430" cy="370" r="8" fill="#a8f0e4"/>
 </svg>

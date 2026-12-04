@@ -40,7 +40,7 @@ def _app_version() -> str:
         return "dev"
 
 
-USER_AGENT = f"ryoxzdevz-byte/crafty/{_app_version()} (Breeze)"
+USER_AGENT = f"ryoxzdevz-byte/Breeze/{_app_version()} (Breeze)"
 
 # Sidecars written next to an addon. A removal leaves the jar alone until the
 # server restarts; an install is downloaded and verified up front, then applied

@@ -1,20 +1,27 @@
-"""Tiny chart of the last N samples, drawn as square bars (Voxel style)."""
+"""Tiny smooth chart of the last N samples (line + soft area)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-from PySide6.QtCore import QRectF, QSize
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QPointF, QSize, Qt
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from mcsc_gui.ui.theme.tokens import TOKENS
 
-BAR_WIDTH = 4
-BAR_GAP = 2
+LINE_WIDTH = 1.8
+DOT_RADIUS = 2.0
 
 
 class Sparkline(QWidget):
+    """A compact trend line with a soft gradient below it.
+
+    The old "pixel bar" look is gone: the line is anti-aliased, the newest
+    sample gets a dot and the area under the curve fades out, which stays
+    readable in every theme.
+    """
+
     def __init__(self, capacity: int = 60, color: str | None = None,
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -39,19 +46,57 @@ class Sparkline(QWidget):
         if not self._values:
             return
         painter = QPainter(self)
-        w, h = self.width(), self.height()
-        slots = max(1, (w + BAR_GAP) // (BAR_WIDTH + BAR_GAP))
-        shown = self._values[-slots:]
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w, h = float(self.width()), float(self.height())
         top = max(self._values) or 1.0
+        pad = DOT_RADIUS + 1.0
+        bottom = h - pad
+        usable = max(1.0, bottom - pad)
 
-        # Empty slots as a faint floor, newest sample on the right edge.
-        floor = QColor(TOKENS.palette.surface_sunken)
-        for i in range(slots):
-            x = w - (slots - i) * (BAR_WIDTH + BAR_GAP) + BAR_GAP
-            painter.fillRect(QRectF(x, h - 2, BAR_WIDTH, 2), floor)
+        def point(index: int, value: float) -> QPointF:
+            if len(self._values) > 1:
+                x = w - (len(self._values) - index - 1) * (
+                    w / (len(self._values) - 1))
+            else:
+                x = w / 2
+            y = bottom - (max(0.0, value) / top) * usable
+            return QPointF(x, y)
 
-        start = slots - len(shown)
-        for i, value in enumerate(shown):
-            bar = max(2.0, round((value / top) * h / 2) * 2)  # snap to 2 px steps
-            x = w - (slots - start - i) * (BAR_WIDTH + BAR_GAP) + BAR_GAP
-            painter.fillRect(QRectF(x, h - bar, BAR_WIDTH, bar), self._color)
+        points = [point(index, value) for index, value in enumerate(self._values)]
+
+        if len(points) == 1:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(self._color)
+            painter.drawEllipse(points[0], DOT_RADIUS, DOT_RADIUS)
+            return
+
+        line = QPainterPath(points[0])
+        for previous, current in zip(points, points[1:]):
+            # A soft cubic curve keeps the trend smooth without overshooting.
+            mid = QPointF((previous.x() + current.x()) / 2, previous.y())
+            line.cubicTo(mid, QPointF(mid.x(), current.y()), current)
+
+        area = QPainterPath(line)
+        area.lineTo(points[-1].x(), bottom)
+        area.lineTo(points[0].x(), bottom)
+        area.closeSubpath()
+
+        fill = QColor(self._color)
+        fill.setAlpha(70)
+        fade = QColor(self._color)
+        fade.setAlpha(0)
+        gradient = QLinearGradient(0, 0, 0, h)
+        gradient.setColorAt(0.0, fill)
+        gradient.setColorAt(1.0, fade)
+        painter.fillPath(area, gradient)
+
+        pen = QPen(self._color, LINE_WIDTH)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(line)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._color)
+        painter.drawEllipse(points[-1], DOT_RADIUS, DOT_RADIUS)

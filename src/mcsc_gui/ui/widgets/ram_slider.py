@@ -10,47 +10,44 @@ from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.theme.tokens import TOKENS
 from mcsc_gui.ui.widgets.common import label
 
+TRACK_HEIGHT = 6
+HANDLE_RADIUS = 8
+
 
 class _MarkedSlider(QSlider):
-    """
-    Slider drawn as a row of blocks, one per GB (Voxel style).
+    """A smooth rounded RAM track with a round handle and a suggested tick.
 
-    Filled blocks up to the value; the current block is outlined, and a small
-    square under a block marks the suggested value. Keyboard and wheel work as
-    in any QSlider; a click or drag jumps straight to the block under the mouse.
+    The block-per-GB look was replaced by a modern track: a soft groove, an
+    accent fill up to the value and a round handle. The suggested value is a
+    small warning-colored dot above the groove. Keyboard, wheel, click and drag
+    behave like a normal slider.
     """
-
-    MAX_CELLS = 32
-    CELL_HEIGHT = 16
-    GAP = 3
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(Qt.Orientation.Horizontal, parent)
         self.suggested: int | None = None
-        self.setMinimumHeight(self.CELL_HEIGHT + 12)
+        self.setMinimumHeight(HANDLE_RADIUS * 2 + 8)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     # ------------------------------------------------------------ geometry
 
-    def _cells(self) -> int:
-        return max(1, min(self.MAX_CELLS, self.maximum() - self.minimum() + 1))
-
-    def _cell_rect(self, index: int) -> QRectF:
-        cells = self._cells()
-        width = (self.width() - 4 - self.GAP * (cells - 1)) / cells
-        return QRectF(2 + index * (width + self.GAP), 2, width, self.CELL_HEIGHT)
-
-    def _cell_for(self, value: int) -> int:
-        """Index of the block that shows ``value``."""
+    def _ratio(self, value: int) -> float:
         span = self.maximum() - self.minimum()
         if span <= 0:
-            return 0
-        return round((value - self.minimum()) / span * (self._cells() - 1))
+            return 0.0
+        return min(1.0, max(0.0, (value - self.minimum()) / span))
+
+    def _x_for(self, value: int) -> float:
+        left = HANDLE_RADIUS
+        right = self.width() - HANDLE_RADIUS
+        return left + self._ratio(value) * max(0.0, right - left)
 
     def _value_at(self, x: float) -> int:
+        left = HANDLE_RADIUS
+        right = self.width() - HANDLE_RADIUS
         span = self.maximum() - self.minimum()
-        ratio = min(1.0, max(0.0, (x - 2) / max(1, self.width() - 4)))
+        ratio = min(1.0, max(0.0, (x - left) / max(1.0, right - left)))
         return self.minimum() + round(ratio * span)
 
     # --------------------------------------------------------------- mouse
@@ -82,26 +79,39 @@ class _MarkedSlider(QSlider):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt API
         p = TOKENS.palette
         painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         enabled = self.isEnabled()
-        filled = QColor(p.accent if enabled else p.text_disabled)
-        current = self._cell_for(self.value())
 
-        for index in range(self._cells()):
-            rect = self._cell_rect(index)
-            painter.fillRect(rect, filled if index <= current else QColor(p.surface_sunken))
+        center_y = self.height() / 2
+        left = HANDLE_RADIUS
+        right = self.width() - HANDLE_RADIUS
+        groove = QRectF(left, center_y - TRACK_HEIGHT / 2,
+                        max(0.0, right - left), TRACK_HEIGHT)
 
-        # Outline on the current block (accent edge when focused).
-        rect = self._cell_rect(current).adjusted(-1, -1, 1, 1)
-        outline = QColor(p.text if not self.hasFocus() else p.accent_hover)
-        painter.setPen(QPen(outline, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap,
-                            Qt.PenJoinStyle.MiterJoin))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(rect)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(p.surface_sunken))
+        painter.drawRoundedRect(groove, TRACK_HEIGHT / 2, TRACK_HEIGHT / 2)
 
-        if self.suggested is not None and self.minimum() <= self.suggested <= self.maximum():
-            cell = self._cell_rect(self._cell_for(self.suggested))
-            marker = QRectF(cell.center().x() - 3, cell.bottom() + 5, 6, 6)
-            painter.fillRect(marker, QColor(p.warning))
+        handle_x = self._x_for(self.value())
+        fill = QColor(p.accent if enabled else p.text_disabled)
+        filled = QRectF(left, groove.top(), max(0.0, handle_x - left), TRACK_HEIGHT)
+        painter.setBrush(fill)
+        painter.drawRoundedRect(filled, TRACK_HEIGHT / 2, TRACK_HEIGHT / 2)
+
+        # Suggested value: a small tick above the groove.
+        if (self.suggested is not None
+                and self.minimum() <= self.suggested <= self.maximum()):
+            tick_x = self._x_for(self.suggested)
+            painter.setBrush(QColor(p.warning))
+            painter.drawEllipse(QRectF(tick_x - 2.5, groove.top() - 5, 5, 5))
+
+        # Round handle with a thin ring so it reads on every background.
+        ring = QColor(p.accent_hover if self.hasFocus() else p.surface_raised)
+        painter.setPen(QPen(ring, 2))
+        painter.setBrush(fill)
+        painter.drawEllipse(QRectF(handle_x - HANDLE_RADIUS,
+                                   center_y - HANDLE_RADIUS,
+                                   HANDLE_RADIUS * 2, HANDLE_RADIUS * 2))
 
 
 class RamSlider(QWidget):

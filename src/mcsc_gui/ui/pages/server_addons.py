@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -35,9 +36,10 @@ from mcsc_gui.ui.widgets.common import button, label
 from mcsc_gui.ui.widgets.empty_state import EmptyState
 
 
-# Real pages: two columns of four cards, eight installed rows per page.
-PAGE_SIZE = 8
-INSTALLED_PAGE_SIZE = 8
+# Browse: four cards per row, twenty per page. The installed list is a single
+# scrolling list with a search box instead of pages.
+PAGE_SIZE = 20
+GRID_COLUMNS = 4
 
 
 def _clear_layout(layout) -> None:
@@ -137,9 +139,9 @@ def _set_pager(previous, page_label, next_button, page: int, has_next: bool) -> 
 
 
 class AddonIcon(QLabel):
-    """Large project image from Modrinth, with a themed fallback."""
+    """Project image from Modrinth, with a themed fallback."""
 
-    SIZE = 96
+    SIZE = 64
 
     def __init__(self, result: modrinth.AddonResult,
                  parent: QWidget | None = None) -> None:
@@ -198,13 +200,14 @@ class AddonCard(Card):
 
     def __init__(self, result: modrinth.AddonResult, *, installed: bool = False,
                  parent: QWidget | None = None) -> None:
-        super().__init__(parent, padding=TOKENS.spacing.lg)
+        super().__init__(parent, padding=TOKENS.spacing.md)
         self.setObjectName("AddonCard")
-        self.setMinimumWidth(240)
-        self.setMinimumHeight(260)
+        self.setMinimumWidth(170)
+        self.setMinimumHeight(200)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.result = result
         self.installed = installed
-        self.layout_.setSpacing(TOKENS.spacing.sm)
+        self.layout_.setSpacing(TOKENS.spacing.xs)
         self.layout_.addWidget(AddonIcon(result), 0, Qt.AlignmentFlag.AlignHCenter)
         title_row = QHBoxLayout()
         title_row.setSpacing(TOKENS.spacing.sm)
@@ -330,13 +333,16 @@ class ServerBrowseAddonsPage(ServerPage):
             "{ background: transparent; }")
         content = QWidget()
         content_layout = QVBoxLayout(content)
+        # No left inset: the cards line up with the toolbar above (Open folder).
+        content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(s.md)
         self.results_title = label(_("RESULTS"), "overline")
         self.results_widget = QWidget()
         self.results_layout = QGridLayout(self.results_widget)
+        self.results_layout.setContentsMargins(0, 0, 0, 0)
         self.results_layout.setSpacing(s.md)
-        self.results_layout.setColumnStretch(0, 1)
-        self.results_layout.setColumnStretch(1, 1)
+        for column in range(GRID_COLUMNS):
+            self.results_layout.setColumnStretch(column, 1)
         content_layout.addWidget(self.results_title)
         content_layout.addWidget(self.results_widget)
         self.scroll.setWidget(content)
@@ -425,7 +431,7 @@ class ServerBrowseAddonsPage(ServerPage):
         body = (_("Find mods for this server.") if self.kind == "mod"
                 else _("Find plugins for this server."))
         self.results_layout.addWidget(
-            EmptyState("puzzle-outline", title, body), 0, 0, 1, 2)
+            EmptyState("puzzle-outline", title, body), 0, 0, 1, GRID_COLUMNS)
 
     def _kind_mismatch(self) -> str | None:
         """Section to suggest when this fork cannot load the current kind."""
@@ -458,7 +464,7 @@ class ServerBrowseAddonsPage(ServerPage):
         card.setObjectName("KindMismatchCard")
         self.mismatch_card = card
         self.mismatch_button = action
-        self.results_layout.addWidget(card, 0, 0, 1, 2)
+        self.results_layout.addWidget(card, 0, 0, 1, GRID_COLUMNS)
         return True
 
     def _show_results(self, results: list[modrinth.AddonResult]) -> None:
@@ -496,7 +502,8 @@ class ServerBrowseAddonsPage(ServerPage):
             card.add_requested.connect(self._add)
             card.delete_requested.connect(self._delete)
             self.rows[result.id] = card
-            self.results_layout.addWidget(card, index // 2, index % 2)
+            self.results_layout.addWidget(
+                card, index // GRID_COLUMNS, index % GRID_COLUMNS)
         self.scroll.verticalScrollBar().setValue(0)
 
     # ------------------------------------------------------------- installing
@@ -520,7 +527,8 @@ class ServerBrowseAddonsPage(ServerPage):
             if widget is not None and widget is not card:
                 widgets.append(widget)
         for index, widget in enumerate(widgets):
-            self.results_layout.addWidget(widget, index // 2, index % 2)
+            self.results_layout.addWidget(
+                widget, index // GRID_COLUMNS, index % GRID_COLUMNS)
         card.deleteLater()
         bar.setValue(min(value, bar.maximum()))
 
@@ -599,7 +607,7 @@ class ServerPluginsPage(ServerBrowseAddonsPage):
 
 
 class ServerInstalledPage(ServerPage):
-    """Installed files from both ``plugins/`` and ``mods/``, with deferred removal."""
+    """Installed modifications from both ``plugins/`` and ``mods/``."""
 
     section = INSTALLED
 
@@ -607,14 +615,20 @@ class ServerInstalledPage(ServerPage):
                  parent: QWidget | None = None) -> None:
         super().__init__(server, events, parent)
         s = TOKENS.spacing
-        self.body.addWidget(label(_("Installed files"), "title"))
-        toolbar = QHBoxLayout()
-        toolbar.setSpacing(s.sm)
-        self.folder_button = button(_("Open folder"), "folder")
-        self.folder_button.clicked.connect(self._open_folder)
-        toolbar.addWidget(self.folder_button)
-        toolbar.addStretch(1)
-        self.body.addLayout(toolbar)
+        title_row = QHBoxLayout()
+        title_row.setSpacing(s.md)
+        title_row.addWidget(label(_("Installed modifications"), "title"))
+        title_row.addStretch(1)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(_("Search installed modifications"))
+        self.search.setAccessibleName(_("Search installed modifications"))
+        self.search.setClearButtonEnabled(True)
+        self.search.addAction(icon("search", TOKENS.palette.text_muted),
+                              QLineEdit.ActionPosition.LeadingPosition)
+        self.search.textChanged.connect(self._render_installed)
+        self.search.setMaximumWidth(320)
+        title_row.addWidget(self.search)
+        self.body.addLayout(title_row)
 
         self.queue_name = label("", "warning", wrap=True)
         self.queue_hint = label("", "caption", wrap=True)
@@ -640,29 +654,8 @@ class ServerInstalledPage(ServerPage):
         self.scroll.setWidget(content)
         self.body.addWidget(self.scroll, 1)
 
-        pager, self.prev_button, self.page_label, self.next_button = _make_pager(
-            lambda: self._go_page(-1), lambda: self._go_page(1))
-        self.body.addLayout(pager)
-
-        self.page = 1
-        self._has_next = False
         self._all_items: list[tuple[str, modrinth.InstalledAddon]] = []
-        self._set_pager()
         self.refresh()
-
-    def _set_pager(self) -> None:
-        _set_pager(self.prev_button, self.page_label, self.next_button,
-                   self.page, self._has_next)
-
-    def _go_page(self, delta: int) -> None:
-        target = self.page + delta
-        if target < 1 or (delta > 0 and not self._has_next):
-            return
-        self.page = target
-        self._render_installed()
-
-    def _open_folder(self) -> None:
-        open_file_explorer(self.server.server_dir)
 
     def refresh(self) -> None:
         super().refresh()
@@ -677,27 +670,26 @@ class ServerInstalledPage(ServerPage):
         self._all_items = items
         self._render_installed()
 
-    def _render_installed(self) -> None:
+    def _render_installed(self, *_args) -> None:
+        query = self.search.text().strip().casefold()
         items = self._all_items
-        pages = max(1, (len(items) + INSTALLED_PAGE_SIZE - 1) // INSTALLED_PAGE_SIZE)
-        self.page = min(self.page, pages)
-        start = (self.page - 1) * INSTALLED_PAGE_SIZE
-        end = start + INSTALLED_PAGE_SIZE
-        self._has_next = end < len(items)
-        self._set_pager()
+        if query:
+            items = [(kind, addon) for kind, addon in items
+                     if query in addon.file_name.casefold()
+                     or query in kind.casefold()]
         _clear_layout(self.rows_layout)
-        visible = items[start:end]
-        if not visible:
-            self.rows_layout.addWidget(label(_("No files installed."), "muted"))
+        if not items:
+            self.rows_layout.addWidget(label(
+                _("No matching modifications.") if query
+                else _("No modifications installed."), "muted"))
             return
-        for kind, addon in visible:
+        for kind, addon in items:
             row = InstalledRow(addon, kind)
             row.uninstall_requested.connect(self._uninstall)
             row.update_requested.connect(self._update)
             self.rows_layout.addWidget(row)
             self._check_update(row, addon, kind)
         self.rows_layout.addStretch(1)
-        self.scroll.verticalScrollBar().setValue(0)
 
     def _check_update(self, row: InstalledRow, addon: modrinth.InstalledAddon, kind: str) -> None:
         meta = modrinth.read_meta(addon)

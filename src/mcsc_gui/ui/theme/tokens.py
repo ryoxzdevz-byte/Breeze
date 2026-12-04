@@ -51,6 +51,8 @@ class Palette:
     warning_soft: str = "rgba(217, 161, 59, 24)"
     info: str = "#7aa2f7"
     success: str = "#4caf6d"
+    success_text: str = "#83d69f"
+    success_soft: str = "rgba(76, 175, 109, 26)"
     dirt: str = "#8a8f98"             # secondary decorative color
 
     console_background: str = "#050506"

@@ -14,7 +14,7 @@
 #endif
 
 #define AppName "Breeze"
-#define AppUrl "https://github.com/ryoxzdevz-byte/crafty"
+#define AppUrl "https://github.com/ryoxzdevz-byte/Breeze"
 ; Same AppUserModelID as mcsc_gui.core.shortcuts: the taskbar groups the
 ; window with its shortcut and pinning it relaunches the app.
 #define AppUserModelId "breeze.Breeze"

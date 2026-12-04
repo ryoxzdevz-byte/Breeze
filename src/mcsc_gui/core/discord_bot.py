@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import random
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -37,8 +38,14 @@ except ImportError:  # pragma: no cover - exercised only in minimal installs
 logger = logging.getLogger(__name__)
 
 TOKEN_PREF = "discord_bot_token"
-INFO_IMAGE_URL = ("https://raw.githubusercontent.com/ryoxzdevz-byte/crafty/"
-                  "main/assets/screenshots/dashboard.png")
+PASSWORD_PREF = "discord_control_password"
+# Refreshed automatically, so the /info message follows the server state.
+REFRESH_INTERVAL = 10.0
+
+# Minecraft formatting codes (colors and styles). ``§x`` starts a hex color
+# sequence, ``§k``..``§r`` are styles (obfuscated, bold, ... reset).
+_MC_STYLE_CODES = set("klmnor")
+_MC_HEX_CODES = set("0123456789abcdefABCDEF")
 
 # Minecraft color codes -> Discord embed color int (same palette as the MOTD editor)
 _MC_COLORS: dict[str, int] = {
@@ -64,16 +71,65 @@ def get_token(server: MinecraftServer) -> str | None:
 
 
 def set_token(server: MinecraftServer, token: str | None) -> None:
-    """Store the token encrypted, or remove it when ``token`` is empty."""
+    """Store the token encrypted, or remove it when ``token`` is empty.
+
+    Saving a token also creates the random control password used by the
+    Start/Stop/Restart buttons. ``/info`` itself stays public.
+    """
     token = (token or "").strip()
     if token:
         sm.prefs.set(server.id, TOKEN_PREF, secure_store.encrypt(token))
+        ensure_password(server)
     else:
         sm.prefs.set(server.id, TOKEN_PREF, None)
+        sm.prefs.set(server.id, PASSWORD_PREF, None)
 
 
 def has_token(server: MinecraftServer) -> bool:
     return bool(sm.prefs.get(server.id, TOKEN_PREF))
+
+
+# ------------------------------------------------------------------ password
+
+def is_password_valid(value: str) -> bool:
+    """A control password is exactly four digits."""
+    return len(value or "") == 4 and value.isdigit()
+
+
+def get_password(server: MinecraftServer) -> str:
+    """The decrypted control password (``""`` when absent or unusable)."""
+    blob = sm.prefs.get(server.id, PASSWORD_PREF)
+    if not blob:
+        return ""
+    try:
+        value = secure_store.decrypt(str(blob)).strip()
+    except Exception:  # pylint: disable=broad-exception-caught
+        logger.warning("Can't decrypt the Discord password for server %s",
+                       server.id, exc_info=True)
+        return ""
+    return value if is_password_valid(value) else ""
+
+
+def set_password(server: MinecraftServer, password: str | None) -> bool:
+    """Store a four-digit password encrypted. Returns ``False`` when invalid."""
+    value = (password or "").strip()
+    if not value:
+        sm.prefs.set(server.id, PASSWORD_PREF, None)
+        return True
+    if not is_password_valid(value):
+        return False
+    sm.prefs.set(server.id, PASSWORD_PREF, secure_store.encrypt(value))
+    return True
+
+
+def ensure_password(server: MinecraftServer) -> str:
+    """Return the control password, creating a random four-digit one if needed."""
+    current = get_password(server)
+    if current:
+        return current
+    value = f"{random.SystemRandom().randint(0, 9999):04d}"
+    set_password(server, value)
+    return value
 
 
 # ------------------------------------------------------------------ embed data
@@ -86,23 +142,44 @@ class InfoData:
     description: str
     state: str
     players: str
+    version: str
+    address: str
     color: int
 
 
 def strip_colors(value: str) -> tuple[str, int | None]:
-    """Remove Minecraft color codes, returning text and the first color."""
+    """Remove Minecraft color *and style* codes, returning text and first color.
+
+    ``§c§lDragoni`` used to keep ``§l`` because only color codes were known:
+    every ``§``/``&`` code plus the ``§x§R§R§G§G§B§B`` hex form is removed.
+    """
     text = str(value or "")
     cleaned: list[str] = []
     color: int | None = None
     index = 0
     while index < len(text):
-        if (text[index] in "&§" and index + 1 < len(text)
-                and text[index + 1].lower() in _MC_COLORS):
-            if color is None:
-                color = _MC_COLORS[text[index + 1].lower()]
-            index += 2
-            continue
-        cleaned.append(text[index])
+        marker = text[index]
+        if marker in "&§" and index + 1 < len(text):
+            code = text[index + 1]
+            lower = code.lower()
+            if lower == "x" and index + 13 < len(text):
+                # §x§R§R§G§G§B§B -> #RRGGBB
+                pairs = text[index + 2:index + 14]
+                digits = pairs.replace("§", "").replace("&", "")
+                if len(digits) == 6 and all(c in _MC_HEX_CODES for c in digits):
+                    if color is None:
+                        try:
+                            color = int(digits, 16)
+                        except ValueError:
+                            pass
+                    index += 14
+                    continue
+            if lower in _MC_COLORS or lower in _MC_STYLE_CODES:
+                if lower in _MC_COLORS and color is None:
+                    color = _MC_COLORS[lower]
+                index += 2
+                continue
+        cleaned.append(marker)
         index += 1
     return "".join(cleaned).strip(), color
 
@@ -115,39 +192,95 @@ def _properties(server: MinecraftServer) -> dict[str, str]:
     return {str(key): str(value) for key, value in (values or {}).items()}
 
 
+def _players_text(server: MinecraftServer, active: bool) -> str:
+    """``n/max`` when both counts are known, otherwise the tracker label."""
+    status = players.status(server.id)
+    if not active:
+        return _("Offline")
+    if status.online is None:
+        return "–"
+    if status.max is None:
+        return str(status.online)
+    return f"{status.online}/{status.max}"
+
+
 def info_data(server: MinecraftServer) -> InfoData:
     """Build the live content shown by ``info`` and by the control buttons."""
     name, name_color = strip_colors(server.config.name)
     motd, _motd_color = strip_colors(_properties(server).get("motd", ""))
     active = server.is_active
-    status = players.status(server.id)
-    count = status.label() if status.known else "–"
+    try:
+        version = str(server.config.version)
+    except AttributeError:
+        version = ""
+    try:
+        address = sm.connection_address(server)
+    except Exception:  # pylint: disable=broad-exception-caught
+        address = ""
     return InfoData(
         title=name or server.config.name,
         description=motd or _("No description set."),
         state=_("Online") if active else _("Offline"),
-        players=count if active else _("Offline"),
+        players=_players_text(server, active),
+        version=version or "–",
+        address=address or "–",
         color=name_color if name_color is not None else (
             0x57F287 if active else 0xED4245),
     )
 
 
-def build_embed(server: MinecraftServer, module: Any = None) -> Any | None:
-    """Create the Discord embed, or ``None`` when discord.py isn't installed."""
+def build_embed(server: MinecraftServer, module: Any = None, *,
+                image_url: str | None = None,
+                host_available: bool = True) -> Any | None:
+    """Create the Discord embed, or ``None`` when discord.py isn't installed.
+
+    ``image_url`` is only used for a temporary in-game screenshot; the old
+    static app image is gone.
+    """
     api = module or discord
     if api is None:
         return None
     data = info_data(server)
     embed = api.Embed(title=data.title, description=data.description, color=data.color)
-    embed.set_image(url=INFO_IMAGE_URL)
+    if image_url:
+        embed.set_image(url=image_url)
     embed.add_field(name=_("Status"), value=data.state, inline=True)
     embed.add_field(name=_("Players"), value=data.players, inline=True)
-    embed.set_footer(text=_("Managed by Breeze"))
+    embed.add_field(name=_("Version"), value=data.version, inline=True)
+    embed.add_field(name=_("Address"), value=f"`{data.address}`", inline=False)
+    footer = _("Managed by Breeze")
+    footer += " · " + (_("Host available") if host_available else _("Host offline"))
+    embed.set_footer(text=footer)
     return embed
 
 
+def _password_modal(api: Any, expected: str, action: Callable[[Any], Any]) -> Any:
+    """Small modal asking for the four-digit control password."""
+    class ControlPassword(api.ui.Modal, title=_("Control password")):
+        password = api.ui.TextInput(
+            label=_("4-digit password"),
+            placeholder="0000",
+            min_length=4,
+            max_length=4,
+            required=True,
+            style=api.TextStyle.short)
+
+        async def on_submit(self, interaction: Any) -> None:
+            if str(self.password.value).strip() != expected:
+                await interaction.response.send_message(
+                    _("Wrong password."), ephemeral=True)
+                return
+            await action(interaction)
+
+    return ControlPassword()
+
+
 def build_controls(server: MinecraftServer, module: Any = None) -> Any | None:
-    """View with Start/Stop and Restart buttons bound to this server."""
+    """View with Start/Stop and Restart buttons bound to this server.
+
+    When a control password is saved the buttons ask for it first; ``/info``
+    remains public.
+    """
     api = module or discord
     if api is None:
         return None
@@ -155,46 +288,78 @@ def build_controls(server: MinecraftServer, module: Any = None) -> Any | None:
     toggle = api.ui.Button(
         label="Stop" if sm.can_stop(server) else "Start",
         style=api.ButtonStyle.danger if sm.can_stop(server) else api.ButtonStyle.success,
-        custom_id=f"crafty:{server.id}:toggle")
+        custom_id=f"breeze:{server.id}:toggle")
     restart = api.ui.Button(
         label="Restart", style=api.ButtonStyle.secondary,
-        custom_id=f"crafty:{server.id}:restart")
+        custom_id=f"breeze:{server.id}:restart")
 
     async def refresh(interaction: Any) -> None:
         toggle.label = "Stop" if sm.can_stop(server) else "Start"
         toggle.style = (api.ButtonStyle.danger if toggle.label == "Stop"
                         else api.ButtonStyle.success)
-        await interaction.edit(embed=build_embed(server, api), view=view)
+        edit = getattr(interaction, "edit", None)
+        if edit is not None:
+            try:
+                await edit(embed=build_embed(server, api), view=view)
+                return
+            except Exception:  # pylint: disable=broad-exception-caught
+                logger.debug("Can't edit the Discord interaction", exc_info=True)
+        message = getattr(interaction, "message", None)
+        if message is not None:
+            try:
+                await message.edit(embed=build_embed(server, api), view=view)
+            except Exception:  # pylint: disable=broad-exception-caught
+                logger.debug("Can't edit the Discord info message", exc_info=True)
 
-    async def toggle_callback(interaction: Any) -> None:
-        await interaction.response.defer(thinking=False)
-        if sm.can_stop(server):
+    async def perform(kind: str, interaction: Any) -> None:
+        response = getattr(interaction, "response", None)
+        if response is not None and not getattr(response, "is_done", lambda: True)():
+            await response.defer(thinking=False)
+        if kind == "restart":
+            if sm.can_restart(server):
+                await sm.restart_server(server)
+            elif sm.can_start(server):
+                await sm.start_server(server)
+            else:
+                await _followup_busy(interaction)
+                return
+        elif sm.can_stop(server):
             await sm.stop_server(server)
         elif sm.can_start(server):
             await sm.start_server(server)
         else:
-            await interaction.followup.send(
-                _("The server is busy. Try again in a moment."), ephemeral=True)
+            await _followup_busy(interaction)
             return
         await refresh(interaction)
 
-    async def restart_callback(interaction: Any) -> None:
-        await interaction.response.defer(thinking=False)
-        if sm.can_restart(server):
-            await sm.restart_server(server)
-        elif sm.can_start(server):
-            await sm.start_server(server)
-        else:
-            await interaction.followup.send(
-                _("The server is busy. Try again in a moment."), ephemeral=True)
+    async def guarded(kind: str, interaction: Any) -> None:
+        expected = get_password(server)
+        if not expected:
+            await perform(kind, interaction)
             return
-        await refresh(interaction)
+        await interaction.response.send_modal(
+            _password_modal(api, expected, lambda modal_interaction: perform(
+                kind, modal_interaction)))
+
+    async def toggle_callback(interaction: Any) -> None:
+        await guarded("toggle", interaction)
+
+    async def restart_callback(interaction: Any) -> None:
+        await guarded("restart", interaction)
 
     toggle.callback = toggle_callback
     restart.callback = restart_callback
     view.add_item(toggle)
     view.add_item(restart)
     return view
+
+
+async def _followup_busy(interaction: Any) -> None:
+    try:
+        await interaction.followup.send(
+            _("The server is busy. Try again in a moment."), ephemeral=True)
+    except Exception:  # pylint: disable=broad-exception-caught
+        logger.debug("Can't send the busy message", exc_info=True)
 
 
 # ------------------------------------------------------------------ bot client
@@ -227,14 +392,41 @@ async def _make_client(server: MinecraftServer,
     # bot offline when it is not enabled in the Developer Portal.
     client = api.Client(intents=api.Intents.default())
     tree = api.app_commands.CommandTree(client)
+    messages: list[Any] = []
+    client._breeze_messages = messages  # pylint: disable=protected-access
 
     async def info_command(interaction: Any) -> None:  # pylint: disable=unused-variable
         if interaction.guild is not None:
             await interaction.response.send_message(
                 _("Use this command in a private message with the bot."), ephemeral=True)
             return
-        await interaction.response.send_message(
-            embed=build_embed(server), view=build_controls(server))
+        # A screenshot of the running game is attached only when the host is
+        # actually playing; it is deleted right after Discord uploads it.
+        screenshot = None
+        image_url = None
+        try:
+            from mcsc_gui.core.screenshot import game_screenshot  # pylint: disable=import-outside-toplevel
+            screenshot = game_screenshot() if server.is_active else None
+        except Exception:  # pylint: disable=broad-exception-caught
+            logger.debug("Can't capture the game screenshot", exc_info=True)
+        try:
+            if screenshot is not None:
+                image_url = "attachment://breeze.png"
+                file = api.File(str(screenshot), filename="breeze.png")
+                message = await interaction.response.send_message(
+                    embed=build_embed(server, image_url=image_url),
+                    view=build_controls(server), file=file)
+            else:
+                message = await interaction.response.send_message(
+                    embed=build_embed(server), view=build_controls(server))
+            if message is not None:
+                messages.append(message)
+        finally:
+            if screenshot is not None:
+                try:
+                    screenshot.unlink(missing_ok=True)
+                except OSError:
+                    logger.debug("Can't delete the temporary screenshot", exc_info=True)
 
     # Register the command for user installs in DMs only. The decorators exist
     # since discord.py 2.5; older versions keep working without them.
@@ -248,9 +440,35 @@ async def _make_client(server: MinecraftServer,
     tree.command(name="info", description=_("Show the server status and controls"))(
         info_command)
 
+    async def refresh_loop() -> None:
+        """Keep every /info message in sync with state and player changes."""
+        previous = None
+        while True:
+            await asyncio.sleep(REFRESH_INTERVAL)
+            if not messages:
+                continue
+            data = info_data(server)
+            snapshot = (data.state, data.players, data.version, data.address,
+                        data.description, data.title, data.color)
+            if snapshot == previous:
+                continue
+            previous = snapshot
+            view = build_controls(server)
+            for message in list(messages):
+                try:
+                    await message.edit(embed=build_embed(server), view=view)
+                except Exception:  # pylint: disable=broad-exception-caught
+                    logger.debug("Can't refresh a Discord info message", exc_info=True)
+                    if message in messages:
+                        messages.remove(message)
+
     @client.event
     async def on_ready() -> None:  # pylint: disable=unused-variable
         logger.info("Discord bot online for server %s", server.id)
+        task = getattr(client, "_breeze_refresh_task", None)
+        if task is None or task.done():
+            client._breeze_refresh_task = asyncio.create_task(  # pylint: disable=protected-access
+                refresh_loop(), name=f"breeze-info-{server.id}")
         # The bot is DM-only: drop any guild it was invited to before the rename
         # or by mistake, so it never answers in a server channel.
         for guild in list(getattr(client, "guilds", [])):
@@ -283,6 +501,13 @@ async def _make_client(server: MinecraftServer,
             on_sync_failed()
 
     @client.event
+    async def on_disconnect() -> None:  # pylint: disable=unused-variable
+        task = getattr(client, "_breeze_refresh_task", None)
+        if task is not None:
+            task.cancel()
+            client._breeze_refresh_task = None  # pylint: disable=protected-access
+
+    @client.event
     async def on_guild_join(guild: Any) -> None:  # pylint: disable=unused-variable
         logger.info("Leaving guild %s: this bot is DM-only", getattr(guild, "id", "?"))
         try:
@@ -309,6 +534,7 @@ class _BotEntry:
     fingerprint: str
     task: asyncio.Task
     client: Any = None
+    server: Any = None
 
 
 # Errors that a retry can't fix: the token or the app configuration is wrong.
@@ -436,8 +662,8 @@ class BotManager:
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 60)
 
-        task = asyncio.create_task(run(), name=f"crafty-discord-{server.id}")
-        self._entries[server.id] = _BotEntry(fingerprint, task)
+        task = asyncio.create_task(run(), name=f"breeze-discord-{server.id}")
+        self._entries[server.id] = _BotEntry(fingerprint, task, server=server)
 
     async def stop(self, server: MinecraftServer) -> None:
         entry = self._entries.pop(server.id, None)
@@ -459,6 +685,24 @@ class BotManager:
         await self.stop(server)
         await self.start(server)
 
+    async def announce_host(self, available: bool) -> None:
+        """Edit every open /info message with the host online/offline footer."""
+        for entry in list(self._entries.values()):
+            client, server = entry.client, entry.server
+            if client is None or server is None:
+                continue
+            messages = getattr(client, "_breeze_messages", None) or []
+            try:
+                embed = build_embed(server, host_available=available)
+            except Exception:  # pylint: disable=broad-exception-caught
+                logger.debug("Can't build the host status embed", exc_info=True)
+                continue
+            for message in list(messages):
+                try:
+                    await message.edit(embed=embed)
+                except Exception:  # pylint: disable=broad-exception-caught
+                    logger.debug("Can't edit a Discord info message", exc_info=True)
+
     async def run(self) -> None:
         """App-scoped task: keep every configured bot online until shutdown."""
         event = self._event()
@@ -468,6 +712,11 @@ class BotManager:
         try:
             await event.wait()
         finally:
+            # The app is closing: tell the open /info messages the host is off.
+            try:
+                await asyncio.wait_for(self.announce_host(False), 5)
+            except Exception:  # pylint: disable=broad-exception-caught
+                logger.debug("Can't announce the host shutdown", exc_info=True)
             await self.stop_all()
 
     async def stop_all(self) -> None:

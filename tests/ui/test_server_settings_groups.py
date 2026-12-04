@@ -208,3 +208,33 @@ def test_confirm_checkmark_saves_the_token_and_starts_the_bot(
         assert "token" in page.discord_status.text().lower()
     finally:
         page.dispose()
+
+
+def test_control_password_uses_the_pencil_and_checkmark_pattern(
+        qtbot, bridge, server, events, tmp_path, monkeypatch):
+    prefs = ServerPrefs(tmp_path / "prefs.json")
+    monkeypatch.setattr(sm, "prefs", prefs)
+    monkeypatch.setattr(secure_store, "_default_key_path", lambda: tmp_path / ".secret.key")
+    discord_bot.set_password(server, "1234")
+    page = open_page(qtbot, server, events)
+    try:
+        assert page.control_password.isReadOnly()
+        assert page.edit_password.isVisible()
+        assert not page.confirm_password.isVisible()
+
+        page._edit_control_password()  # pylint: disable=protected-access
+        assert not page.control_password.isReadOnly()
+        assert page.confirm_password.isVisible()
+        page.control_password.setText("6767")
+        page._confirm_control_password()  # pylint: disable=protected-access
+
+        assert discord_bot.get_password(server) == "6767"
+        assert page.control_password.isReadOnly()
+
+        page._edit_control_password()  # pylint: disable=protected-access
+        page.control_password.setText("12")
+        page._confirm_control_password()  # pylint: disable=protected-access
+        assert discord_bot.get_password(server) == "6767"
+        assert "4 digit" in page.discord_status.text().lower()
+    finally:
+        page.dispose()

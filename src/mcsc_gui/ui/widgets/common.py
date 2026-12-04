@@ -40,10 +40,17 @@ def button(
     tooltip: str | None = None,
     parent: QWidget | None = None,
     icon_color: str | None = None,
+    tone: str | None = None,
 ) -> QPushButton:
-    """A themed push button (``variant``: primary, secondary, danger, ghost, icon, nav)."""
+    """A themed push button (``variant``: primary, secondary, danger, ghost, icon, nav).
+
+    ``tone`` tints the hover/pressed colors by intent: ``success`` (start),
+    ``warning`` (restart, auto fix) or ``danger`` (delete, stop, backup).
+    """
     btn = QPushButton(text, parent)
     btn.setProperty("variant", variant)
+    if tone:
+        btn.setProperty("tone", tone)
     btn.setCursor(Qt.CursorShape.PointingHandCursor)
     if icon_name:
         from mcsc_gui.ui.theme.tokens import TOKENS  # pylint: disable=import-outside-toplevel

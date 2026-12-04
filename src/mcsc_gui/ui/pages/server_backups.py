@@ -35,7 +35,7 @@ class ServerBackupsPage(ServerPage):
         toolbar = QHBoxLayout()
         toolbar.setSpacing(s.sm)
         self.backup_button = button(_("Back up now"), "archive-arrow-down-outline",
-                                    variant="primary")
+                                    variant="primary", tone="danger")
         self.backup_button.clicked.connect(
             lambda: backup_actions.back_up(self.server, [self.backup_button]))
         toolbar.addWidget(self.backup_button)

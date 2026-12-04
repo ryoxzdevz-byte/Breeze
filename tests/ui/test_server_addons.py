@@ -121,20 +121,20 @@ def test_mods_page_shows_popular_two_column_cards_and_adds_immediately(
 
         assert len(popular_calls) == 1
         assert popular_calls[0][0] == (ServerType.PAPER, "1.21.4")
-        assert popular_calls[0][1] == {"kind": "mod", "limit": 8}
+        assert popular_calls[0][1] == {"kind": "mod", "limit": 20}
         assert list(page.rows) == ["first", "second"]
         assert page.page_label.text() == "Page 1"
         assert not page.prev_button.isEnabled()
         assert not page.next_button.isEnabled()
         assert isinstance(page.results_layout, QGridLayout)
-        assert page.results_layout.columnCount() == 2
+        assert page.results_layout.columnCount() >= 4
         assert page.results_layout.itemAtPosition(0, 0).widget() is page.rows["first"]
         assert page.results_layout.itemAtPosition(0, 1).widget() is page.rows["second"]
         assert all(isinstance(card, AddonCard) for card in page.rows.values())
 
         icon_label = page.rows["first"].findChild(AddonIcon)
         assert icon_label is not None
-        assert icon_label.size() == QSize(96, 96)
+        assert icon_label.size() == QSize(64, 64)
         assert [button.text() for button in page.findChildren(QPushButton)
                 if button.text() == "Add"] == ["Add", "Add"]
         texts = [item.text() for item in page.findChildren(QLabel)]
@@ -159,7 +159,7 @@ def test_mods_page_shows_popular_two_column_cards_and_adds_immediately(
         page.search.setText("shader")
         page.search_button.click()
         assert search_calls[0][0] == ("shader", ServerType.PAPER, "1.21.4")
-        assert search_calls[0][1] == {"kind": "mod", "limit": 8}
+        assert search_calls[0][1] == {"kind": "mod", "limit": 20}
         assert page.page_label.text() == "Page 1"  # a new search resets paging
         assert not page.prev_button.isEnabled()
         assert not any("1.21.4" in item.text() for item in page.findChildren(QLabel))
@@ -168,23 +168,23 @@ def test_mods_page_shows_popular_two_column_cards_and_adds_immediately(
         events.close()
 
 
-def test_browse_pager_uses_offset_eight_and_resets_on_search(
+def test_browse_pager_uses_offset_twenty_and_resets_on_search(
         qtbot, make_server, monkeypatch):
     _direct_run_blocking(monkeypatch)
     calls = []
 
-    def eight_results(prefix):
+    def page_results(prefix):
         return [modrinth.AddonResult(f"{prefix}-{index}", f"{prefix} {index}",
                                      "Description", kind="mod")
-                for index in range(8)]
+                for index in range(20)]
 
     def fake_popular(*_args, **kwargs):
         calls.append(("popular", kwargs))
-        return eight_results("popular")
+        return page_results("popular")
 
     def fake_search(*_args, **kwargs):
         calls.append(("search", kwargs))
-        return eight_results("search")
+        return page_results("search")
 
     monkeypatch.setattr(modrinth, "popular", fake_popular)
     monkeypatch.setattr(modrinth, "search", fake_search)
@@ -195,22 +195,22 @@ def test_browse_pager_uses_offset_eight_and_resets_on_search(
     try:
         assert page.next_button.isEnabled()  # a full page means there may be more
         page.next_button.click()
-        assert calls[-1] == ("popular", {"kind": "mod", "limit": 8, "offset": 8})
+        assert calls[-1] == ("popular", {"kind": "mod", "limit": 20, "offset": 20})
         assert page.page_label.text() == "Page 2"
         assert page.prev_button.isEnabled()
 
         page.prev_button.click()
-        assert calls[-1] == ("popular", {"kind": "mod", "limit": 8})
+        assert calls[-1] == ("popular", {"kind": "mod", "limit": 20})
         assert page.page_label.text() == "Page 1"
         assert not page.prev_button.isEnabled()
 
         page.search.setText("shader")
         page.search_button.click()
-        assert calls[-1] == ("search", {"kind": "mod", "limit": 8})
+        assert calls[-1] == ("search", {"kind": "mod", "limit": 20})
         assert page.page_label.text() == "Page 1"
 
         page.next_button.click()
-        assert calls[-1] == ("search", {"kind": "mod", "limit": 8, "offset": 8})
+        assert calls[-1] == ("search", {"kind": "mod", "limit": 20, "offset": 20})
         assert page.page_label.text() == "Page 2"
     finally:
         page.dispose()
@@ -396,7 +396,7 @@ def test_installed_page_lists_both_kinds_and_queues_uninstall(qtbot, monkeypatch
     try:
         assert page.section == "installed"
         texts = [item.text() for item in page.findChildren(QLabel)]
-        assert "Installed files" in texts
+        assert "Installed modifications" in texts
         assert any("plugin.jar" in text for text in texts)
         assert any("mod.zip" in text for text in texts)
         assert "PLUGIN" in texts and "MOD" in texts
@@ -423,7 +423,7 @@ def test_installed_page_lists_both_kinds_and_queues_uninstall(qtbot, monkeypatch
         events.close()
 
 
-def test_installed_page_paginates_all_files_eight_at_a_time(qtbot, tmp_path):
+def test_installed_page_is_one_long_searchable_list(qtbot, tmp_path):
     path = tmp_path / "mohist"
     (path / "plugins").mkdir(parents=True)
     for index in range(10):
@@ -434,26 +434,26 @@ def test_installed_page_paginates_all_files_eight_at_a_time(qtbot, tmp_path):
     page = ServerInstalledPage(server, events)
     qtbot.addWidget(page)
     try:
-        assert page.page_label.text() == "Page 1"
-        assert not page.prev_button.isEnabled()
-        assert page.next_button.isEnabled()
-        assert len(page.findChildren(server_addons.InstalledRow)) == 8
+        # No pager and no pages: every installed file is listed at once.
+        assert not hasattr(page, "next_button")
+        assert not hasattr(page, "prev_button")
+        assert len(page.findChildren(server_addons.InstalledRow)) == 10
         texts = [item.text() for item in page.findChildren(QLabel)]
         assert any("plugin-00.jar" in text for text in texts)
-        assert not any("plugin-08.jar" in text for text in texts)
-
-        page.next_button.click()
-        assert page.page_label.text() == "Page 2"
-        assert page.prev_button.isEnabled()
-        assert not page.next_button.isEnabled()
-        assert len(page.findChildren(server_addons.InstalledRow)) == 2
-        texts = [item.text() for item in page.findChildren(QLabel)]
-        assert any("plugin-08.jar" in text for text in texts)
         assert any("plugin-09.jar" in text for text in texts)
 
-        page.prev_button.click()
-        assert page.page_label.text() == "Page 1"
-        assert len(page.findChildren(server_addons.InstalledRow)) == 8
+        page.search.setText("plugin-03")
+        assert len(page.findChildren(server_addons.InstalledRow)) == 1
+        assert any("plugin-03.jar" in item.text()
+                   for item in page.findChildren(QLabel))
+
+        page.search.setText("nothing-like-this")
+        assert len(page.findChildren(server_addons.InstalledRow)) == 0
+        assert any("No matching modifications." in item.text()
+                   for item in page.findChildren(QLabel))
+
+        page.search.clear()
+        assert len(page.findChildren(server_addons.InstalledRow)) == 10
     finally:
         page.dispose()
         events.close()

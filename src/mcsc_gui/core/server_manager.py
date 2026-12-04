@@ -767,6 +767,52 @@ async def restart_server(server: MinecraftServer) -> None:
     await start_server(server)
 
 
+# Modded/vanilla forks don't all ship the Spigot ``/tps`` command. Translate
+# the Breeze shortcuts to the equivalent command of the running server type.
+_FORGE_TPS = "forge tps"
+_NEOFORGE_TPS = "neoforge tps"
+_SPARK_TPS = "spark tps"
+_VANILLA_TICK = "tick query"
+
+
+def console_command(server_type: int | ServerType, command: str) -> str:
+    """Translate a Breeze console shortcut for ``server_type``.
+
+    ``/tps`` and ``/mspt`` work on every fork: Spigot-family servers keep their
+    own command, Forge/NeoForge use ``forge tps``/``neoforge tps`` and the
+    remaining servers fall back to spark. ``/tick`` asks the vanilla tick query
+    or the same TPS output, so the Tick tile is filled everywhere.
+    """
+    text = (command or "").strip()
+    if not text:
+        return text
+    name, _, rest = text.partition(" ")
+    name = name.lstrip("/").lower()
+    if name not in {"tps", "mspt", "tick"}:
+        return text
+    try:
+        kind = ServerType(server_type)
+    except (TypeError, ValueError):
+        return text
+    spigot_family = {
+        ServerType.PAPER, ServerType.PURPUR, ServerType.SPIGOT,
+        ServerType.PUFFERFISH, ServerType.LEAVES, ServerType.FOLIA,
+        ServerType.CRAFTBUKKIT,
+    }
+    if kind in {ServerType.FORGE, ServerType.MOHIST, ServerType.MAGMA}:
+        translated = _FORGE_TPS
+    elif kind is ServerType.NEOFORGE:
+        translated = _NEOFORGE_TPS
+    elif name == "tick" and kind is ServerType.VANILLA:
+        translated = _VANILLA_TICK
+    elif kind in spigot_family:
+        translated = name
+    else:
+        translated = _SPARK_TPS
+    extra = rest.strip() if translated == name else ""
+    return f"{translated} {extra}".strip()
+
+
 async def send_command(server: MinecraftServer, command: str) -> None:
     """Send a console command; "stop" goes through :func:`stop_server`."""
     command = command.strip()
@@ -775,6 +821,7 @@ async def send_command(server: MinecraftServer, command: str) -> None:
     if command == server.STOP_COMMAND:
         await stop_server(server)
         return
+    command = console_command(server.config.server_type, command)
     try:
         await server.send_command(command)
     except (MCSCError, ConnectionError) as e:

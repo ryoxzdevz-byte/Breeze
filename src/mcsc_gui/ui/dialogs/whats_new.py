@@ -23,7 +23,7 @@ from mcsc_gui.ui.widgets.overlay_dialog import OverlayDialog
 logger = logging.getLogger(__name__)
 
 SETTING = "last_seen_version"
-RELEASES_URL = "https://github.com/ryoxzdevz-byte/crafty/releases"
+RELEASES_URL = "https://github.com/ryoxzdevz-byte/Breeze/releases"
 
 PANEL_WIDTH = 560
 # The notes never take more than this share of the window height (then they scroll)

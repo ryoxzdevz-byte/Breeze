@@ -30,6 +30,7 @@ from mcsc_gui.ui import config_help, config_model as cm
 from mcsc_gui.ui.tasks import run_blocking
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
+from mcsc_gui.ui.widgets.card import Card
 from mcsc_gui.ui.widgets.common import ToggleSwitch, button, label, set_prop
 from mcsc_gui.ui.widgets.overlay_dialog import MessageDialog
 from mcsc_gui.ui.widgets.spinner import Spinner
@@ -117,7 +118,13 @@ class ConfigEditorPage(QWidget):
         loading_layout.addWidget(Spinner(28))
         self._content.addWidget(loading)
         self.view: QTableView | QTreeView | None = None
-        root.addLayout(self._content, 1)
+        # A large card around the table: the settings pane now owns the whole
+        # remaining height, so more rows are visible and scrolling is smooth.
+        pane = Card(padding=0)
+        pane.layout_.setContentsMargins(s.xs, s.xs, s.xs, s.xs)
+        pane.layout_.setSpacing(0)
+        pane.layout_.addLayout(self._content, 1)
+        root.addWidget(pane, 1)
 
         # The explanation follows the selection below the table: keeping it out
         # of the top area leaves more rows visible, and it never reflows them.
@@ -176,6 +183,11 @@ class ConfigEditorPage(QWidget):
         view.setModel(self.proxy)
         view.setAlternatingRowColors(True)
         view.setWordWrap(True)
+        # Pixel scrolling is much smoother than the default per-row jump.
+        view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        view.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        if isinstance(view, QTableView):
+            view.verticalHeader().setDefaultSectionSize(38)
         view.setItemDelegate(cm.TypedDelegate(view))
         view.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
                              | QAbstractItemView.EditTrigger.EditKeyPressed

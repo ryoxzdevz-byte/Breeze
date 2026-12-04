@@ -2,6 +2,32 @@
   "schema": 1,
   "releases": [
     {
+      "version": "4.0.0",
+      "date": "2026-12-04",
+      "title": {
+        "en": "Breeze v4: server controls, richer Discord info and a cleaner UI",
+        "it": "Breeze v4: controlli server, info Discord più ricche e interfaccia più pulita"
+      },
+      "highlights": {
+        "en": [
+          "/tps and /tick now work on Forge, NeoForge, Mohist, Magma, vanilla and other forks through automatic console command translation, with TPS/MSPT parsed into Live Stats",
+          "The Discord /info embed strips every Minecraft formatting code, shows the colored MOTD, address, version and players, refreshes when the server or players change, and follows the host online/offline lifecycle",
+          "Discord controls are protected by a random four-digit password that can be changed from Server Settings with the pencil and checkmark; /info stays public and only attaches a temporary in-game screenshot while the host is playing",
+          "New server-and-wind icon set used by the window, taskbar, tray, shortcuts, installer and updater; the repository and all documentation are now Breeze",
+          "CraftIP tunnels retry while the server starts and connect to the configured local address, fixing the false 'local server not reachable' error",
+          "Modern UI refresh: larger scrollable Config Editor, rounded frameless window, smoother Live Stats, redesigned RAM slider, action-colored hover states, compact stats, 4-column mods with 20 per page, searchable installed modifications and newest-first logs"
+        ],
+        "it": [
+          "/tps e /tick funzionano ora su Forge, NeoForge, Mohist, Magma, vanilla e altri fork grazie alla traduzione automatica dei comandi in console, con TPS/MSPT mostrati nelle statistiche",
+          "L'embed Discord /info rimuove tutti i codici di formattazione Minecraft, mostra MOTD colorato, indirizzo, versione e giocatori, si aggiorna con server e giocatori e segue lo stato online/offline dell'host",
+          "I controlli Discord sono protetti da una password casuale a quattro cifre modificabile dalle impostazioni server con matita e spunta; /info resta pubblico e allega solo uno screenshot temporaneo del gioco quando l'host sta giocando",
+          "Nuovo set di icone server e vento usato da finestra, barra delle applicazioni, tray, collegamenti, installer e updater; repository e documentazione ora sono Breeze",
+          "I tunnel CraftIP riprovano durante l'avvio del server e si collegano all'indirizzo locale configurato, eliminando il falso errore 'server locale non raggiungibile'",
+          "Aggiornamento moderno dell'interfaccia: editor di configurazione più grande e scorrevole, finestra arrotondata senza barra nativa, statistiche più fluide, slider RAM riprogettato, hover colorati per azione, statistiche compatte, mods a 4 colonne da 20 per pagina, modifiche installate ricercabili e log dal più recente"
+        ]
+      }
+    },
+    {
       "version": "3.7.0",
       "date": "2026-12-02",
       "title": {

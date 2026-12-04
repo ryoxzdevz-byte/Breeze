@@ -75,9 +75,9 @@ class ServerCard(Card):
 
         actions = QHBoxLayout()
         actions.setSpacing(TOKENS.spacing.sm)
-        self.start_button = button(_("Start"), "play_arrow", variant="primary")
-        self.restart_button = button(_("Restart"), "restart")
-        self.stop_button = button(_("Stop"), "stop")
+        self.start_button = button(_("Start"), "play_arrow", variant="primary", tone="success")
+        self.restart_button = button(_("Restart"), "restart", tone="warning")
+        self.stop_button = button(_("Stop"), "stop", tone="danger")
         self.start_button.clicked.connect(lambda: self.start_requested.emit(self.server.id))
         self.restart_button.clicked.connect(lambda: self.restart_requested.emit(self.server.id))
         self.stop_button.clicked.connect(lambda: self.stop_requested.emit(self.server.id))

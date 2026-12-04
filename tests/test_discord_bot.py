@@ -143,14 +143,24 @@ def test_client_only_uses_default_intents_and_dm_only_slash_command(monkeypatch)
     assert [user.name for user in reported] == ["BreezeBot"]
 
 
+def test_strip_colors_removes_style_and_hex_codes():
+    # The reported bug: §l survived and showed as a raw code in Discord.
+    assert discord_bot.strip_colors("§c§lDragoni §rNiger") == ("Dragoni Niger", 0xFF5555)
+    assert discord_bot.strip_colors("&a&lHello&r") == ("Hello", 0x55FF55)
+    assert discord_bot.strip_colors("§x§1§2§3§4§5§6Hex") == ("Hex", 0x123456)
+    assert discord_bot.strip_colors("plain") == ("plain", None)
+
+
 def test_info_data_uses_colored_name_description_and_live_players(monkeypatch):
     server = SimpleNamespace(
         id="srv", is_active=True,
-        config=SimpleNamespace(name="§aBreeze"),
-        read_properties=lambda: {"motd": "§eHello there"},
+        config=SimpleNamespace(name="§aBreeze", version="1.21.8"),
+        read_properties=lambda: {"motd": "§c§lHello §rthere"},
     )
-    status = SimpleNamespace(known=True, label=lambda: "3 / 20")
+    status = SimpleNamespace(known=True, online=3, max=20)
     monkeypatch.setattr(discord_bot.players, "status", lambda _id: status)
+    monkeypatch.setattr(discord_bot.sm, "connection_address",
+                        lambda _server: "192.168.1.4:25565")
 
     data = discord_bot.info_data(server)
 
@@ -158,7 +168,9 @@ def test_info_data_uses_colored_name_description_and_live_players(monkeypatch):
     assert data.color == 0x55FF55
     assert data.description == "Hello there"
     assert data.state == "Online"
-    assert data.players == "3 / 20"
+    assert data.players == "3/20"
+    assert data.version == "1.21.8"
+    assert data.address == "192.168.1.4:25565"
 
 
 def test_info_data_marks_a_stopped_server_offline(monkeypatch):
@@ -168,7 +180,7 @@ def test_info_data_marks_a_stopped_server_offline(monkeypatch):
         read_properties=lambda: {},
     )
     monkeypatch.setattr(discord_bot.players, "status",
-                        lambda _id: SimpleNamespace(known=False, label=lambda: "–"))
+                        lambda _id: SimpleNamespace(known=False, online=None, max=None))
 
     data = discord_bot.info_data(server)
 
@@ -178,7 +190,7 @@ def test_info_data_marks_a_stopped_server_offline(monkeypatch):
     assert data.color == 0xED4245
 
 
-def test_build_embed_includes_image_and_fields(monkeypatch):
+def test_build_embed_has_no_static_image_and_rich_fields(monkeypatch):
     class FakeEmbed:
         def __init__(self, **kwargs):
             self.values = kwargs
@@ -195,16 +207,133 @@ def test_build_embed_includes_image_and_fields(monkeypatch):
 
     server = SimpleNamespace(
         id="srv", is_active=True,
-        config=SimpleNamespace(name="Server"),
+        config=SimpleNamespace(name="Server", version="1.20.1"),
         read_properties=lambda: {"motd": "Hi"},
     )
     monkeypatch.setattr(discord_bot.players, "status",
-                        lambda _id: SimpleNamespace(known=True, label=lambda: "1 / 10"))
+                        lambda _id: SimpleNamespace(known=True, online=1, max=10))
+    monkeypatch.setattr(discord_bot.sm, "connection_address",
+                        lambda _server: "10.0.0.2:25565")
 
     embed = discord_bot.build_embed(server, SimpleNamespace(Embed=FakeEmbed))
 
     assert embed.values["title"] == "Server"
-    assert embed.image_url == discord_bot.INFO_IMAGE_URL
+    assert not hasattr(embed, "image_url")  # no app screenshot by default
     assert ("Status", "Online", True) in embed.fields
-    assert ("Players", "1 / 10", True) in embed.fields
-    assert embed.footer == "Managed by Breeze"
+    assert ("Players", "1/10", True) in embed.fields
+    assert ("Version", "1.20.1", True) in embed.fields
+    assert ("Address", "`10.0.0.2:25565`", False) in embed.fields
+    assert "Host available" in embed.footer
+
+    offline = discord_bot.build_embed(
+        server, SimpleNamespace(Embed=FakeEmbed), host_available=False)
+    assert "Host offline" in offline.footer
+
+    with_image = discord_bot.build_embed(
+        server, SimpleNamespace(Embed=FakeEmbed), image_url="attachment://breeze.png")
+    assert with_image.image_url == "attachment://breeze.png"
+
+
+def test_control_password_is_random_four_digits_and_encrypted(prefs):
+    server = SimpleNamespace(id="password-server")
+
+    generated = discord_bot.ensure_password(server)
+
+    assert len(generated) == 4 and generated.isdigit()
+    blob = prefs.get(server.id, discord_bot.PASSWORD_PREF)
+    assert blob and generated not in blob
+    assert discord_bot.get_password(server) == generated
+
+    assert discord_bot.set_password(server, "6767")
+    assert discord_bot.get_password(server) == "6767"
+    assert not discord_bot.set_password(server, "12")
+    assert not discord_bot.set_password(server, "abcd")
+    assert discord_bot.get_password(server) == "6767"
+
+    discord_bot.set_password(server, "")
+    assert discord_bot.get_password(server) == ""
+
+
+def test_saving_a_token_creates_the_control_password(prefs):
+    server = SimpleNamespace(id="auto-password")
+
+    discord_bot.set_token(server, "MTIzNDU2Nzg5MDEyMzQ1Njc4.GaBcDe.abcdefghijklmnopqrstuvwxyz")
+
+    password = discord_bot.get_password(server)
+    assert len(password) == 4 and password.isdigit()
+
+    discord_bot.set_token(server, "")
+    assert discord_bot.get_password(server) == ""
+
+
+def test_info_attaches_the_game_screenshot_and_deletes_it_after_upload(
+        tmp_path, monkeypatch):
+    """The embed image is a temporary file from the host, never permanent."""
+    class FakeIntents:
+        @classmethod
+        def default(cls):
+            return cls()
+
+    class FakeClient:
+        def __init__(self, *, intents):
+            self.intents = intents
+            self.events = {}
+
+        def event(self, callback):
+            self.events[callback.__name__] = callback
+            return callback
+
+    trees = []
+
+    class FakeTree:
+        def __init__(self, _client):
+            self.commands = {}
+            trees.append(self)
+
+        def command(self, *, name, description):
+            def decorator(callback):
+                self.commands[name] = callback
+                return callback
+
+            return decorator
+
+        async def sync(self):
+            return None
+
+    sent = []
+
+    class FakeFile:
+        def __init__(self, path, filename):
+            self.path, self.filename = path, filename
+
+    class FakeResponse:
+        async def send_message(self, **kwargs):
+            sent.append(kwargs)
+            return SimpleNamespace(id=1)
+
+    interaction = SimpleNamespace(guild=None, response=FakeResponse())
+
+    fake_discord = SimpleNamespace(
+        Intents=FakeIntents,
+        Client=FakeClient,
+        File=FakeFile,
+        app_commands=SimpleNamespace(CommandTree=FakeTree),
+    )
+    monkeypatch.setattr(discord_bot, "discord", fake_discord)
+    monkeypatch.setattr(discord_bot, "build_embed", lambda *_a, **_k: object())
+    monkeypatch.setattr(discord_bot, "build_controls", lambda *_a, **_k: None)
+
+    image = tmp_path / "game.png"
+    image.write_bytes(b"PNG")
+    from mcsc_gui.core import screenshot as screenshot_module
+    monkeypatch.setattr(screenshot_module, "game_screenshot", lambda: image)
+
+    server = SimpleNamespace(id="srv", is_active=True)
+    asyncio.run(discord_bot._make_client(server))
+    command = trees[0].commands["info"]
+
+    asyncio.run(command(interaction))
+
+    assert sent and sent[0]["file"].path == str(image)
+    assert not image.exists()  # the attachment was uploaded and then removed
+

@@ -300,6 +300,12 @@ QPushButton[variant="primary"]:pressed {{
     padding-top: {push}px;
 }}
 QPushButton[variant="primary"]:focus {{ border-color: {p.text}; }}
+QPushButton[variant="primary"][tone="success"]:hover {{
+    background: {p.success}; border-color: {p.success}; color: #ffffff;
+}}
+QPushButton[variant="primary"][tone="danger"]:hover {{
+    background: {p.danger}; border-color: {p.danger}; color: #ffffff;
+}}
 QPushButton[variant="primary"]:disabled {{
     background: {p.surface_hover}; color: {p.text_disabled};
     border: {bw}px solid {p.border};
@@ -328,6 +334,19 @@ QPushButton[variant="ghost"]:pressed {{ padding-top: {push}px; }}
 QPushButton[variant="ghost"]:focus {{ border-color: {p.accent}; }}
 QPushButton[variant="ghost"][tone="danger"] {{ color: {p.danger_text}; }}
 QPushButton[variant="ghost"][tone="danger"]:hover {{ background: {p.danger_soft}; }}
+/* Intent colors: hover tells what a button does before it is clicked. */
+QPushButton[variant="secondary"][tone="danger"]:hover,
+QPushButton[variant="ghost"][tone="danger"]:hover {{
+    background: {p.danger_soft}; border-color: {p.danger_shadow}; color: {p.danger_text};
+}}
+QPushButton[variant="secondary"][tone="success"]:hover,
+QPushButton[variant="ghost"][tone="success"]:hover {{
+    background: {p.success_soft}; border-color: {p.success}; color: {p.success_text};
+}}
+QPushButton[variant="secondary"][tone="warning"]:hover,
+QPushButton[variant="ghost"][tone="warning"]:hover {{
+    background: {p.warning_soft}; border-color: {p.warning_shadow}; color: {p.warning_text};
+}}
 QPushButton[variant="icon"] {{
     min-height: 30px; max-height: 30px; min-width: 30px; max-width: 30px;
     padding: 0;

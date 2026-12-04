@@ -67,17 +67,33 @@ class BandwidthLimiter:
         self._next = start + size / self.bytes_per_second
 
 
+def _local_host(configured: str | None) -> str:
+    """The loopback address of the running Minecraft server.
+
+    A server can bind a specific interface (``server-ip``); connecting to the
+    configured address first avoids a false "not reachable" error when
+    Windows does not answer on 127.0.0.1.
+    """
+    host = (configured or "").strip()
+    if not host or host in {"0.0.0.0", "::", "*"}:
+        return "127.0.0.1"
+    if host in {"localhost", "::1"}:
+        return "127.0.0.1"
+    return host
+
+
 class TunnelClient:
     """One reconnecting tunnel for one Minecraft server."""
 
     def __init__(self, server_id: str, relay_host: str, relay_port: int,
                  local_port: int, hostname: str, key: PrivateKey,
                  bandwidth_kbps: int = 0,
-                 on_status=None) -> None:
+                 on_status=None, local_host: str | None = None) -> None:
         self.server_id = server_id
         self.relay_host = relay_host
         self.relay_port = relay_port
         self.local_port = local_port
+        self.local_host = _local_host(local_host)
         self.hostname = hostname
         self.key = key
         self.bandwidth = BandwidthLimiter(bandwidth_kbps)
@@ -116,15 +132,27 @@ class TunnelClient:
             self.on_status(self.server_id, status)
 
     async def _connect_once(self) -> None:
-        local_address = ("127.0.0.1", self.local_port)
-        try:
-            reader, writer = await asyncio.wait_for(
-                asyncio.open_connection(*local_address), CONNECT_TIMEOUT
-            )
-            writer.close()
-            await writer.wait_closed()
-        except (OSError, asyncio.TimeoutError) as e:
-            raise ConnectionError(f"Local server not reachable on {local_address[1]}") from e
+        local_address = (self.local_host, self.local_port)
+        last_error: BaseException | None = None
+        # The tunnel starts right after the start command: the Minecraft
+        # process may still be opening its port. Retry briefly instead of
+        # showing "local server not reachable" while the server is booting.
+        for attempt in range(6):
+            try:
+                _reader, writer = await asyncio.wait_for(
+                    asyncio.open_connection(*local_address), CONNECT_TIMEOUT
+                )
+                writer.close()
+                await writer.wait_closed()
+                break
+            except (OSError, asyncio.TimeoutError) as e:
+                last_error = e
+                if attempt < 5:
+                    await asyncio.sleep(min(1.0 + attempt, 5.0))
+        else:
+            raise ConnectionError(
+                f"Local server not reachable on {local_address[0]}:{local_address[1]}"
+            ) from last_error
 
         try:
             reader, writer = await asyncio.wait_for(

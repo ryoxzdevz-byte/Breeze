@@ -40,7 +40,7 @@ from mcsc_gui.ui.widgets.player_list import PlayerList
 from mcsc_gui.ui.widgets.stat_tile import StatTile
 
 USAGE_INTERVAL_MS = 1000
-SIDE_WIDTH = 380
+SIDE_WIDTH = 400
 
 
 def _card_title(text: str, action: QWidget | None = None) -> QHBoxLayout:
@@ -71,10 +71,12 @@ class ServerOverviewPage(ServerPage):
         self.history_button = button(_("History"), "trend", variant="ghost")
         self.history_button.setToolTip(_("Stats history"))
         self.history_button.clicked.connect(self.show_history)
-        self.body.addLayout(_card_title(_("LIVE STATS"), self.history_button))
+        stats_header = _card_title(_("LIVE STATS"), self.history_button)
+        stats_header.setContentsMargins(0, 0, 0, 0)
+        self.body.addLayout(stats_header)
         stats = QGridLayout()
-        stats.setSpacing(s.md)
-        stats.setContentsMargins(0, 0, 0, 0)
+        stats.setSpacing(s.sm)
+        stats.setContentsMargins(0, 0, 0, s.xs)
         self.ram_tile = StatTile("donut_large", _("RAM usage"), "MB", p.accent, row=True,
                                  clickable=True)
         self.cpu_tile = StatTile("memory", _("CPU usage"), "%", p.info, row=True,
@@ -168,7 +170,7 @@ class ServerOverviewPage(ServerPage):
         backups_card.layout_.addWidget(self.recent_backups)
         backup_row = QHBoxLayout()
         backup_row.setSpacing(s.sm)
-        self.backup_button = button(_("Back up now"), "archive-arrow-down-outline")
+        self.backup_button = button(_("Back up now"), "archive-arrow-down-outline", tone="danger")
         self.backup_button.clicked.connect(
             lambda: backup_actions.back_up(self.server, [self.backup_button]))
         backup_row.addWidget(self.backup_button)

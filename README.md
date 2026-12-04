@@ -1,5 +1,7 @@
 # Breeze
 
+> breeze server manager, migliore
+
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey)](./LICENSE)
 
 Breeze is a desktop app for creating and managing Minecraft servers on your PC. It combines the **Minecraft Server Creator (MCSC)** Qt experience with **CraftIP** tunneling, so you can run servers, manage configs/addons/players/backups, and share a server through a stable CraftIP address from one app.
@@ -19,7 +21,7 @@ Breeze is built to cover the common workflow of a hosted Minecraft panel, but ru
 - **Create and manage multiple servers** — Vanilla, Paper, Purpur, Pufferfish, Leaves, Folia, Spigot, CraftBukkit, Fabric, Forge, NeoForge, Quilt, Mohist, and Magma.
 - **Live console & controls** — start/stop/restart, send commands, view live output, command suggestions/autocomplete.
 - **Guided configuration** — edit important server settings in a friendly grouped editor; advanced `server.properties` and fork-specific files remain available.
-- **Mods & Plugins** — browse Modrinth-compatible addons filtered by Minecraft version and server type, install safely, and manage installed files separately.
+- **Mods & Plugins** — browse Modrinth-compatible addons filtered by Minecraft version and server type, install safely, and search/manage installed modifications in one list.
 - **Players & whitelist** — view online/offline players, whitelist/OP/ban actions, and player management tools.
 - **Backups & restore** — manual/automatic backups, restore, export/import server archives.
 - **CraftIP tunnel** — give a server a stable CraftIP address, with relay settings and automatic tunnel management while the server is running.
@@ -38,7 +40,7 @@ Breeze is built to cover the common workflow of a hosted Minecraft panel, but ru
 
 ## Installation (Windows)
 
-1. Download the latest `breeze-setup-<version>.exe` from [GitHub Releases](https://github.com/ryoxzdevz-byte/crafty/releases/latest).
+1. Download the latest `breeze-setup-<version>.exe` from [GitHub Releases](https://github.com/ryoxzdevz-byte/Breeze/releases/latest).
 2. Run the installer. It includes a private Python runtime and does not require admin rights.
 3. Install Java separately if needed for the Minecraft server type/version you want to run.
 4. Launch Breeze from Start Menu/Desktop.
@@ -50,8 +52,8 @@ Breeze can check for updates and install release updates. You can also trigger u
 Requires **Python 3.12+** and **Java** (for running Minecraft servers).
 
 ```bash
-git clone https://github.com/ryoxzdevz-byte/crafty.git
-cd crafty
+git clone https://github.com/ryoxzdevz-byte/Breeze.git
+cd Breeze
 python -m venv .venv
 # Windows
 .venv\Scripts\activate
@@ -78,8 +80,28 @@ The bot is **DM-only**: you message it privately and use `/info` in that private
 3. Paste your **Discord Bot Token** in the Discord bot token field.
 4. Click the **checkmark** button. Breeze stores the token encrypted on this PC and starts the bot immediately, so the status line can turn online without pressing Save.
 5. To change the token later, click the **pencil** button, edit it, then confirm with the checkmark. The bot reloads with the new token.
+6. Saving the token creates a random **4-digit control password**. It is shown next to the token; click the pencil to type a new value (for example `6767`) and the checkmark to save it.
 
 > The line under the token shows whether the bot is connecting, online or offline, with a short reason when Discord rejects the token. The bot runs while Breeze is running. If you want it available whenever your PC is on, enable **Start Breeze when I log in** in App Settings and keep Breeze running in the background/tray.
+
+### Discord `/info` and server controls
+
+- `/info` is public: it shows the server name with its colored MOTD, status, IP/address, version, players online (`n/max`) and whether the host is available or offline.
+- The message updates automatically when the server state or the online players change. When the host shuts the PC down before Breeze exits, the bot marks the host offline; on the next start it marks the host available again.
+- While the host is actually playing on the server, `/info` may include a temporary in-game screenshot. The image is uploaded to Discord and then deleted from the PC immediately.
+- The Start, Stop and Restart buttons ask for the **4-digit control password** before they run. The password is stored encrypted with the token and can be changed at any time from Server Settings.
+
+### TPS and tick stats on every server type
+
+Breeze translates the `/tps` and `/tick` shortcuts before sending them to the console:
+
+- Paper, Purpur, Spigot, Pufferfish, Leaves, Folia and CraftBukkit keep their native `tps`.
+- Forge, Mohist and Magma receive `forge tps`.
+- NeoForge receives `neoforge tps`.
+- Vanilla receives `tick query` for `/tick`.
+- Other forks fall back to `spark tps`.
+
+The reply is parsed into the **TPS** and **Tick** tiles in Live Stats. There is no automatic background query: stats are fetched when the command is sent.
 
 ### Create a Discord bot token (Discord Developer Portal)
 
