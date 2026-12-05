@@ -128,3 +128,26 @@ def test_mod_config_page_can_search_by_file_name(qtbot, make_server, monkeypatch
     finally:
         page.dispose()
         events.close()
+
+
+def test_discover_reuses_cached_jar_metadata(make_server, monkeypatch):
+    """Reopening Mod config must not read every jar again."""
+    server = make_server()
+    _make_mod(server.server_dir / "mods" / "examplemod-2.0.jar", "examplemod", "Example Mod")
+    config = server.server_dir / "config"
+    config.mkdir(parents=True)
+    (config / "examplemod.toml").write_text("enabled = true\n", encoding="utf-8")
+
+    reads = []
+    original = mod_configs._read_jar_mod_ids
+
+    def counting(path):
+        reads.append(path)
+        return original(path)
+
+    monkeypatch.setattr(mod_configs, "_read_jar_mod_ids", counting)
+    first = mod_configs.discover(server)
+    second = mod_configs.discover(server)
+
+    assert first == second
+    assert len(reads) == 1

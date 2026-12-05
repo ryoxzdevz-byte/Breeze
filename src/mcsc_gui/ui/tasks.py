@@ -15,7 +15,8 @@ import time
 from collections.abc import Callable, Coroutine, Iterable
 from typing import Any, TypeVar
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
 from mcsc_gui.core.async_bridge import AsyncBridge
@@ -157,7 +158,13 @@ def _track(
     show_errors: bool,
     tracker: FileProgress | None = None,
 ) -> None:
+    # Disabling the focused button (Auto fix, Save...) makes Qt move the focus
+    # ring to the next widget, which felt like the UI "jumping" on its own.
+    # Remember where focus was and give it back when the task ends.
+    app = QApplication.instance()
+    focused = app.focusWidget() if app is not None else None
     _set_enabled(disable, False)
+    moved_to = app.focusWidget() if app is not None else None
     manager = toasts()
     handle: ToastHandle | None = manager.progress(progress) if (progress and manager) else None
     if tracker is not None:
@@ -165,6 +172,12 @@ def _track(
 
     def done() -> None:  # UI thread
         _set_enabled(disable, True)
+        if (focused is not None and isValid(focused) and focused in disable):
+            current = app.focusWidget() if app is not None else None
+            # Only take focus back if it is still where disabling pushed it:
+            # a click elsewhere during the task must win.
+            if current is None or current is focused or current is moved_to:
+                focused.setFocus(Qt.FocusReason.OtherFocusReason)
         if future.cancelled():
             if handle is not None:
                 handle.dismiss()

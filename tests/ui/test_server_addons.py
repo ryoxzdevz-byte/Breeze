@@ -631,3 +631,58 @@ def test_plugins_page_explains_that_a_mod_server_cannot_load_plugins(
     finally:
         page.dispose()
         events.close()
+
+
+def _forge_server(tmp_path: Path) -> ForgeServer:
+    path = tmp_path / "forge"
+    path.mkdir(parents=True, exist_ok=True)
+    return ForgeServer(ServerConfig("Forge", "1.21.4", ServerType.FORGE,
+                                    id="forge", path=path))
+
+
+def test_installed_match_crosses_catalogs_by_title_and_file_tokens(tmp_path):
+    """A Modrinth-installed jar is recognised as the same CurseForge project."""
+    server = _forge_server(tmp_path)
+    mods = modrinth.addon_dir(server.config.server_type, server.server_dir, "mod")
+    mods.mkdir(parents=True, exist_ok=True)
+    jar = mods / "architectury-9.2.14-forge.jar"
+    jar.write_bytes(b"jar")
+    modrinth.write_meta(jar, {
+        "project_id": "architectury-api", "project_title": "Architectury API",
+        "source": "modrinth",
+    })
+    result = modrinth.AddonResult(
+        "419699", "Architectury API", "Compatibility layer", kind="mod",
+        slug="architectury-api", source="curseforge")
+
+    matches = server_addons._installed_matches(server, "mod", [result])
+
+    assert [addon.file_name for addon in matches["419699"]] == [jar.name]
+
+
+def test_installed_match_ignores_loader_and_version_suffixes(tmp_path):
+    """AppleSkin's jar has 'forge', 'mc1' and version fragments after the name."""
+    server = _forge_server(tmp_path)
+    mods = modrinth.addon_dir(server.config.server_type, server.server_dir, "mod")
+    mods.mkdir(parents=True, exist_ok=True)
+    jar = mods / "appleskin-forge-mc1.21-2.5.1.jar"
+    jar.write_bytes(b"jar")
+    result = modrinth.AddonResult(
+        "appleskin", "AppleSkin", "Food info", kind="mod", slug="appleskin")
+
+    matches = server_addons._installed_matches(server, "mod", [result])
+
+    assert [addon.file_name for addon in matches["appleskin"]] == [jar.name]
+
+
+def test_installed_match_does_not_confuse_a_spinoff_project(tmp_path):
+    server = _forge_server(tmp_path)
+    mods = modrinth.addon_dir(server.config.server_type, server.server_dir, "mod")
+    mods.mkdir(parents=True, exist_ok=True)
+    (mods / "create-confectionery-1.21-1.1.0.jar").write_bytes(b"jar")
+    result = modrinth.AddonResult(
+        "create", "Create", "Build machines", kind="mod", slug="create")
+
+    matches = server_addons._installed_matches(server, "mod", [result])
+
+    assert matches == {}

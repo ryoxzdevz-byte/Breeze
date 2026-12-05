@@ -67,33 +67,68 @@ def _name_tokens(text: str) -> set[str]:
     return {t for t in re.split(r"[^a-z0-9]+", str(text).casefold()) if len(t) >= 3}
 
 
+# Words that describe the packaging or the loader, not the project itself:
+# dropping them lets "Architectury API" match "architectury-9.2.14-forge.jar".
+_GENERIC_NAME_TOKENS = frozenset({
+    "api", "addon", "addons", "bukkit", "client", "common", "core", "fabric",
+    "forge", "jar", "lib", "libs", "library", "mod", "mods", "neoforge",
+    "paper", "plugin", "plugins", "port", "quilt", "server", "spigot", "zip",
+})
+
+# Version fragments carry no project identity: "mc1", "v2" and plain numbers
+# must not stop "AppleSkin" from matching "appleskin-forge-mc1.21-2.5.1.jar".
+_VERSION_TOKEN = re.compile(r"^(?:mc|v)?\d")
+
+
+def _project_tokens(text: str) -> set[str]:
+    tokens = _name_tokens(text) - _GENERIC_NAME_TOKENS
+    return {token for token in tokens if not _VERSION_TOKEN.match(token)}
+
+
 def _installed_matches(server: MinecraftServer, kind: str,
                        results: list[modrinth.AddonResult]
                        ) -> dict[str, list[modrinth.InstalledAddon]]:
     """Results already present on disk, with the exact files that matched them."""
-    installed = modrinth.installed(server, kind)
-    files = []
-    for addon in installed:
+    installed = []
+    for addon in modrinth.installed(server, kind):
         meta = modrinth.read_meta(addon)
-        files.append((_normal_name(addon.file_name), addon, meta))
+        title = addon.project_title or str(meta.get("project_title") or "")
+        installed.append((
+            addon, meta,
+            _normal_name(title),
+            _normal_name(addon.file_name),
+            _project_tokens(addon.file_name),
+        ))
     matches: dict[str, list[modrinth.InstalledAddon]] = {}
     for result in results:
-        names = {_normal_name(result.id), _normal_name(result.title), _normal_name(getattr(result, "slug", ""))}
+        slug = str(getattr(result, "slug", "") or "")
+        names = {_normal_name(result.id), _normal_name(result.title),
+                 _normal_name(slug)}
         names.discard("")
-        tokens = _name_tokens(result.title) | _name_tokens(getattr(result, "slug", ""))
+        tokens = _project_tokens(result.title) | _project_tokens(slug)
         result_source = getattr(result, "source", "modrinth")
         found: list[modrinth.InstalledAddon] = []
-        for normalized, addon, meta in files:
+        for addon, meta, title, file_name, file_tokens in installed:
             meta_pid = str(meta.get("project_id") or meta.get("project") or "")
             meta_source = str(meta.get("source") or "modrinth")
             if meta_pid and meta_pid == result.id and meta_source == result_source:
                 found.append(addon)
                 continue
-            if any(name and (name in normalized or normalized in name) for name in names):
+            # Same project from the other catalog: ids differ, but the title
+            # saved by Breeze is the same.
+            if title and title in names:
                 found.append(addon)
                 continue
-            file_tokens = _name_tokens(addon.file_name)
-            if tokens and tokens.issubset(file_tokens):
+            # A jar installed by hand has no sidecar title, so compare the
+            # meaningful words. Equality keeps "Create" from claiming
+            # "create-confectionery"; loader/version fragments are dropped.
+            if tokens and tokens == file_tokens:
+                found.append(addon)
+                continue
+            # All words were generic (e.g. "Fabric API"): fall back to the
+            # normalized name, only for names long enough to be specific.
+            if (not title and not tokens and not file_tokens
+                    and any(len(name) >= 8 and name in file_name for name in names)):
                 found.append(addon)
         if found:
             # dedupe preserving order
@@ -685,6 +720,7 @@ class ServerInstalledPage(ServerPage):
             "{ background: transparent; }")
         content = QWidget()
         content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(s.md)
         self.rows_widget = QWidget()
         self.rows_layout = QVBoxLayout(self.rows_widget)

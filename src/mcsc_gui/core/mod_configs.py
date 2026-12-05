@@ -23,6 +23,13 @@ from mcsc_gui.core import modrinth
 SUPPORTED_SUFFIXES = frozenset({".toml", ".properties", ".yml", ".yaml", ".json"})
 CONFIG_ROOTS = ("config", "serverconfig", "world/serverconfig")
 
+# Reading mod ids means opening every jar: keep the result until the jar file
+# changes. Discovery is cached too, so leaving and reopening Mod config (or any
+# refresh event) doesn't re-read hundreds of jars.
+_ID_CACHE: dict[tuple[str, int, int], frozenset[str]] = {}
+_DISCOVER_CACHE: dict[tuple[str, str], tuple[tuple, tuple["ModConfigEntry", ...]]] = {}
+_MAX_CACHE = 512
+
 
 @dataclass(frozen=True)
 class ModConfigEntry:
@@ -55,7 +62,23 @@ def _display_name(addon: modrinth.InstalledAddon) -> str:
 
 
 def _jar_mod_ids(path: Path) -> set[str]:
-    """Mod ids declared inside a Forge/Fabric/Quilt/NeoForge jar."""
+    """Mod ids declared inside a Forge/Fabric/Quilt/NeoForge jar (cached by file)."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return set()
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    cached = _ID_CACHE.get(key)
+    if cached is not None:
+        return set(cached)
+    ids = _read_jar_mod_ids(path)
+    if len(_ID_CACHE) >= _MAX_CACHE:
+        _ID_CACHE.clear()
+    _ID_CACHE[key] = frozenset(ids)
+    return ids
+
+
+def _read_jar_mod_ids(path: Path) -> set[str]:
     ids: set[str] = set()
     try:
         with zipfile.ZipFile(path) as jar:
@@ -139,17 +162,64 @@ def _identifiers(addon: modrinth.InstalledAddon) -> set[str]:
     return values
 
 
+def _signature(server: MinecraftServer) -> tuple:
+    """Cheap fingerprint of the mod jars and config file names discovery uses."""
+    root = server.server_dir.resolve()
+    parts: list[tuple] = []
+    mods = modrinth.addon_dir(server.config.server_type, root, "mod")
+    try:
+        for path in mods.iterdir():
+            if path.is_file() and path.suffix.lower() in {".jar", ".zip"}:
+                stat = path.stat()
+                parts.append(("mod", path.name, stat.st_mtime_ns, stat.st_size))
+    except OSError:
+        pass
+    for folder in CONFIG_ROOTS:
+        base = (root / folder).resolve()
+        if not base.is_dir() or not base.is_relative_to(root):
+            continue
+        try:
+            for path in base.rglob("*"):
+                if path.is_file() and path.suffix.lower() in SUPPORTED_SUFFIXES:
+                    parts.append(("config", path.relative_to(root).as_posix()))
+        except OSError:
+            continue
+    return tuple(sorted(parts))
+
+
 def discover(server: MinecraftServer) -> list[ModConfigEntry]:
-    """Group the editable config files by the installed mod that owns them."""
+    """Group the editable config files by the installed mod that owns them.
+
+    The expensive part (opening mod jars) is cached, and a whole result is
+    reused while the jars and config file names are unchanged.
+    """
+    key = (str(server.id), str(server.server_dir.resolve()))
+    try:
+        signature = _signature(server)
+    except OSError:
+        signature = None
+    cached = _DISCOVER_CACHE.get(key)
+    if cached is not None and cached[0] == signature:
+        return list(cached[1])
+    entries = _discover(server)
+    if signature is not None:
+        if len(_DISCOVER_CACHE) >= 64:
+            _DISCOVER_CACHE.clear()
+        _DISCOVER_CACHE[key] = (signature, tuple(entries))
+    return entries
+
+
+def _discover(server: MinecraftServer) -> list[ModConfigEntry]:
     configs = editable_config_files(server)
     if not configs:
         return []
     entries: list[ModConfigEntry] = []
     used: set[str] = set()
     for addon in modrinth.installed(server, "mod"):
+        identifiers = _identifiers(addon)
         files = tuple(
             filename for filename in configs
-            if filename not in used and _matches(filename, _identifiers(addon))
+            if filename not in used and _matches(filename, identifiers)
         )
         if not files:
             continue

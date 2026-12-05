@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -199,12 +199,18 @@ class LogsPage(QWidget):
             self.list_layout.insertWidget(self.list_layout.count() - 1, card)
             self.rows[item.path] = row
             self.cards[item.path] = card
+        self.list_scroll.verticalScrollBar().setValue(0)
         self._select(self.files[0])
 
     def _show_latest(self) -> None:
-        """Go back to the first file (a live ``latest.log`` when present)."""
+        """Scroll the list back to the top and open the newest file."""
         if self.files:
-            self._select(self.files[0])
+            self.list_scroll.verticalScrollBar().setValue(0)
+            latest = self.files[0]
+            self._select(latest)
+            row = self.rows.get(latest.path)
+            if row is not None:
+                self.list_scroll.ensureWidgetVisible(row, 0, 0)
 
     def _select(self, item: logs.LogFile) -> None:
         self.selected = item
@@ -220,8 +226,16 @@ class LogsPage(QWidget):
         except OSError as exc:
             lines = [_("Can't read this log: {error}", error=exc)]
         self.viewer.set_lines(lines)
-        # Lines are newest first, so the newest entry belongs at the top.
+        # Lines are newest first, so the newest entry belongs at the top. The
+        # document is laid out after this call, so jump again once Qt is done.
         self.viewer.log.verticalScrollBar().setValue(0)
+        QTimer.singleShot(0, self._scroll_viewer_top)
+
+    def _scroll_viewer_top(self) -> None:
+        try:
+            self.viewer.log.verticalScrollBar().setValue(0)
+        except RuntimeError:
+            pass
 
     def _open_folder(self) -> None:
         folder = self.selected.path.parent if self.selected else self._folder

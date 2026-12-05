@@ -40,6 +40,7 @@ from mcsc_gui.ui.widgets.player_list import PlayerList
 from mcsc_gui.ui.widgets.stat_tile import StatTile
 
 USAGE_INTERVAL_MS = 1000
+TPS_POLL_MS = 15000
 SIDE_WIDTH = 400
 
 
@@ -215,6 +216,20 @@ class ServerOverviewPage(ServerPage):
         self.usage_timer.setInterval(USAGE_INTERVAL_MS)
         self.usage_timer.timeout.connect(self._sample_usage)
         self.usage_timer.start()
+        # TPS/tick are not part of the process stats: ask the server for them
+        # periodically, translated to the command its own fork understands.
+        self.tps_timer = QTimer(self)
+        self.tps_timer.setInterval(TPS_POLL_MS)
+        self.tps_timer.timeout.connect(self._poll_tps)
+        self.tps_timer.start()
+        # One early sample shortly after a start, without keeping a static
+        # singleShot alive once the page is gone.
+        self.tps_boot_timer = QTimer(self)
+        self.tps_boot_timer.setSingleShot(True)
+        self.tps_boot_timer.setInterval(3000)
+        self.tps_boot_timer.timeout.connect(self._poll_tps)
+        if self.server.state is ServerState.RUNNING:
+            self.tps_boot_timer.start()
         self._sample_usage()
 
     # ----------------------------------------------------------------- state
@@ -234,11 +249,10 @@ class ServerOverviewPage(ServerPage):
 
     def _refresh_craftip(self) -> None:
         details = craftip.info(self.server)
-        # The configured address stays visible even while the server is off;
-        # only copying it (i.e. inviting players) requires a running server.
+        # The configured address stays visible and copyable even while the
+        # server is off, so players can be invited before starting it.
         self.craftip_address_label.setText(details["address"] or _("Not generated yet"))
-        self.craftip_copy_button.setEnabled(
-            bool(details["address"]) and details["server_online"])
+        self.craftip_copy_button.setEnabled(bool(details["address"]))
         if not details["server_online"]:
             text = _("Server not online. Start it before connecting.")
         elif not details["enabled"]:
@@ -319,9 +333,18 @@ class ServerOverviewPage(ServerPage):
         if new == ServerState.STARTING:
             self.logs.set_lines([])  # pymcsc clears its buffer on start
             self._history.reset(self.server.id)
+        elif new == ServerState.RUNNING:
+            # The server is still loading right after the state change: give it
+            # a moment before asking for TPS.
+            self.tps_boot_timer.start()
         elif new == ServerState.STOPPED:
             self._history.reset(self.server.id)
             self._sample_usage()
+
+    def _poll_tps(self) -> None:
+        """Ask the running server for TPS/mspt (Forge, Paper, spark, vanilla)."""
+        if self.server.state is ServerState.RUNNING:
+            run_task(sm.send_command(self.server, "tps"), show_errors=False)
 
     def on_output(self, lines: list) -> None:
         self.logs.append_lines(lines)
@@ -344,6 +367,8 @@ class ServerOverviewPage(ServerPage):
 
     def on_dispose(self) -> None:
         self.usage_timer.stop()
+        self.tps_timer.stop()
+        self.tps_boot_timer.stop()
 
     def _sample_usage(self) -> None:
         self._refresh_craftip()

@@ -54,6 +54,7 @@ class ModConfigRow(Card):
         self.setObjectName("ModConfigRow")
         self.entry = entry
         self.file_names = entry.files
+        self.search_text = "\n".join((entry.name, *entry.files)).casefold()
         s = TOKENS.spacing
         row = QHBoxLayout()
         row.setSpacing(s.md)
@@ -111,7 +112,7 @@ class ServerModConfigPage(ServerPage):
         self.search.setClearButtonEnabled(True)
         self.search.addAction(icon("search", TOKENS.palette.text_muted),
                               QLineEdit.ActionPosition.LeadingPosition)
-        self.search.textChanged.connect(self._render)
+        self.search.textChanged.connect(self._apply_filter)
         toolbar.addWidget(self.search, 1)
         self.status = label("", "caption", wrap=True)
         toolbar.addWidget(self.status)
@@ -125,48 +126,85 @@ class ServerModConfigPage(ServerPage):
         content = QWidget()
         self._rows_layout = QVBoxLayout(content)
         self._rows_layout.setSpacing(s.sm)
-        self._rows_layout.addStretch(1)
         self.scroll.setWidget(content)
         self.body.addWidget(self.scroll, 1)
 
         self.entries: list[mod_configs.ModConfigEntry] = []
         self.rows: list[ModConfigRow] = []
+        self._all_rows: list[ModConfigRow] = []
+        self._shown_entries: list[mod_configs.ModConfigEntry] | None = None
+        self._empty_none: EmptyState | None = None
+        self._empty_search: EmptyState | None = None
+        self._ready = False
+        self._loading = False
         self.refresh()
 
     def refresh(self) -> None:
         super().refresh()
-        self.status.setText(_("Loading mod configs..."))
+        # Server events refresh the page often; one discovery at a time is enough
+        # and the cached result comes back almost instantly.
+        if self._loading:
+            return
+        # Only show the loading line on the first load: refresh events (state,
+        # busy) must not flash the status while the cached list is already here.
+        if not self._ready:
+            self.status.setText(_("Loading mod configs..."))
+        self._loading = True
         run_blocking(mod_configs.discover, self.server,
-                     on_success=self._show_entries, show_errors=False)
+                     on_success=self._show_entries,
+                     on_error=self._load_failed, show_errors=False)
+
+    def _load_failed(self, _error: Exception) -> None:
+        self._loading = False
 
     def _show_entries(self, entries: list[mod_configs.ModConfigEntry]) -> None:
+        self._loading = False
+        self._ready = True
         self.entries = entries
         if entries:
             self.status.setText(_("{count} mods with config files", count=len(entries)))
         else:
             self.status.setText("")
-        self._render()
-
-    def _render(self, *_args) -> None:
-        query = self.search.text().strip().casefold()
-        entries = self.entries
-        if query:
-            entries = [entry for entry in entries
-                       if query in entry.name.casefold()
-                       or any(query in filename.casefold() for filename in entry.files)]
-        _clear_layout(self._rows_layout)
-        self.rows.clear()
-        if not entries:
-            self._rows_layout.addWidget(EmptyState(
-                "file-cog-outline", _("No mod configs found"),
-                _("Start the server once so the installed mods generate their config files.")
-                if not query else _("No mod config matches this search.")))
-            self._rows_layout.addStretch(1)
+        if entries != self._shown_entries:
+            self._shown_entries = entries
+            self._build_rows()
             return
-        for entry in entries:
+        # Same discovery result (cache hit): keep the widgets, just re-filter.
+        self._apply_filter()
+
+    def _build_rows(self) -> None:
+        """Create one row per mod once, then only toggle visibility on search."""
+        _clear_layout(self._rows_layout)
+        self._all_rows = []
+        for entry in self.entries:
             row = ModConfigRow(entry)
             row.edit_requested.connect(
                 lambda filename, sid=self.server.id: self.mod_config_requested.emit(sid, filename))
-            self.rows.append(row)
+            self._all_rows.append(row)
             self._rows_layout.addWidget(row)
+        self._empty_none = EmptyState(
+            "file-cog-outline", _("No mod configs found"),
+            _("Start the server once so the installed mods generate their config files."))
+        self._empty_none.setVisible(False)
+        self._empty_search = EmptyState(
+            "file-cog-outline", _("No mod config matches this search."))
+        self._empty_search.setVisible(False)
+        self._rows_layout.addWidget(self._empty_none)
+        self._rows_layout.addWidget(self._empty_search)
         self._rows_layout.addStretch(1)
+        self._apply_filter()
+
+    def _apply_filter(self, *_args) -> None:
+        if not self._ready:
+            return
+        query = self.search.text().strip().casefold()
+        matches = [(row, not query or query in row.search_text)
+                   for row in self._all_rows]
+        for row, match in matches:
+            row.setVisible(match)
+        visible = [row for row, match in matches if match]
+        self.rows = visible
+        if self._empty_none is not None:
+            self._empty_none.setVisible(not self._all_rows)
+        if self._empty_search is not None:
+            self._empty_search.setVisible(bool(self._all_rows) and not visible)

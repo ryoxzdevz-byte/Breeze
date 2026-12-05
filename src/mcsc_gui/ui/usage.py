@@ -63,51 +63,53 @@ class UsageHistory:
         return [getattr(u, field) for u in self._samples.get(server_id, ())]
 
     def observe_output(self, server_id: str, lines: list[str]) -> float | None:
-        """Read a TPS/tick line from new output (newest first). Returns the TPS."""
+        """Read TPS/tick lines from new output. Returns the newest TPS, if any.
+
+        Forge, NeoForge, Paper, spark and the vanilla tick query use different
+        wording, and Forge sometimes reports TPS and tick time on separate
+        lines: scan the whole batch and keep the newest value of each.
+        """
+        tps: float | None = None
+        mspt: float | None = None
         for raw in reversed(lines):
             line = str(raw)
-            m = _TPS_RE.search(line) or _TPS_COLON_RE.search(line)
-            if m:
-                try:
-                    tps = min(20.0, max(0.0, float(m.group(1).replace("*", ""))))
-                except ValueError:
-                    continue
-                self._last_tps[server_id] = tps
-                self._tps.setdefault(server_id, deque(maxlen=self._size)).append(tps)
-                # Forge/NeoForge print both values on the same line
-                mspt = _MSPT_RE.search(line)
-                if mspt:
+            if tps is None:
+                match = _TPS_RE.search(line) or _TPS_COLON_RE.search(line)
+                if match:
                     try:
-                        ms = float(mspt.group(1).replace("*", ""))
+                        tps = min(20.0, max(0.0, float(match.group(1).replace("*", ""))))
                     except ValueError:
-                        pass
-                    else:
-                        self._last_mspt[server_id] = ms
-                        self._mspt.setdefault(
-                            server_id, deque(maxlen=self._size)).append(ms)
-                return tps
-            tick_rate = _TICK_RATE_RE.search(line)
-            if tick_rate:
-                try:
-                    tps = min(20.0, max(0.0, float(tick_rate.group(1).replace("*", ""))))
-                except ValueError:
-                    continue
-                self._last_tps[server_id] = tps
-                self._tps.setdefault(server_id, deque(maxlen=self._size)).append(tps)
-                return tps
-            mspt = _AVG_TICK_RE.search(line) or _MSPT_RE.search(line)
-            if mspt:
-                try:
-                    ms = float(mspt.group(1).replace("*", ""))
-                    tps = min(20.0, max(0.0, 1000.0 / ms)) if ms > 0 else 20.0
-                except ValueError:
-                    continue
-                self._last_tps[server_id] = tps
-                self._last_mspt[server_id] = ms
-                self._tps.setdefault(server_id, deque(maxlen=self._size)).append(tps)
-                self._mspt.setdefault(server_id, deque(maxlen=self._size)).append(ms)
-                return tps
-        return None
+                        tps = None
+                else:
+                    tick_rate = _TICK_RATE_RE.search(line)
+                    if tick_rate:
+                        try:
+                            tps = min(20.0, max(0.0, float(
+                                tick_rate.group(1).replace("*", ""))))
+                        except ValueError:
+                            tps = None
+            if mspt is None:
+                match = _AVG_TICK_RE.search(line) or _MSPT_RE.search(line)
+                if match:
+                    try:
+                        value = float(match.group(1).replace("*", ""))
+                    except ValueError:
+                        value = None
+                    if value is not None:
+                        mspt = value
+            if tps is not None and mspt is not None:
+                break
+        if tps is None:
+            if mspt is None:
+                return None
+            # Only tick time was reported: derive TPS from it.
+            tps = min(20.0, 1000.0 / mspt) if mspt > 0 else 20.0
+        self._last_tps[server_id] = tps
+        self._tps.setdefault(server_id, deque(maxlen=self._size)).append(tps)
+        if mspt is not None:
+            self._last_mspt[server_id] = mspt
+            self._mspt.setdefault(server_id, deque(maxlen=self._size)).append(mspt)
+        return tps
 
     def latest_tps(self, server_id: str) -> float | None:
         return self._last_tps.get(server_id)

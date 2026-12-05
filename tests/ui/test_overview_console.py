@@ -66,9 +66,10 @@ def test_overview_explains_craftip_needs_a_running_server(qtbot, overview):
     address = craftip.ensure_address(server)
     page.refresh()
 
-    # The address stays visible even if nobody can connect to it right now.
+    # The address stays visible and copyable even if nobody can connect to it
+    # right now, so it can be shared before starting the server.
     assert page.craftip_address_label.text() == address
-    assert not page.craftip_copy_button.isEnabled()
+    assert page.craftip_copy_button.isEnabled()
     assert page.craftip_status_label.text() == (
         "Server not online. Start it before connecting.")
     assert page.craftip_online_mode_label.text() == (

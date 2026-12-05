@@ -2,6 +2,38 @@
   "schema": 1,
   "releases": [
     {
+      "version": "4.1.1",
+      "date": "2026-12-05",
+      "title": {
+        "en": "Breeze 4.1.1: faster Mod config, automatic TPS and UI fixes",
+        "it": "Breeze 4.1.1: Config mod pi\u00f9 veloce, TPS automatici e correzioni UI"
+      },
+      "highlights": {
+        "en": [
+          "The Mod config page opens much faster: Breeze caches the mod ids read from each jar and the whole grouping, and only rebuilds the rows when the installed mods or their config files actually change",
+          "Typing in the Mod config search only shows or hides the existing rows instead of recreating the list, and overlapping refreshes are merged into one",
+          "CurseForge and Modrinth now recognise the same addon even when it was installed from the other catalog, so projects such as Architectury API show as installed instead of offering to install them again",
+          "Jar names with loader and version suffixes still match their project, while similarly named projects like Create Confectionery are no longer confused with Create",
+          "The Logs section keeps latest.log at the top and the newest lines at the top of the viewer; the Latest button also scrolls the list back up",
+          "TPS and Tick are now sampled automatically on every server, including Forge/NeoForge through forge tps and neoforge tps, without typing a command",
+          "Installed modifications now uses the same page padding as every other section, so its rows start and end where the rest of the UI does",
+          "The CraftIP address can be copied even while the server is offline",
+          "Disabling a button while a task runs no longer moves the focus outline to another button, such as History after Auto fix"
+        ],
+        "it": [
+          "La pagina Config mod si apre molto pi\u00f9 velocemente: Breeze memorizza gli id delle mod letti da ogni jar e l'intero raggruppamento, e ricostruisce le righe solo quando le mod installate o i loro file di configurazione cambiano davvero",
+          "Scrivere nella ricerca di Config mod mostra o nasconde le righe esistenti invece di ricreare l'elenco, e gli aggiornamenti sovrapposti vengono uniti in uno solo",
+          "CurseForge e Modrinth riconoscono ora la stessa mod anche quando \u00e8 stata installata dall'altro catalogo, quindi progetti come Architectury API risultano installati invece di proporre di installarli di nuovo",
+          "I nomi dei jar con suffissi di loader e versione continuano a corrispondere al loro progetto, mentre progetti dal nome simile come Create Confectionery non vengono pi\u00f9 confusi con Create",
+          "La sezione Log mantiene latest.log in cima e le righe pi\u00f9 recenti in alto nel visualizzatore; anche il pulsante Pi\u00f9 recente riporta l'elenco in cima",
+          "TPS e Tick vengono ora rilevati automaticamente su ogni server, inclusi Forge/NeoForge tramite forge tps e neoforge tps, senza digitare alcun comando",
+          "Le modifiche installate usano ora gli stessi margini di ogni altra sezione, quindi le righe iniziano e finiscono dove finisce il resto dell'interfaccia",
+          "L'indirizzo CraftIP pu\u00f2 essere copiato anche mentre il server \u00e8 offline",
+          "Disabilitare un pulsante durante un'operazione non sposta pi\u00f9 il contorno del focus su un altro pulsante, come History dopo Auto fix"
+        ]
+      }
+    },
+    {
       "version": "4.1.0",
       "date": "2026-12-05",
       "title": {
