@@ -153,7 +153,12 @@ def test_mods_page_shows_popular_two_column_cards_and_adds_immediately(
         assert icon_label.pixmap().cacheKey() != fallback_pixmap
 
         page.rows["first"].add_button.click()
-        assert install_calls == [((server, version), {})]
+        assert len(install_calls) == 1
+        called_server, called_version = install_calls[0][0]
+        assert called_server is server
+        assert (called_version.id, called_version.project_title,
+                called_version.source) == ("v1", "First mod", "modrinth")
+        assert install_calls[0][1] == {}
         assert versions_calls == []  # compatible_versions[0] was used directly
 
         page.search.setText("shader")
@@ -278,7 +283,12 @@ def test_plugins_page_add_falls_back_to_versions(qtbot, make_server, monkeypatch
         page.rows["essentials"].add_button.click()
         assert version_calls == [
             (("essentials", ServerType.PAPER, "1.21.4"), {"kind": "plugin"})]
-        assert install_calls == [((server, version), {})]
+        assert len(install_calls) == 1
+        called_server, called_version = install_calls[0][0]
+        assert called_server is server
+        assert (called_version.id, called_version.project_title,
+                called_version.source) == ("v1", "Essentials", "modrinth")
+        assert install_calls[0][1] == {}
     finally:
         page.dispose()
         events.close()
@@ -378,6 +388,82 @@ def test_empty_browse_pages_use_kind_specific_messages(
         finally:
             page.dispose()
     events.close()
+
+
+def test_browse_page_can_switch_catalog_to_curseforge(
+        qtbot, make_server, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    modrinth_calls, curseforge_calls = [], []
+    modrinth_result = modrinth.AddonResult("mr", "Modrinth Mod", "From Modrinth", kind="mod")
+    curseforge_result = modrinth.AddonResult(
+        "123", "CurseForge Mod", "From CurseForge", kind="mod", source="curseforge")
+    monkeypatch.setattr(modrinth, "popular",
+                        lambda *a, **kw: modrinth_calls.append((a, kw)) or [modrinth_result])
+    monkeypatch.setattr(server_addons.curseforge, "popular",
+                        lambda *a, **kw: curseforge_calls.append((a, kw)) or [curseforge_result])
+
+    server = make_server()
+    events = ServerEvents(track_registry=False)
+    page = ServerModsPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        assert page.source_combo.currentData() == "modrinth"
+        assert list(page.rows) == ["mr"]
+
+        index = page.source_combo.findData("curseforge")
+        assert index >= 0
+        page.source_combo.setCurrentIndex(index)
+
+        assert len(curseforge_calls) == 1
+        assert curseforge_calls[0][0] == (ServerType.PAPER, "1.21.4")
+        assert curseforge_calls[0][1] == {"kind": "mod", "limit": 20}
+        assert list(page.rows) == ["123"]
+        assert page.rows["123"].result.source == "curseforge"
+    finally:
+        page.dispose()
+        events.close()
+
+
+def test_installed_page_updates_all_available_addons(
+        qtbot, make_server, monkeypatch):
+    _direct_run_blocking(monkeypatch)
+    server = make_server()
+    plugins = server.server_dir / "plugins"
+    plugins.mkdir(parents=True)
+    jar = plugins / "example.jar"
+    jar.write_bytes(b"old")
+    modrinth.write_meta(jar, {
+        "project_id": "123", "project_title": "Example", "version_id": "old",
+        "file_name": jar.name, "kind": "plugin", "source": "curseforge",
+    })
+    update = modrinth.AddonVersion(
+        "new", "Example 2.0", "2.0", "1.21.4", "paper", jar.name,
+        "https://cdn.test/example.jar", kind="plugin", project_id="123",
+        source="curseforge")
+    version_calls, install_calls = [], []
+    monkeypatch.setattr(server_addons.curseforge, "versions",
+                        lambda *a, **kw: version_calls.append((a, kw)) or [update])
+    monkeypatch.setattr(modrinth, "install",
+                        lambda *a, **kw: install_calls.append((a, kw)) or a[1])
+
+    events = ServerEvents(track_registry=False)
+    page = ServerInstalledPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        assert version_calls[0][0][0] == "123"
+        assert page.update_all_button.isEnabled()
+        page.update_all_button.click()
+
+        assert len(install_calls) == 1
+        install_server, version = install_calls[0][0]
+        assert install_server is server
+        assert (version.id, version.project_title, version.source) == (
+            "new", "Example", "curseforge")
+        assert install_calls[0][1] == {"replace": jar}
+        assert page.queue_name.text() == "Updated 1 modifications"
+    finally:
+        page.dispose()
+        events.close()
 
 
 def test_installed_page_lists_both_kinds_and_queues_uninstall(qtbot, monkeypatch, tmp_path):

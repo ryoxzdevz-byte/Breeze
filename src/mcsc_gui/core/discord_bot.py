@@ -27,7 +27,7 @@ from typing import Any
 
 from mcsc import MinecraftServer
 
-from mcsc_gui.core import players, secure_store, server_manager as sm
+from mcsc_gui.core import craftip, players, secure_store, server_manager as sm
 from mcsc_gui.core.translations import translate as _
 
 try:  # optional runtime dependency, declared in pyproject.toml
@@ -214,9 +214,14 @@ def info_data(server: MinecraftServer) -> InfoData:
     except AttributeError:
         version = ""
     try:
-        address = sm.connection_address(server)
+        # The public CraftIP hostname is what players actually type; keep the
+        # local address only as a fallback for servers without a CraftIP key.
+        address = craftip.address(server) or sm.connection_address(server)
     except Exception:  # pylint: disable=broad-exception-caught
-        address = ""
+        try:
+            address = sm.connection_address(server)
+        except Exception:  # pylint: disable=broad-exception-caught
+            address = ""
     return InfoData(
         title=name or server.config.name,
         description=motd or _("No description set."),

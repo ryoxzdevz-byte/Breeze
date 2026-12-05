@@ -101,6 +101,8 @@ class AddonVersion:
     kind: str = ""
     project_id: str = ""
     project_title: str = ""
+    source: str = "modrinth"  # "modrinth" or "curseforge"
+    sha1: str | None = None  # CurseForge publishes SHA-1, not SHA-512
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,7 @@ class AddonResult:
     compatible_versions: tuple[AddonVersion, ...] = ()
     image_url: str | None = None  # featured gallery image, preferred over icon_url
     slug: str = ""
+    source: str = "modrinth"  # catalog this result came from
 
 
 @dataclass(frozen=True)
@@ -130,6 +133,7 @@ class InstalledAddon:
     project_title: str = ""
     version_id: str = ""
     version_number: str = ""
+    source: str = "modrinth"  # catalog this jar was installed from
 
 
 @dataclass(frozen=True)
@@ -364,12 +368,16 @@ def _sanitize_file_name(name: str) -> str:
     return cleaned or "addon.jar"
 
 
-def _sha512(path: Path) -> str:
-    digest = hashlib.sha512()
+def _digest(path: Path, algorithm: str) -> str:
+    digest = hashlib.new(algorithm)
     with open(path, "rb") as file:
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _sha512(path: Path) -> str:
+    return _digest(path, "sha512")
 
 
 def _locked_file(error: OSError) -> bool:
@@ -433,6 +441,9 @@ def install_addon(server: MinecraftServer, addon: AddonVersion, *,
             if addon.sha512 and not hmac.compare_digest(
                     addon.sha512.lower(), _sha512(stage)):
                 raise DownloadError(f"SHA-512 mismatch for {name}; the file was not installed")
+            if addon.sha1 and not hmac.compare_digest(
+                    addon.sha1.lower(), _digest(stage, "sha1")):
+                raise DownloadError(f"SHA-1 mismatch for {name}; the file was not installed")
             # Re-installing cancels a previous deferred uninstall.
             target.with_name(target.name + PENDING_SUFFIX).unlink(missing_ok=True)
             deferred = bool(getattr(server, "is_active", False))
@@ -445,6 +456,7 @@ def install_addon(server: MinecraftServer, addon: AddonVersion, *,
                 "version_number": addon.version_number,
                 "file_name": name,
                 "kind": addon.kind,
+                "source": addon.source or "modrinth",
             }
             if deferred:
                 marker.write_text(json.dumps({
@@ -630,5 +642,6 @@ def installed(server: MinecraftServer, kind: str | None = None) -> list[Installe
                 project_title=str(meta.get("project_title") or ""),
                 version_id=str(meta.get("version_id") or ""),
                 version_number=str(meta.get("version_number") or ""),
+                source=str(meta.get("source") or "modrinth"),
             ))
     return sorted(result, key=lambda addon: addon.file_name.lower())

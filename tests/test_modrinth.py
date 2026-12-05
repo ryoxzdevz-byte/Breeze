@@ -215,6 +215,35 @@ def test_gallery_strings_and_positional_addon_results_stay_compatible(monkeypatc
     assert legacy.image_url is None
 
 
+def test_curseforge_install_keeps_source_and_checks_sha1(monkeypatch, tmp_path):
+    server = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.PAPER),
+                             server_dir=tmp_path)
+    content = b"curseforge plugin"
+    addon = modrinth.AddonVersion(
+        id="123", name="CF Addon", version_number="1.0", game_version="1.21.4",
+        loader="paper", file_name="cf.jar", download_url="https://cdn.test/cf.jar",
+        sha1=hashlib.sha1(content).hexdigest(), kind="plugin",
+        project_id="999", project_title="CF Addon", source="curseforge",
+    )
+
+    def fake_download(_url, destination, *, timeout):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+        return destination
+
+    monkeypatch.setattr(modrinth, "download_file", fake_download)
+    path = modrinth.install(server, addon)
+    installed = modrinth.installed(server)
+
+    assert installed[0].source == "curseforge"
+    assert installed[0].project_title == "CF Addon"
+    assert modrinth.read_meta(path)["source"] == "curseforge"
+
+    bad = modrinth.AddonVersion(**{**addon.__dict__, "sha1": "0" * 40})
+    with pytest.raises(DownloadError, match="SHA-1 mismatch"):
+        modrinth.install(server, bad)
+
+
 def test_uninstall_is_queued_with_a_marker_and_flushed_on_restart(tmp_path):
     server = SimpleNamespace(config=SimpleNamespace(server_type=ServerType.MOHIST),
                              server_dir=tmp_path)

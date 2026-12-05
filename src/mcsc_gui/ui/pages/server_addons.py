@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, Qt, QUrl, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -22,7 +24,7 @@ from PySide6.QtWidgets import (
 
 from mcsc import MinecraftServer
 
-from mcsc_gui.core import modrinth
+from mcsc_gui.core import curseforge, modrinth
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import INSTALLED, MODS, PLUGINS
@@ -79,10 +81,12 @@ def _installed_matches(server: MinecraftServer, kind: str,
         names = {_normal_name(result.id), _normal_name(result.title), _normal_name(getattr(result, "slug", ""))}
         names.discard("")
         tokens = _name_tokens(result.title) | _name_tokens(getattr(result, "slug", ""))
+        result_source = getattr(result, "source", "modrinth")
         found: list[modrinth.InstalledAddon] = []
         for normalized, addon, meta in files:
             meta_pid = str(meta.get("project_id") or meta.get("project") or "")
-            if meta_pid and meta_pid == result.id:
+            meta_source = str(meta.get("source") or "modrinth")
+            if meta_pid and meta_pid == result.id and meta_source == result_source:
                 found.append(addon)
                 continue
             if any(name and (name in normalized or normalized in name) for name in names):
@@ -318,6 +322,15 @@ class ServerBrowseAddonsPage(ServerPage):
         self.folder_button = button(_("Open folder"), "folder")
         self.folder_button.clicked.connect(self._open_folder)
         toolbar.addWidget(self.folder_button)
+        # Both catalogs expose the same AddonResult/AddonVersion shape, so the
+        # grid, install and update code stay shared; only the backend changes.
+        self.source_combo = QComboBox()
+        self.source_combo.setObjectName("AddonSourceCombo")
+        self.source_combo.setAccessibleName(_("Catalog"))
+        self.source_combo.addItem(_("Modrinth"), "modrinth")
+        self.source_combo.addItem(_("CurseForge"), "curseforge")
+        self.source_combo.currentIndexChanged.connect(self._source_changed)
+        toolbar.addWidget(self.source_combo)
         self.body.addLayout(toolbar)
 
         self.status = label("", "muted", wrap=True)
@@ -380,6 +393,17 @@ class ServerBrowseAddonsPage(ServerPage):
 
     # ------------------------------------------------------------- searching
 
+    def _backend(self):
+        """Catalog client for the selected source (same API shape)."""
+        return curseforge if self.source_combo.currentData() == "curseforge" else modrinth
+
+    def _source_name(self) -> str:
+        return self.source_combo.currentText()
+
+    def _source_changed(self, *_args) -> None:
+        self.page = 1
+        self._load(popular=not self._query, query=self._query)
+
     def _kind_label(self) -> str:
         return _("mods") if self.kind == "mod" else _("plugins")
 
@@ -392,23 +416,25 @@ class ServerBrowseAddonsPage(ServerPage):
         self._has_next = False  # last page's fullness is no longer valid
         self._set_pager()
         offset = (self.page - 1) * PAGE_SIZE
+        backend = self._backend()
+        source = self._source_name()
         if popular:
             self.status.setText(_("Loading the most popular {kind}...",
                                   kind=self._kind_label()))
-            fn = modrinth.popular
+            fn = backend.popular
             args = (self.server.config.server_type, self.server.version)
             kwargs: dict = {"kind": self.kind, "limit": PAGE_SIZE}
         else:
-            self.status.setText(_("Searching Modrinth..."))
-            fn = modrinth.search
+            self.status.setText(_("Searching {source}...", source=source))
+            fn = backend.search
             args = (query, self.server.config.server_type, self.server.version)
             kwargs = {"kind": self.kind, "limit": PAGE_SIZE}
         if offset > 0:
             kwargs["offset"] = offset
         run_blocking(
             fn, *args,
-            progress=_("Searching Modrinth..."),
-            disable=[self.search, self.search_button],
+            progress=_("Searching {source}...", source=source),
+            disable=[self.search, self.search_button, self.source_combo],
             on_success=self._show_results,
             **kwargs,
         )
@@ -540,10 +566,10 @@ class ServerBrowseAddonsPage(ServerPage):
             self._install_version(result.compatible_versions[0], result)
             return
         self.status.setText("")
-        widgets = [self.search, self.search_button,
+        widgets = [self.search, self.search_button, self.source_combo,
                    *(card.add_button for card in self.rows.values())]
         run_blocking(
-            modrinth.versions, result.id, self.server.config.server_type,
+            self._backend().versions, result.id, self.server.config.server_type,
             self.server.version, kind=self.kind,
             progress=_("Loading versions..."),
             disable=widgets,
@@ -560,7 +586,16 @@ class ServerBrowseAddonsPage(ServerPage):
     def _install_version(self, version: modrinth.AddonVersion,
                          result: modrinth.AddonResult | None = None) -> None:
         self.status.setText("")
-        widgets = [self.search, self.search_button,
+        if result is not None:
+            # CurseForge files don't carry the project title: keep it in the
+            # sidecar so the Installed page and Mod config show a readable name.
+            version = replace(
+                version,
+                project_title=version.project_title or result.title,
+                source=version.source or result.source,
+                kind=version.kind or self.kind,
+            )
+        widgets = [self.search, self.search_button, self.source_combo,
                    *(card.add_button for card in self.rows.values())]
         run_blocking(
             modrinth.install, self.server, version,
@@ -619,6 +654,11 @@ class ServerInstalledPage(ServerPage):
         title_row.setSpacing(s.md)
         title_row.addWidget(label(_("Installed modifications"), "title"))
         title_row.addStretch(1)
+        self.update_all_button = button(_("Update all"), "download", variant="primary")
+        self.update_all_button.setObjectName("UpdateAllButton")
+        self.update_all_button.clicked.connect(self._update_all)
+        self.update_all_button.setEnabled(False)
+        title_row.addWidget(self.update_all_button)
         self.search = QLineEdit()
         self.search.setPlaceholderText(_("Search installed modifications"))
         self.search.setAccessibleName(_("Search installed modifications"))
@@ -655,6 +695,7 @@ class ServerInstalledPage(ServerPage):
         self.body.addWidget(self.scroll, 1)
 
         self._all_items: list[tuple[str, modrinth.InstalledAddon]] = []
+        self.rows: list[InstalledRow] = []
         self.refresh()
 
     def refresh(self) -> None:
@@ -678,6 +719,8 @@ class ServerInstalledPage(ServerPage):
                      if query in addon.file_name.casefold()
                      or query in kind.casefold()]
         _clear_layout(self.rows_layout)
+        self.rows.clear()
+        self.update_all_button.setEnabled(False)
         if not items:
             self.rows_layout.addWidget(label(
                 _("No matching modifications.") if query
@@ -688,8 +731,14 @@ class ServerInstalledPage(ServerPage):
             row.uninstall_requested.connect(self._uninstall)
             row.update_requested.connect(self._update)
             self.rows_layout.addWidget(row)
+            self.rows.append(row)
             self._check_update(row, addon, kind)
         self.rows_layout.addStretch(1)
+
+    def _refresh_update_all(self) -> None:
+        """The bulk action appears as soon as one update is known."""
+        has_update = any(row._update_version is not None for row in self.rows)  # noqa: SLF001
+        self.update_all_button.setEnabled(has_update)
 
     def _check_update(self, row: InstalledRow, addon: modrinth.InstalledAddon, kind: str) -> None:
         meta = modrinth.read_meta(addon)
@@ -697,6 +746,8 @@ class ServerInstalledPage(ServerPage):
         if not project_id:
             return
         current_version = str(meta.get("version_id") or "")
+        source = str(meta.get("source") or addon.source or "modrinth")
+        backend = curseforge if source == "curseforge" else modrinth
 
         def on_versions(versions: list[modrinth.AddonVersion]) -> None:
             if not versions:
@@ -710,19 +761,56 @@ class ServerInstalledPage(ServerPage):
                 row.set_update(latest)
             except RuntimeError:
                 return
+            self._refresh_update_all()
 
-        run_blocking(modrinth.versions, project_id, self.server.config.server_type,
+        run_blocking(backend.versions, project_id, self.server.config.server_type,
                      self.server.version, kind=kind, on_success=on_versions,
                      show_errors=False)
 
     def _update(self, addon: modrinth.InstalledAddon, version: modrinth.AddonVersion) -> None:
+        version = replace(
+            version,
+            project_title=version.project_title or addon.project_title,
+            source=version.source or addon.source,
+            kind=version.kind or ("mod" if addon.path.parent.name == "mods" else "plugin"),
+        )
         run_blocking(modrinth.install, self.server, version, replace=addon.path,
                      progress=_("Updating {name}", name=addon.file_name),
                      on_success=lambda _p: self._after_update(addon))
 
+    def _update_all(self) -> None:
+        """Download every available update, then refresh the list once."""
+        pairs = [(row.addon, row._update_version) for row in self.rows  # noqa: SLF001
+                 if row._update_version is not None]  # noqa: SLF001
+        if not pairs:
+            return
+        self.update_all_button.setEnabled(False)
+        run_blocking(
+            self._install_updates, pairs,
+            progress=_("Updating {count} modifications", count=len(pairs)),
+            disable=[self.search, self.update_all_button],
+            on_success=self._after_update_all,
+        )
+
+    def _install_updates(self, pairs) -> int:
+        for addon, version in pairs:
+            version = replace(
+                version,
+                project_title=version.project_title or addon.project_title,
+                source=version.source or addon.source,
+                kind=version.kind or ("mod" if addon.path.parent.name == "mods" else "plugin"),
+            )
+            modrinth.install(self.server, version, replace=addon.path)
+        return len(pairs)
+
     def _after_update(self, addon: modrinth.InstalledAddon) -> None:
         self.queue_name.setText(_("Updated: {name}", name=addon.file_name))
         self.queue_hint.setText(_("The new version will be applied on restart if the server is running."))
+        self.refresh()
+
+    def _after_update_all(self, count: int) -> None:
+        self.queue_name.setText(_("Updated {count} modifications", count=count))
+        self.queue_hint.setText(_("The new versions will be applied on restart if the server is running."))
         self.refresh()
 
     def _uninstall(self, addon: modrinth.InstalledAddon) -> None:

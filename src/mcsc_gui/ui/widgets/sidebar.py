@@ -27,8 +27,8 @@ from mcsc import MinecraftServer
 from mcsc_gui.core import player_records, server_manager as sm
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
-    BACKUPS, CONFIGURATION, CONSOLE, DASHBOARD, GUIDED_CONFIG, INSTALLED, MODS,
-    PLUGINS, PLAYERS, SERVER, SERVER_LOGS, SERVER_SETTINGS, WHITELIST,
+    BACKUPS, CONFIGURATION, CONSOLE, DASHBOARD, GUIDED_CONFIG, INSTALLED, MOD_CONFIG,
+    MODS, PLUGINS, PLAYERS, SERVER, SERVER_LOGS, SERVER_SETTINGS, WHITELIST,
 )
 from mcsc_gui.ui.theme.icons import icon
 from mcsc_gui.ui.theme.tokens import TOKENS
@@ -47,6 +47,7 @@ SERVER_NAV: tuple[tuple[str, str, str], ...] = (
     (MODS, "Mods", "mod"),
     (PLUGINS, "Plugins", "plugin"),
     (INSTALLED, "Installed", "check-circle-outline"),
+    (MOD_CONFIG, "Mod config", "file-cog-outline"),
     (PLAYERS, "Players", "players"),
     (WHITELIST, "Whitelist", "account-check-outline"),
     (BACKUPS, "Backups", "archive-outline"),
@@ -57,7 +58,7 @@ SERVER_NAV: tuple[tuple[str, str, str], ...] = (
 # Visually grouped, but the order of ``section_buttons`` stays the navigation order.
 NAV_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("SERVER", (SERVER, CONSOLE, GUIDED_CONFIG, CONFIGURATION)),
-    ("CONTENT", (MODS, PLUGINS, INSTALLED, PLAYERS, WHITELIST)),
+    ("CONTENT", (MODS, PLUGINS, INSTALLED, MOD_CONFIG, PLAYERS, WHITELIST)),
     ("MANAGE", (BACKUPS, SERVER_LOGS, SERVER_SETTINGS)),
 )
 

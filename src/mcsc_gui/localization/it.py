@@ -889,4 +889,25 @@ translations = {
         "Quando Auto fix è in esecuzione, controlla anche tutti i file di "
         "configurazione per valori danneggiati salvati come testo, come le liste "
         "YAML che fanno crashare Paper e Purpur.",
+    "Mod config": "Config mod",
+    "MOD CONFIG": "CONFIG MOD",
+    "Update all": "Aggiorna tutto",
+    "Update": "Aggiorna",
+    "Installed modifications": "Modifiche installate",
+    "Updated: {name}": "Aggiornato: {name}",
+    "Updated {count} modifications": "Aggiornate {count} modifiche",
+    "The new versions will be applied on restart if the server is running.":
+        "Le nuove versioni saranno applicate al riavvio se il server è in esecuzione.",
+    "Catalog": "Catalogo",
+    "Searching {source}...": "Ricerca su {source}...",
+    "Loading mod configs...": "Caricamento config mod...",
+    "{count} mods with config files": "{count} mod con file di configurazione",
+    "No mod configs found": "Nessuna config mod trovata",
+    "Start the server once so the installed mods generate their config files.":
+        "Avvia il server una volta così le mod installate generano i loro file di configurazione.",
+    "No mod config matches this search.": "Nessuna config mod corrisponde alla ricerca.",
+    "{count} config files": "{count} file di configurazione",
+    "Config file": "File di configurazione",
+    "Settings files published by the installed mods. They are read from the config and serverconfig folders.":
+        "File di impostazioni pubblicati dalle mod installate. Sono letti dalle cartelle config e serverconfig.",
 }

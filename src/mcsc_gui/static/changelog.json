@@ -2,6 +2,32 @@
   "schema": 1,
   "releases": [
     {
+      "version": "4.1.0",
+      "date": "2026-12-05",
+      "title": {
+        "en": "Breeze 4.1: mod configs, CurseForge and one-click updates",
+        "it": "Breeze 4.1: config mod, CurseForge e aggiornamenti con un clic"
+      },
+      "highlights": {
+        "en": [
+          "Config Settings is now one full-page scroll: the MOTD stays on top and scrolling reveals every grouped option below it, with no nested scroll areas",
+          "New Mod config section between Installed and Players: it lists the installed mods by name and opens each mod's own config file in the same editor used for server.properties, supporting .properties, .yml/.yaml, .json and .toml",
+          "Installed modifications has a per-item Update button and an Update all control at the top; updates use the catalog the addon came from and verify the SHA-1 before replacing the file",
+          "Browse mods and plugins can switch between Modrinth and CurseForge, with the chosen source kept in each addon's metadata so later updates stay on the right backend",
+          "Discord /info now shows the CraftIP address when the server has one and falls back to the normal connection address otherwise",
+          "The Windows taskbar and Alt-Tab now show the Breeze icon instead of the Python logo, because the installer patches the bundled python.exe and pythonw.exe"
+        ],
+        "it": [
+          "Impostazioni configurazione è ora un'unica pagina scorrevole: il MOTD resta in alto e scorrendo compaiono tutte le opzioni raggruppate sotto, senza aree di scorrimento annidate",
+          "Nuova sezione Config mod tra Installate e Giocatori: elenca le mod installate per nome e apre il file di configurazione di ciascuna mod nello stesso editor usato per server.properties, con supporto per .properties, .yml/.yaml, .json e .toml",
+          "Le modifiche installate hanno un pulsante Aggiorna per ogni voce e un controllo Aggiorna tutto in alto; gli aggiornamenti usano il catalogo di provenienza e verificano lo SHA-1 prima di sostituire il file",
+          "La ricerca di mod e plugin può passare tra Modrinth e CurseForge, e la sorgente scelta viene salvata nei metadati di ogni addon così gli aggiornamenti successivi restano sul backend giusto",
+          "Discord /info mostra ora l'indirizzo CraftIP quando il server ne ha uno e usa l'indirizzo di connessione normale come riserva",
+          "La barra delle applicazioni e Alt-Tab di Windows mostrano ora l'icona di Breeze invece del logo Python, perché l'installer sostituisce l'icona dei python.exe e pythonw.exe inclusi"
+        ]
+      }
+    },
+    {
       "version": "4.0.0",
       "date": "2026-12-04",
       "title": {

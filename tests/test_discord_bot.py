@@ -173,6 +173,37 @@ def test_info_data_uses_colored_name_description_and_live_players(monkeypatch):
     assert data.address == "192.168.1.4:25565"
 
 
+def test_info_data_prefers_the_craftip_address(monkeypatch):
+    server = SimpleNamespace(
+        id="srv", is_active=True,
+        config=SimpleNamespace(name="Breeze", version="1.21.8"),
+        read_properties=lambda: {"motd": "Hello"},
+    )
+    monkeypatch.setattr(discord_bot.players, "status",
+                        lambda _id: SimpleNamespace(known=True, online=1, max=10))
+    monkeypatch.setattr(discord_bot.craftip, "address",
+                        lambda _server: "quiet-river.craftip.net")
+    monkeypatch.setattr(discord_bot.sm, "connection_address",
+                        lambda _server: "192.168.1.4:25565")
+
+    assert discord_bot.info_data(server).address == "quiet-river.craftip.net"
+
+
+def test_info_data_falls_back_when_craftip_is_not_configured(monkeypatch):
+    server = SimpleNamespace(
+        id="srv", is_active=True,
+        config=SimpleNamespace(name="Breeze", version="1.21.8"),
+        read_properties=lambda: {"motd": "Hello"},
+    )
+    monkeypatch.setattr(discord_bot.players, "status",
+                        lambda _id: SimpleNamespace(known=True, online=1, max=10))
+    monkeypatch.setattr(discord_bot.craftip, "address", lambda _server: None)
+    monkeypatch.setattr(discord_bot.sm, "connection_address",
+                        lambda _server: "10.0.0.2:25565")
+
+    assert discord_bot.info_data(server).address == "10.0.0.2:25565"
+
+
 def test_info_data_marks_a_stopped_server_offline(monkeypatch):
     server = SimpleNamespace(
         id="srv", is_active=False,

@@ -9,7 +9,9 @@ What it does:
 1. downloads a private, relocatable Python (python-build-standalone, the same
    builds ``uv`` uses) and checks its SHA-256;
 2. installs Breeze and its dependencies into it with pip;
-3. compiles ``installer/mcsc.iss`` with Inno Setup (``ISCC.exe``).
+3. replaces the icon resources of its ``python.exe``/``pythonw.exe`` so the
+   taskbar shows Breeze instead of Python;
+4. compiles ``installer/mcsc.iss`` with Inno Setup (``ISCC.exe``).
 
 The installer copies that Python into ``%LOCALAPPDATA%\\Programs`` and starts the
 app with ``pythonw.exe -m mcsc_gui``. The in-app updater keeps working because
@@ -24,17 +26,21 @@ Windows only (the Python it bundles is a Windows build). Output:
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
 import tomllib
 import urllib.request
+from ctypes import wintypes
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+APP_ICON = ROOT / "src" / "mcsc_gui" / "static" / "logo.ico"
 BUILD_DIR = ROOT / "build" / "installer"
 CACHE_DIR = BUILD_DIR / "cache"
 STAGE_DIR = BUILD_DIR / "stage"
@@ -136,6 +142,162 @@ def install_app(python: Path, wheel: Path) -> None:
          "import mcsc_gui, mcsc, PySide6.QtWidgets, tkinter; print('imports ok')"])
 
 
+# ------------------------------------------------------------------ icons
+#
+# Windows takes the taskbar icon of ``pythonw.exe -m mcsc_gui`` from the
+# executable itself, not from the Qt window. The bundled Python ships its own
+# icon, so the installer rewrites the RT_ICON/RT_GROUP_ICON resources of
+# python.exe and pythonw.exe with Breeze's .ico before packaging them.
+RT_ICON = 3
+RT_GROUP_ICON = 14
+LOAD_LIBRARY_AS_DATAFILE = 0x2
+LOAD_LIBRARY_AS_IMAGE_RESOURCE = 0x20
+
+
+def _win32_libs():
+    if sys.platform != "win32":
+        raise SystemExit("Icon resources can only be patched on Windows")
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    enum_name_proc = ctypes.WINFUNCTYPE(
+        wintypes.BOOL, wintypes.HMODULE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ssize_t)
+    enum_lang_proc = ctypes.WINFUNCTYPE(
+        wintypes.BOOL, wintypes.HMODULE, ctypes.c_void_p, ctypes.c_void_p,
+        wintypes.WORD, ctypes.c_ssize_t)
+    kernel32.LoadLibraryExW.argtypes = [wintypes.LPCWSTR, wintypes.HANDLE, wintypes.DWORD]
+    kernel32.LoadLibraryExW.restype = wintypes.HMODULE
+    kernel32.FreeLibrary.argtypes = [wintypes.HMODULE]
+    kernel32.EnumResourceNamesW.argtypes = [
+        wintypes.HMODULE, ctypes.c_void_p, enum_name_proc, ctypes.c_ssize_t]
+    kernel32.EnumResourceNamesW.restype = wintypes.BOOL
+    kernel32.EnumResourceLanguagesW.argtypes = [
+        wintypes.HMODULE, ctypes.c_void_p, ctypes.c_void_p, enum_lang_proc, ctypes.c_ssize_t]
+    kernel32.EnumResourceLanguagesW.restype = wintypes.BOOL
+    kernel32.BeginUpdateResourceW.argtypes = [wintypes.LPCWSTR, wintypes.BOOL]
+    kernel32.BeginUpdateResourceW.restype = wintypes.HANDLE
+    kernel32.UpdateResourceW.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, wintypes.WORD,
+        ctypes.c_void_p, wintypes.DWORD]
+    kernel32.UpdateResourceW.restype = wintypes.BOOL
+    kernel32.EndUpdateResourceW.argtypes = [wintypes.HANDLE, wintypes.BOOL]
+    kernel32.EndUpdateResourceW.restype = wintypes.BOOL
+    return kernel32, enum_name_proc, enum_lang_proc
+
+
+def _icon_images(ico: Path):
+    data = ico.read_bytes()
+    reserved, kind, count = struct.unpack_from("<HHH", data, 0)
+    if reserved != 0 or kind != 1:
+        raise SystemExit(f"{ico} is not an ICO file")
+    entries, images = [], []
+    for index in range(count):
+        width, height, colors, res, planes, bits, size, offset = struct.unpack_from(
+            "<BBBBHHII", data, 6 + index * 16)
+        entries.append((width, height, colors, res, planes, bits, size))
+        images.append(data[offset:offset + size])
+    return entries, images
+
+
+def _group_icon(entries) -> bytes:
+    out = bytearray(struct.pack("<HHH", 0, 1, len(entries)))
+    for index, (width, height, colors, res, planes, bits, size) in enumerate(entries, 1):
+        out += struct.pack("<BBBBHHIH", width, height, colors, res, planes, bits, size, index)
+    return bytes(out)
+
+
+def _resource_id(pointer) -> int | None:
+    value = int(pointer or 0)
+    return (value & 0xFFFF) if not value >> 16 else None  # string-named resources
+
+
+def _existing_icon_resources(kernel32, enum_name_proc, enum_lang_proc,
+                             exe: Path) -> list[tuple[int, int, int]]:
+    module = kernel32.LoadLibraryExW(
+        str(exe), None, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)
+    if not module:
+        raise ctypes.WinError(ctypes.get_last_error())
+    found: list[tuple[int, int, int]] = []
+    try:
+        for kind in (RT_ICON, RT_GROUP_ICON):
+            names: list[int] = []
+
+            @enum_name_proc
+            def on_name(_module, _type, name, _param, names=names):
+                ident = _resource_id(name)
+                if ident is not None:
+                    names.append(ident)
+                return True
+
+            if not kernel32.EnumResourceNamesW(module, ctypes.c_void_p(kind), on_name, 0):
+                error = ctypes.get_last_error()
+                if error not in (0, 1812):  # ERROR_RESOURCE_TYPE_NOT_FOUND
+                    raise ctypes.WinError(error)
+            for ident in names:
+                languages: list[int] = []
+
+                @enum_lang_proc
+                def on_lang(_module, _type, _name, lang, _param, languages=languages):
+                    languages.append(lang)
+                    return True
+
+                kernel32.EnumResourceLanguagesW(
+                    module, ctypes.c_void_p(kind), ctypes.c_void_p(ident), on_lang, 0)
+                found.extend((kind, ident, lang) for lang in languages)
+    finally:
+        kernel32.FreeLibrary(module)
+    return found
+
+
+def _patch_icon_file(source: Path, target: Path, ico: Path) -> None:
+    kernel32, enum_name_proc, enum_lang_proc = _win32_libs()
+    entries, images = _icon_images(ico)
+    shutil.copyfile(source, target)
+    existing = _existing_icon_resources(kernel32, enum_name_proc, enum_lang_proc, target)
+    update = kernel32.BeginUpdateResourceW(str(target), False)
+    if not update:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        for kind, ident, lang in existing:
+            if not kernel32.UpdateResourceW(update, ctypes.c_void_p(kind),
+                                            ctypes.c_void_p(ident), lang, None, 0):
+                raise ctypes.WinError(ctypes.get_last_error())
+        for index, image in enumerate(images, 1):
+            buffer = ctypes.create_string_buffer(image)
+            if not kernel32.UpdateResourceW(update, ctypes.c_void_p(RT_ICON),
+                                            ctypes.c_void_p(index), 0,
+                                            buffer, len(image)):
+                raise ctypes.WinError(ctypes.get_last_error())
+        group = _group_icon(entries)
+        group_buffer = ctypes.create_string_buffer(group)
+        if not kernel32.UpdateResourceW(update, ctypes.c_void_p(RT_GROUP_ICON),
+                                        ctypes.c_void_p(1), 0,
+                                        group_buffer, len(group)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    except Exception:
+        kernel32.EndUpdateResourceW(update, True)
+        raise
+    if not kernel32.EndUpdateResourceW(update, False):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def patch_python_icons(python_dir: Path) -> None:
+    """Give the bundled interpreters Breeze's icon (taskbar and Alt-Tab)."""
+    if not APP_ICON.is_file():
+        raise SystemExit(f"Missing app icon: {APP_ICON}")
+    for name in ("python.exe", "pythonw.exe"):
+        exe = python_dir / name
+        if not exe.is_file():
+            continue
+        backup = exe.with_name(exe.name + ".icon-backup")
+        exe.replace(backup)
+        try:
+            _patch_icon_file(backup, exe, APP_ICON)
+        except Exception:
+            backup.replace(exe)
+            raise
+        backup.unlink(missing_ok=True)
+        log(f"Patched the icon of {name}")
+
+
 def clean_stage(python_dir: Path) -> None:
     """Remove what doesn't survive relocation or isn't needed at runtime."""
     # pip's .exe launchers (pip.exe, mcsc.exe, pyside6-*.exe) embed the absolute
@@ -222,6 +384,7 @@ def main() -> None:
     python = python_dir / "python.exe"
     wheel = args.wheel.resolve() if args.wheel else build_wheel(python)
     install_app(python, wheel)
+    patch_python_icons(python_dir)
     clean_stage(python_dir)
     check_path_lengths(STAGE_DIR)
     if args.no_compile:

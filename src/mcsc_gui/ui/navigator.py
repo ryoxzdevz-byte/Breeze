@@ -31,6 +31,7 @@ CONFIGURATION = "configuration"  # advanced: raw config files
 MODS = "mods"
 PLUGINS = "plugins"
 INSTALLED = "installed"
+MOD_CONFIG = "mod_config"  # editable settings of the installed mods
 PLAYERS = "players"
 WHITELIST = "whitelist"  # shown only when the whitelist property is enabled
 BACKUPS = "backups"
@@ -38,17 +39,20 @@ SERVER_LOGS = "server_logs"  # one server's Minecraft logs and crash reports
 SERVER_SETTINGS = "server_settings"
 SERVER_SECTIONS = (
     SERVER, CONSOLE, GUIDED_CONFIG, CONFIGURATION, MODS, PLUGINS, INSTALLED,
-    PLAYERS, WHITELIST, BACKUPS, SERVER_LOGS, SERVER_SETTINGS,
+    MOD_CONFIG, PLAYERS, WHITELIST, BACKUPS, SERVER_LOGS, SERVER_SETTINGS,
 )
 EDITOR = "editor"  # a config file, opened from the configuration section
+MOD_CONFIG_EDITOR = "mod_config_editor"  # one mod config, opened from Mod config
 
 
 def section_of(route: "Route") -> str | None:
-    """The server section a route belongs to (the editor is part of the configuration)."""
+    """The server section a route belongs to (editors belong to their list page)."""
     if route.kind in SERVER_SECTIONS:
         return route.kind
     if route.kind == EDITOR:
         return CONFIGURATION
+    if route.kind == MOD_CONFIG_EDITOR:
+        return MOD_CONFIG
     return None
 
 
@@ -116,6 +120,10 @@ class Navigator(QObject):
 
     def to_editor(self, server_id: str, filename: str) -> None:
         self._go(Route(EDITOR, (server_id, filename)), mode="push")
+
+    def to_mod_config_editor(self, server_id: str, filename: str) -> None:
+        """Open one installed mod's config file (back returns to Mod config)."""
+        self._go(Route(MOD_CONFIG_EDITOR, (server_id, filename)), mode="push")
 
     def back(self) -> None:
         if not self.can_go_back:

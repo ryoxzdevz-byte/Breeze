@@ -152,17 +152,28 @@ class ServerGuidedConfigPage(ServerPage):
         self.motd = MotdEditor()
         self.motd.changed.connect(lambda: self._set_dirty(True))
         motd_card.layout_.addWidget(self.motd)
-        self.body.addWidget(motd_card)
 
+        # MOTD and groups share one page-wide scroll area: scrolling moves the
+        # MOTD off-screen and reveals all the settings below it, instead of
+        # squeezing the groups into a tiny separate box.
         self.scroll = QScrollArea()
         self.scroll.setObjectName("ConfigScroll")
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         content = QWidget()
-        self.sections_layout = QVBoxLayout(content)
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(s.md)
+        content_layout.addWidget(motd_card)
+        content_layout.addWidget(label(_("SERVER SETTINGS"), "overline"))
+        sections = QWidget()
+        self.sections_layout = QVBoxLayout(sections)
+        self.sections_layout.setContentsMargins(0, 0, 0, 0)
         self.sections_layout.setSpacing(s.md)
         self.sections_layout.addStretch(1)
+        content_layout.addWidget(sections)
+        content_layout.addStretch(1)
         self.scroll.setWidget(content)
         self.body.addWidget(self.scroll, 1)
 

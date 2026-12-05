@@ -325,3 +325,26 @@ def test_guided_switch_toggles_and_marks_page_dirty(qtbot, bridge, make_server):
     finally:
         page.dispose()
         events.close()
+
+
+def test_motd_and_server_settings_share_one_full_page_scroll(
+        qtbot, bridge, make_server):
+    """Scrolling must move the MOTD off-screen to reveal the settings below."""
+    server = make_server()
+    (server.server_dir / "server.properties").write_text(
+        "enable-rcon=false\n", encoding="utf-8")
+    events = ServerEvents(track_registry=False)
+    page = ServerGuidedConfigPage(server, events)
+    qtbot.addWidget(page)
+    try:
+        qtbot.waitUntil(lambda: page._loaded, timeout=5000)
+        content = page.scroll.widget()
+        assert content.isAncestorOf(page.motd)
+        assert content.isAncestorOf(page.section_cards["RCON"])
+        # The MOTD is above the settings inside the same scroll area, so the
+        # page body only hosts that one scroll flow.
+        assert content.layout().indexOf(page.motd.parentWidget()) < \
+            content.layout().indexOf(page.section_cards["RCON"].parentWidget())
+    finally:
+        page.dispose()
+        events.close()

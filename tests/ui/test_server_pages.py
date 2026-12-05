@@ -23,6 +23,7 @@ from mcsc_gui.ui.navigator import (
     GUIDED_CONFIG,
     INSTALLED,
     LOGS,
+    MOD_CONFIG,
     MODS,
     PLAYERS,
     PLUGINS,
@@ -112,7 +113,8 @@ def test_sections_are_siblings_and_the_editor_is_pushed(qtbot):
 def test_section_of():
     assert section_of(Route(SERVER, ("s",))) == SERVER
     assert section_of(Route(EDITOR, ("s", "x"))) == CONFIGURATION
-    for section in (GUIDED_CONFIG, MODS, PLUGINS, INSTALLED, PLAYERS, WHITELIST):
+    for section in (GUIDED_CONFIG, MODS, PLUGINS, INSTALLED, MOD_CONFIG,
+                    PLAYERS, WHITELIST):
         assert section_of(Route(section, ("s",))) == section
     assert section_of(Route(SERVER_LOGS, ("s",))) == SERVER_LOGS
     assert section_of(Route(DASHBOARD)) is None
@@ -233,7 +235,7 @@ def test_sidebar_switches_between_app_and_server_menu(qtbot, server):
     assert not sidebar.section_buttons[SERVER].isChecked()
     assert list(sidebar.section_buttons) == [
         SERVER, CONSOLE, GUIDED_CONFIG, CONFIGURATION, MODS, PLUGINS, INSTALLED,
-        PLAYERS, WHITELIST, BACKUPS, SERVER_LOGS, SERVER_SETTINGS,
+        MOD_CONFIG, PLAYERS, WHITELIST, BACKUPS, SERVER_LOGS, SERVER_SETTINGS,
     ]
     # The Whitelist tab is conditional, between Players and Backups.
     assert sidebar.section_buttons[WHITELIST].isHidden()

@@ -32,6 +32,7 @@ from mcsc_gui.config import settings as mcssettings
 from mcsc_gui.core import server_manager as sm
 from mcsc_gui.core import session
 from mcsc_gui.core import craftip
+from mcsc_gui.core import mod_configs
 from mcsc_gui.core.async_bridge import AsyncBridge
 from mcsc_gui.core.changelog import load_changelog
 from mcsc_gui.core.translations import current_language, set_language
@@ -61,6 +62,8 @@ from mcsc_gui.ui.navigator import (
     GUIDED_CONFIG,
     INSTALLED,
     LOGS,
+    MOD_CONFIG,
+    MOD_CONFIG_EDITOR,
     MODS,
     PLAYERS,
     PLUGINS,
@@ -86,6 +89,7 @@ from mcsc_gui.ui.pages.server_configuration import ServerConfigurationPage
 from mcsc_gui.ui.pages.server_console import ServerConsolePage
 from mcsc_gui.ui.pages.guided_config import ServerGuidedConfigPage
 from mcsc_gui.ui.pages.server_logs import ServerLogsPage
+from mcsc_gui.ui.pages.server_mod_config import ServerModConfigPage
 from mcsc_gui.ui.pages.server_overview import ServerOverviewPage
 from mcsc_gui.ui.pages.server_players import ServerPlayersPage
 from mcsc_gui.ui.pages.server_settings import ServerSettingsPage
@@ -110,6 +114,7 @@ SERVER_PAGES: dict[str, type[ServerPage]] = {
     MODS: ServerModsPage,
     PLUGINS: ServerPluginsPage,
     INSTALLED: ServerInstalledPage,
+    MOD_CONFIG: ServerModConfigPage,
     PLAYERS: ServerPlayersPage,
     WHITELIST: ServerWhitelistPage,
     BACKUPS: ServerBackupsPage,
@@ -305,6 +310,8 @@ class MainWindow(QMainWindow):
         self.navigator.to_section(server_id, section)
         if route.kind == EDITOR:
             self.navigator.to_editor(server_id, route.args[1])
+        elif route.kind == MOD_CONFIG_EDITOR:
+            self.navigator.to_mod_config_editor(server_id, route.args[1])
 
     def apply_settings(self, values: dict) -> None:
         """Apply the saved app settings that change the UI: language and title bar."""
@@ -360,6 +367,7 @@ class MainWindow(QMainWindow):
         if page_class is not None:
             page = page_class(server, self.events)
             page.edit_file_requested.connect(self.navigator.to_editor)
+            page.mod_config_requested.connect(self.navigator.to_mod_config_editor)
             page.section_requested.connect(self.navigator.to_section)
             page.delete_requested.connect(lambda _id, s=server: self.open_delete_dialog(s))
             page.clone_requested.connect(
@@ -368,6 +376,15 @@ class MainWindow(QMainWindow):
             if hasattr(page, "saved"):
                 page.saved.connect(
                     lambda _sid=server.id: self.events.config_changed.emit(_sid))
+            return page
+        if route.kind == MOD_CONFIG_EDITOR:
+            filename = route.args[1]
+            if not mod_configs.is_editable_config(server, filename):
+                self.toasts.error(_("Invalid config file"))
+                return None
+            page = ConfigEditorPage(server, filename, heading=_("MOD CONFIG"))
+            page.title_changed.connect(self._set_title)
+            page.saved.connect(lambda _sid=server.id: self.events.config_changed.emit(_sid))
             return page
         if route.kind == EDITOR:
             filename = route.args[1]

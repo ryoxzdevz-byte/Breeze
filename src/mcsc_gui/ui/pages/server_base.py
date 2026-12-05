@@ -18,8 +18,8 @@ from mcsc_gui.core.notifier import get_notifier
 from mcsc_gui.core.os_utils import open_file_explorer
 from mcsc_gui.core.translations import translate as _
 from mcsc_gui.ui.navigator import (
-    BACKUPS, CONFIGURATION, CONSOLE, GUIDED_CONFIG, INSTALLED, MODS, PLUGINS,
-    PLAYERS, SERVER, SERVER_LOGS, SERVER_SETTINGS, WHITELIST,
+    BACKUPS, CONFIGURATION, CONSOLE, GUIDED_CONFIG, INSTALLED, MOD_CONFIG, MODS,
+    PLUGINS, PLAYERS, SERVER, SERVER_LOGS, SERVER_SETTINGS, WHITELIST,
 )
 from mcsc_gui.ui.server_events import ServerEvents
 from mcsc_gui.ui.tasks import run_task
@@ -35,6 +35,7 @@ SECTION_TITLES: dict[str, str] = {
     MODS: "Mods",
     PLUGINS: "Plugins",
     INSTALLED: "Installed",
+    MOD_CONFIG: "Mod config",
     PLAYERS: "Players",
     WHITELIST: "Whitelist",
     BACKUPS: "Backups",
@@ -166,6 +167,7 @@ class ServerPage(QWidget):
     title_changed = Signal(str)
     section_requested = Signal(str, str)  # server_id, section
     edit_file_requested = Signal(str, str)  # server_id, filename
+    mod_config_requested = Signal(str, str)  # server_id, config filename
     delete_requested = Signal(str)  # server_id
     clone_requested = Signal(str)  # server_id
 

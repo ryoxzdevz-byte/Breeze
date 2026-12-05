@@ -41,11 +41,12 @@ class ConfigEditorPage(QWidget):
     saved = Signal()
 
     def __init__(self, server: MinecraftServer, filename: str,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, *, heading: str = "") -> None:
         super().__init__(parent)
         self.setObjectName("Page")
         self.server = server
         self.filename = filename
+        self.heading = heading
         self.properties = PurePosixPath(filename).suffix.lower() == ".properties"
         self._dirty = False
         self._loaded = False
@@ -63,7 +64,7 @@ class ConfigEditorPage(QWidget):
         header.setSpacing(s.md)
         titles = QVBoxLayout()
         titles.setSpacing(2)
-        titles.addWidget(label(_("CONFIG FILE"), "overline"))
+        titles.addWidget(label(self.heading or _("CONFIG FILE"), "overline"))
         titles.addWidget(label(filename, "headline"))
         self.status_label = label(server.name, "muted")
         titles.addWidget(self.status_label)
